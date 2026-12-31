@@ -8,6 +8,12 @@ abstract class DeviceLock {
 
   /// True when the kept session may be opened. Never throws.
   Future<bool> unlock();
+
+  /// A fresh check before something private is opened, such as an ID document
+  /// (NH-526). Always asked, whether or not [isOn]. Face or fingerprint first;
+  /// the phone's passcode when there is no face or fingerprint. Never throws.
+  /// The web build has nothing to ask and says yes.
+  Future<bool> confirm();
 }
 
 /// No lock: the web build (used for development) and tests.
@@ -19,6 +25,9 @@ class NoLock implements DeviceLock {
 
   @override
   Future<bool> unlock() async => true;
+
+  @override
+  Future<bool> confirm() async => true;
 }
 
 /// Face or fingerprint. Anything else (cancelled, too many tries, none set up,
@@ -35,12 +44,20 @@ class BiometricLock implements DeviceLock {
   bool get isOn => true;
 
   @override
-  Future<bool> unlock() async {
+  // The phone's passcode does not count to open the app: the fallback is the
+  // password.
+  Future<bool> unlock() => _ask(biometricOnly: true);
+
+  @override
+  // To open an ID the passcode does count, so a phone with no face or
+  // fingerprint set up can still be used by HR. No passcode, no ID.
+  Future<bool> confirm() => _ask(biometricOnly: false);
+
+  Future<bool> _ask({required bool biometricOnly}) async {
     try {
       return await _auth.authenticate(
         localizedReason: reason,
-        // The phone's passcode does not count: the fallback is the password.
-        biometricOnly: true,
+        biometricOnly: biometricOnly,
         // A call or a glance at another app does not count as failing.
         persistAcrossBackgrounding: true,
       );

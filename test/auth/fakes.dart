@@ -65,4 +65,14 @@ class FakeLock implements DeviceLock {
     asked++;
     return answer ?? opens;
   }
+
+  /// Before an ID opens (NH-526): counted apart from opening the app.
+  int confirmed = 0;
+  bool confirmOpens = true;
+
+  @override
+  Future<bool> confirm() async {
+    confirmed++;
+    return confirmOpens;
+  }
 }

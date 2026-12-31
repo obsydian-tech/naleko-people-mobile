@@ -106,6 +106,9 @@ class _SlowLock implements DeviceLock {
     await Future<void>.delayed(const Duration(milliseconds: 1100));
     return true;
   }
+
+  @override
+  Future<bool> confirm() async => true;
 }
 
 /// Signs anyone in as a made-up person.
