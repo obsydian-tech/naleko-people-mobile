@@ -39,10 +39,9 @@ dependencies:
   amazon_cognito_identity_dart_2: ^4.0.1
   flutter_secure_storage: ^11.2.0
   image_picker: ^1.2.4
-  local_auth: ^3.0.4
   image: ^4.15.1
   path_provider: ^2.1.7
-
+  local_auth: ^3.0.4
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -64,6 +63,12 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - assets/fonts/LICENSE-lucide.txt
+  fonts:
+    - family: PhoneIcons
+      fonts:
+        - asset: assets/fonts/PhoneIcons.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

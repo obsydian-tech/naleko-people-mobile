@@ -9,22 +9,32 @@ import '../device/camera.dart';
 import '../device/push.dart';
 import '../onboarding/employee_home.dart';
 import '../onboarding/onboarding_api.dart';
+import '../ui/icons.dart';
+import '../ui/look.dart';
+import '../ui/parts.dart';
 import '../ui/shell.dart';
+import '../ui/tab_bar.dart';
+import '../ui/theme.dart';
+import 'account_panel.dart';
 import 'phone_test.dart';
 
-/// The signed-in frame, one per role: the bottom tabs, opening on Home.
-/// Later cards fill the tabs.
+/// The signed-in frame, one per role: an employee gets Home, Me and Help; HR
+/// gets Home, Search, Batsi and Me. A tab with nothing behind it yet says so.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.auth,
+    required this.user,
     required this.config,
+    required this.look,
     this.api,
     this.camera,
   });
 
   final AuthController auth;
+  final SignedInUser user;
   final AppConfig config;
+  final LookController look;
 
   /// Only tests set these.
   final OnboardingApi? api;
@@ -32,30 +42,168 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = auth.user!;
+    final hr = user.role == AppRole.hr;
+    void account() => showAppSheet<void>(
+      context,
+      builder: (_) => AccountPanel(auth: auth, user: user, look: look),
+    );
+    AppPage page({
+      String? title,
+      bool mark = false,
+      required List<Widget> children,
+    }) => AppPage(
+      title: title,
+      mark: mark,
+      initials: hr ? null : user.initials,
+      accountLabel: appWords.account,
+      onAccount: account,
+      children: children,
+    );
+    final greeting = user.firstName.isEmpty
+        ? appWords.home
+        : '${appWords.hi} ${user.firstName}';
+    final me = ShellTab(
+      tab: AppTab(label: appWords.me, icon: AppIcons.user),
+      builder: (context, _) => page(
+        children: [
+          _Who(user),
+          const _NotYet(),
+          PhoneTest(push: ApplePush(), camera: camera ?? PhoneCamera()),
+          if (hr) LookAndSignOut(auth: auth, look: look),
+        ],
+      ),
+    );
+    if (hr) {
+      return AppShell(
+        tabs: [
+          ShellTab(
+            tab: AppTab(label: appWords.home, icon: AppIcons.house),
+            builder: (_, _) =>
+                page(title: greeting, mark: true, children: const [_NotYet()]),
+          ),
+          ShellTab(
+            tab: AppTab(label: appWords.search, icon: AppIcons.search),
+            builder: (_, _) =>
+                page(title: appWords.search, children: const [_NotYet()]),
+          ),
+          ShellTab(
+            tab: AppTab(label: appWords.batsi, icon: AppIcons.sparkles),
+            builder: (_, _) =>
+                page(title: appWords.batsi, children: const [_NotYet()]),
+          ),
+          me,
+        ],
+      );
+    }
     return AppShell(
-      homeTitle: user.role == AppRole.hr ? 'HR' : 'Home',
-      email: user.email,
-      onSignOut: auth.signOut,
-      signOutLabel: appWords.signOut,
-      homeContent: user.role == AppRole.employee
-          ? EmployeeHome(
-              // A new person starts afresh.
-              key: ValueKey(user.email),
-              auth: auth,
-              api:
-                  api ??
-                  OnboardingApi(
-                    client: ApiClient(
-                      config: config,
-                      tokenProvider: auth.idToken,
+      tabs: [
+        ShellTab(
+          tab: AppTab(label: appWords.home, icon: AppIcons.house),
+          builder: (context, open) => page(
+            title: greeting,
+            mark: true,
+            children: [
+              EmployeeHome(
+                // A new person starts afresh.
+                key: ValueKey(user.email),
+                auth: auth,
+                api:
+                    api ??
+                    OnboardingApi(
+                      client: ApiClient(
+                        config: config,
+                        tokenProvider: auth.idToken,
+                      ),
                     ),
-                  ),
-              camera: camera ?? PhoneCamera(),
-              paused: user.companyPaused,
-            )
-          : null,
-      meExtras: [PhoneTest(push: ApplePush(), camera: camera ?? PhoneCamera())],
+                camera: camera ?? PhoneCamera(),
+                paused: user.companyPaused,
+              ),
+              _Shortcuts(openMe: () => open(1)),
+            ],
+          ),
+        ),
+        me,
+        ShellTab(
+          tab: AppTab(label: appWords.help, icon: AppIcons.messageCircle),
+          builder: (context, _) => page(
+            title: appWords.helpTitle,
+            children: [
+              BigButton(
+                label: appWords.askHrQuestion,
+                icon: AppIcons.send,
+                onPressed: () => showComingSoon(context, appWords.askHr),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
+}
+
+/// Top of Me: the person, centred.
+class _Who extends StatelessWidget {
+  const _Who(this.user);
+
+  final SignedInUser user;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: 8,
+    children: [
+      ExcludeSemantics(child: Avatar(user.initials, size: 92)),
+      if (user.fullName.isNotEmpty)
+        Semantics(
+          header: true,
+          child: Text(
+            user.fullName,
+            textAlign: TextAlign.center,
+            style: AppText.title(context).copyWith(fontSize: 28),
+          ),
+        ),
+      Text(
+        user.email,
+        textAlign: TextAlign.center,
+        style: AppText.body(context)
+            .copyWith(fontSize: 16, color: context.colors.subtle),
+      ),
+    ],
+  );
+}
+
+/// Everyday jobs, one tap from Home.
+class _Shortcuts extends StatelessWidget {
+  const _Shortcuts({required this.openMe});
+
+  final VoidCallback openMe;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget soon(IconData icon, String label) => IconTile(
+      icon: icon,
+      label: label,
+      onTap: () => showComingSoon(context, label),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        for (final tile in [
+          soon(AppIcons.fileText, appWords.documents),
+          soon(AppIcons.landmark, appWords.bank),
+          soon(AppIcons.send, appWords.askHr),
+          IconTile(icon: AppIcons.phone, label: appWords.myInfo, onTap: openMe),
+        ])
+          Expanded(child: tile),
+      ],
+    );
+  }
+}
+
+class _NotYet extends StatelessWidget {
+  const _NotYet();
+
+  @override
+  Widget build(BuildContext context) =>
+      AppCard(child: Text(comingSoon, style: AppText.body(context)));
 }

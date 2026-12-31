@@ -10,10 +10,12 @@ String fakeIdToken({
   List<String> groups = const ['employee'],
   String? tenantId = 'ten_aaaaaaaaaaaaaaaaaaaaaaaaaa',
   required DateTime expires,
+  String? firstName,
+  String? lastName,
 }) {
   String part(Map<String, dynamic> m) =>
       base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
-  return '${part({'alg': 'none'})}.${part({'email': email, 'cognito:groups': groups, 'tenant_id': ?tenantId, 'exp': expires.millisecondsSinceEpoch ~/ 1000})}.sig';
+  return '${part({'alg': 'none'})}.${part({'email': email, 'cognito:groups': groups, 'tenant_id': ?tenantId, 'given_name': ?firstName, 'family_name': ?lastName, 'exp': expires.millisecondsSinceEpoch ~/ 1000})}.sig';
 }
 
 class FakeGateway implements CognitoGateway {

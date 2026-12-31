@@ -1,9 +1,9 @@
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../device/camera.dart';
 import '../device/push.dart';
+import '../ui/icons.dart';
 import '../ui/parts.dart';
 import '../ui/theme.dart';
 
@@ -88,20 +88,20 @@ class _PhoneTestState extends State<PhoneTest> {
               AppListItem(
                 key: const Key('alerts-on'),
                 title: 'Turn on alerts',
-                icon: Icons.notifications_outlined,
+                icon: AppIcons.bell,
                 onTap: _turnOnAlerts,
               ),
             if (_code != null)
               AppListItem(
                 key: const Key('alert-copy'),
                 title: 'Copy alert code',
-                icon: Icons.copy,
+                icon: AppIcons.copy,
                 onTap: _copy,
               ),
             AppListItem(
               key: const Key('take-photo'),
               title: 'Take a photo',
-              icon: Icons.photo_camera_outlined,
+              icon: AppIcons.camera,
               onTap: _takePhoto,
             ),
           ],
