@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'auth/auth_controller.dart';
@@ -7,6 +8,7 @@ import 'auth/session_store.dart';
 import 'config/app_config.dart';
 import 'device/camera.dart';
 import 'onboarding/onboarding_api.dart';
+import 'device/lock.dart';
 import 'screens/home_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'ui/theme.dart';
@@ -23,6 +25,7 @@ void main() {
                 clientId: config.cognitoClientId,
               ),
               store: SecureSessionStore(),
+              lock: kIsWeb ? const NoLock() : BiometricLock(),
             )
           : null,
     ),

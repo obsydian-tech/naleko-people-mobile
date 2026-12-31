@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:characters/characters.dart';
+
 /// Which home a signed-in person lands on.
 enum AppRole { employee, hr }
 
@@ -17,6 +19,8 @@ class SignedInUser {
     required this.tenantId,
     required this.companyPaused,
     required this.expiresAt,
+    this.firstName = '',
+    this.lastName = '',
   });
 
   factory SignedInUser.fromIdToken(String idToken) {
@@ -32,6 +36,8 @@ class SignedInUser {
       return SignedInUser(
         email: (payload['email'] ?? payload['cognito:username'] ?? '')
             .toString(),
+        firstName: _text(payload['given_name']),
+        lastName: _text(payload['family_name']),
         groups: groups is List ? groups.whereType<String>().toList() : [],
         tenantId: payload['tenant_id'] is String
             ? payload['tenant_id'] as String
@@ -49,6 +55,24 @@ class SignedInUser {
   }
 
   final String email;
+
+  /// From the sign-in token; empty when the sign-in has no name.
+  final String firstName;
+  final String lastName;
+
+  static String _text(Object? value) => value is String ? value.trim() : '';
+
+  String get fullName => '$firstName $lastName'.trim();
+
+  /// For the round badge: "ZN", or the first letter of the email.
+  String get initials {
+    final from = fullName.isEmpty ? [email] : [firstName, lastName];
+    return [
+      for (final w in from)
+        if (w.isNotEmpty) w.characters.first.toUpperCase(),
+    ].join();
+  }
+
   final List<String> groups;
 
   /// Null when the server could not name one company for this person (none,

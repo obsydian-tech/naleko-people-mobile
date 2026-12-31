@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../device/lock.dart';
 import 'auth_words.dart';
 import 'cognito_gateway.dart';
 import 'session_store.dart';
@@ -14,11 +15,13 @@ class AuthController extends ChangeNotifier {
   AuthController({
     required this.gateway,
     required this.store,
+    this.lock = const NoLock(),
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   final CognitoGateway gateway;
   final SessionStore store;
+  final DeviceLock lock;
   final DateTime Function() _clock;
 
   static const _renewMargin = Duration(minutes: 1);
@@ -54,6 +57,14 @@ class AuthController extends ChangeNotifier {
       return;
     }
     final epoch = _epoch;
+    // Face or fingerprint first; the kept token is not used until it passes.
+    final unlocked = await lock.unlock();
+    if (epoch != _epoch) return;
+    if (!unlocked) {
+      // The password screen. The session stays for the next start.
+      await _end(null, keepSaved: true);
+      return;
+    }
     try {
       final tokens = await gateway.refresh(saved.username, saved.refreshToken);
       if (epoch != _epoch) return;
