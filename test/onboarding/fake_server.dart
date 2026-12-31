@@ -20,6 +20,7 @@ class FakeServer {
     idState = state;
     idFiles.add({'state': state});
   }
+
   String version = '2026-11-1';
 
   /// Path to a status and error words to answer with instead.
@@ -69,17 +70,26 @@ class FakeServer {
             'title': 'Declaration and consent',
             'intro': 'Before you upload your documents, read and accept the following.',
             'terms': [
-              {'icon': 'x', 'term': 'Your documents', 'text': 'Everything you upload is real and belongs to you.'},
+              {
+                'icon': 'x',
+                'term': 'Your documents',
+                'text': 'Everything you upload is real and belongs to you.',
+              },
             ],
             'full': [
-              {'heading': 'Who is responsible', 'text': 'Sunbird Bakery is responsible.'},
+              {
+                'heading': 'Who is responsible',
+                'text': 'Sunbird Bakery is responsible.',
+              },
             ],
           },
           'consent': consented ? {'version': version} : null,
         });
       case '/v1/me/consent':
         if (jsonDecode(request.body)['version'] != version) {
-          return _json(409, {'error': 'The notice has changed. Read it again.'});
+          return _json(409, {
+            'error': 'The notice has changed. Read it again.',
+          });
         }
         consented = true;
         return _json(201, {'version': version});
@@ -123,7 +133,14 @@ Uint8List testPhoto({int blur = 0, double light = 1, int width = 1200}) {
   );
   for (var y = height ~/ 4; y < height * 3 ~/ 4; y += 28) {
     for (var x = width ~/ 5; x < width * 4 ~/ 5; x += 14) {
-      img.fillRect(p, x1: x, y1: y, x2: x + 5, y2: y + 12, color: img.ColorRgb8(30, 30, 40));
+      img.fillRect(
+        p,
+        x1: x,
+        y1: y,
+        x2: x + 5,
+        y2: y + 12,
+        color: img.ColorRgb8(30, 30, 40),
+      );
     }
   }
   if (blur > 0) p = img.gaussianBlur(p, radius: blur);

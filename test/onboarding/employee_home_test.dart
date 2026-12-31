@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:people_mobile/auth/auth_controller.dart';
 import 'package:people_mobile/auth/session_store.dart';
 import 'package:people_mobile/config/app_config.dart';
+import 'package:people_mobile/device/lock.dart';
 import 'package:people_mobile/main.dart';
+import 'package:people_mobile/ui/parts.dart' show AppSpinner;
 
 import '../auth/fakes.dart';
 import 'fake_server.dart';
@@ -26,6 +28,7 @@ void main() {
     auth = AuthController(
       gateway: FakeGateway(fakeIdToken(expires: expires)),
       store: MemorySessionStore(),
+      lock: const NoLock(),
     );
     await tester.pumpWidget(
       NalekoPeopleApp(
@@ -84,12 +87,18 @@ void main() {
     expect(server.calls, isNot(contains('GET /v1/me/documents')));
 
     await tap(tester, find.text('Read the privacy notice'));
-    expect(find.text('Everything you upload is real and belongs to you.'), findsOneWidget);
+    expect(
+      find.text('Everything you upload is real and belongs to you.'),
+      findsOneWidget,
+    );
     await tap(tester, find.byKey(const Key('full-notice')));
     expect(find.text('Version 2026-11-1'), findsOneWidget);
 
     await tap(tester, find.byKey(const Key('accept')));
-    expect(find.text('Tick the box to agree before you continue.'), findsOneWidget);
+    expect(
+      find.text('Tick the box to agree before you continue.'),
+      findsOneWidget,
+    );
     expect(server.consented, isFalse);
 
     await tap(tester, find.byKey(const Key('agree')));
@@ -104,8 +113,14 @@ void main() {
     server.version = '2027-01-1';
     await tap(tester, find.byKey(const Key('agree')));
     await tap(tester, find.byKey(const Key('accept')));
-    expect(find.text('The privacy notice has changed. Read it and agree again.'), findsOneWidget);
-    expect(tester.widget<CheckboxListTile>(find.byKey(const Key('agree'))).value, isFalse);
+    expect(
+      find.text('The privacy notice has changed. Read it and agree again.'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<CheckboxListTile>(find.byKey(const Key('agree'))).value,
+      isFalse,
+    );
     expect(server.consented, isFalse);
   });
 
@@ -126,7 +141,10 @@ void main() {
       'fileSize': server.stored!.length,
     });
     expect(server.storedHeaders!['content-type'], 'image/jpeg');
-    expect(server.storedHeaders!.keys.map((k) => k.toLowerCase()), isNot(contains('authorization')));
+    expect(
+      server.storedHeaders!.keys.map((k) => k.toLowerCase()),
+      isNot(contains('authorization')),
+    );
     expect(find.byKey(const Key('id-photo')), findsNothing);
 
     await tap(tester, find.byKey(const Key('close')));
@@ -172,10 +190,16 @@ void main() {
     camera.next = testPhoto(light: 0.2);
     await openCamera(tester);
     await take(tester);
-    expect(find.text('The photo is too dark. Take the photo again in good light.'), findsOneWidget);
+    expect(
+      find.text('The photo is too dark. Take the photo again in good light.'),
+      findsOneWidget,
+    );
     camera.next = testPhoto(blur: 10);
     await take(tester);
-    expect(find.text('The photo is blurry. Take the photo again in good light.'), findsOneWidget);
+    expect(
+      find.text('The photo is blurry. Take the photo again in good light.'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('send-id')), findsNothing);
     expect(server.calls, isNot(contains('POST /v1/me/documents/upload-url')));
   });
@@ -188,7 +212,10 @@ void main() {
       ..next = testPhoto();
     await openCamera(tester);
     await take(tester);
-    expect(find.text('The camera is off. Turn it on in Settings, Naleko People.'), findsOneWidget);
+    expect(
+      find.text('The camera is off. Turn it on in Settings, Naleko People.'),
+      findsOneWidget,
+    );
     await take(tester, 'choose-id');
     expect(find.byKey(const Key('send-id')), findsOneWidget);
   });
@@ -201,7 +228,12 @@ void main() {
     await take(tester);
     server.offline = true;
     await tap(tester, find.byKey(const Key('send-id')));
-    expect(find.text("We can't connect right now. Check your connection and try again."), findsOneWidget);
+    expect(
+      find.text(
+        "We can't connect right now. Check your connection and try again.",
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('id-photo')), findsOneWidget);
     server.offline = false;
     await tap(tester, find.text('Try again'));
@@ -212,7 +244,10 @@ void main() {
     camera.next = testPhoto();
     await openCamera(tester);
     await take(tester);
-    server.fails['/v1/me/documents/upload-url'] = (403, 'Accept the privacy notice first.');
+    server.fails['/v1/me/documents/upload-url'] = (
+      403,
+      'Accept the privacy notice first.',
+    );
     await tap(tester, find.byKey(const Key('send-id')));
     expect(find.text('Accept the privacy notice first.'), findsOneWidget);
     expect(find.byKey(const Key('send-id')), findsNothing);
@@ -231,7 +266,12 @@ void main() {
   testWidgets('Home with no connection offers another try', (tester) async {
     server.offline = true;
     await start(tester);
-    expect(find.text("We can't connect right now. Check your connection and try again."), findsOneWidget);
+    expect(
+      find.text(
+        "We can't connect right now. Check your connection and try again.",
+      ),
+      findsOneWidget,
+    );
     server.offline = false;
     await tap(tester, find.text('Try again'));
     expect(find.text('Declaration and consent'), findsOneWidget);

@@ -37,7 +37,10 @@ void main() {
   });
 
   test('a too dark photo asks for a retake', () {
-    expect(preparePhotoNow(testPhoto(light: 0.2)).problem, PhotoProblem.tooDark);
+    expect(
+      preparePhotoNow(testPhoto(light: 0.2)).problem,
+      PhotoProblem.tooDark,
+    );
   });
 
   test('a dim room still goes', () {

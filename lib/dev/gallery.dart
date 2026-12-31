@@ -102,6 +102,9 @@ Future<http.Response> _answer(http.Request request) async => http.Response(
 
 class _SlowLock implements DeviceLock {
   @override
+  bool get isOn => true;
+
+  @override
   Future<bool> unlock() async {
     await Future<void>.delayed(const Duration(milliseconds: 1100));
     return true;
