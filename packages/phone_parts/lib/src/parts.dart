@@ -1431,19 +1431,8 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final corners = BorderRadius.circular(radius);
-    return DecoratedBox(
-      // Around the bar only, so it does not grey the glass.
-      decoration: BoxDecoration(
-        borderRadius: corners,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x26000000),
-            blurRadius: 24,
-            offset: Offset(0, 8),
-            blurStyle: BlurStyle.outer,
-          ),
-        ],
-      ),
+    return CustomPaint(
+      painter: _ShadowAround(corners),
       child: ClipRRect(
         borderRadius: corners,
         child: BackdropFilter(
@@ -1453,4 +1442,34 @@ class Glass extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The bar's shadow, cut out where the bar is, so it does not grey the glass.
+class _ShadowAround extends CustomPainter {
+  const _ShadowAround(this.corners);
+
+  final BorderRadius corners;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bar = corners.toRRect(Offset.zero & size);
+    canvas
+      ..save()
+      ..clipPath(
+        Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRect((Offset.zero & size).inflate(60))
+          ..addRRect(bar),
+      )
+      ..drawRRect(
+        bar.shift(const Offset(0, 8)),
+        Paint()
+          ..color = const Color(0x29000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_ShadowAround old) => old.corners != corners;
 }
