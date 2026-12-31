@@ -74,6 +74,7 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
     with WidgetsBindingObserver {
   final _navigator = GlobalKey<NavigatorState>();
   late final _look = widget.look ?? LookController();
+  final _routes = _Routes();
   var _wasSignedIn = false;
 
   AuthController? get auth => widget.auth;
@@ -98,7 +99,10 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
   void _onAuth() {
     final signedIn = auth!.status == AuthStatus.signedIn;
     if (_wasSignedIn && !signedIn) {
-      _navigator.currentState?.popUntil((route) => route.isFirst);
+      // Removed, not popped: a closing animation would show them for a moment.
+      for (final route in _routes.above.reversed.toList()) {
+        _navigator.currentState?.removeRoute(route);
+      }
     }
     if (auth!.relocked) FocusManager.instance.primaryFocus?.unfocus();
     _wasSignedIn = signedIn;
@@ -108,7 +112,11 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // "inactive" alone (a system sheet, the face prompt) is not leaving.
     if (state == AppLifecycleState.hidden) auth?.appHidden();
-    if (state == AppLifecycleState.resumed) auth?.appResumed();
+    // "inactive" on the way back already draws the screen, so ask there too.
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.resumed) {
+      auth?.appReturned();
+    }
   }
 
   @override
@@ -123,9 +131,13 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
       listenable: auth,
       builder: (context, _) => Stack(
         children: [
-          Offstage(
-            offstage: auth.relocked,
-            child: TickerMode(enabled: !auth.relocked, child: child!),
+          // Hidden, and closed to a keyboard as well as to touch.
+          ExcludeFocus(
+            excluding: auth.relocked,
+            child: Offstage(
+              offstage: auth.relocked,
+              child: TickerMode(enabled: !auth.relocked, child: child!),
+            ),
           ),
           if (auth.relocked) UnlockScreen(auth: auth),
         ],
@@ -144,6 +156,7 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
     final auth = this.auth;
     return MaterialApp(
       navigatorKey: _navigator,
+      navigatorObservers: [_routes],
       builder: _cover,
       title: NalekoPeopleApp.name,
       themeMode: mode,
@@ -160,6 +173,34 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
               camera: widget.camera,
             ),
     );
+  }
+}
+
+/// Keeps the screens, panels and dialogs that are open above the first one.
+class _Routes extends NavigatorObserver {
+  final _open = <Route<dynamic>>[];
+
+  List<Route<dynamic>> get above => [
+    for (final route in _open)
+      if (!route.isFirst) route,
+  ];
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _open.add(route);
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _open.remove(route);
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _open.remove(route);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    _open.remove(oldRoute);
+    if (newRoute != null) _open.add(newRoute);
   }
 }
 
