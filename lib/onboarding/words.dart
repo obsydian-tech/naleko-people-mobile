@@ -1,42 +1,55 @@
 /// What the new-ID-photo screens say. The server's own words (the privacy
-/// notice, its refusals) are shown as sent and are not repeated here.
+/// notice, a send-back reason, a refusal) are shown as sent and are not
+/// repeated here.
 ///
-/// The first group is copied from the web. The second is new for the phone and
-/// logged in docs/PHONE-DECISIONS.md.
+/// The first group is copied from the web. The second is from the approved
+/// prototype and card NH-524, and is logged in docs/PHONE-DECISIONS.md.
 const onboardingWords = (
   // The web's words.
-  readNotice: 'Read the privacy notice',
   readFullNotice: 'Read the full privacy notice',
   noticeHeading: 'Privacy notice',
   version: 'Version',
   agree: 'I have read and agree to the declaration above',
-  agreeNeeded: 'Needed before you can upload documents',
   accept: 'Accept and continue',
-  unticked: 'Tick the box to agree before you continue.',
   noticeChanged: 'The privacy notice has changed. Read it and agree again.',
   offline: "We can't connect right now. Check your connection and try again.",
   tryAgain: 'Try again',
   paused: 'Changes are switched off for now.',
   idName: 'National ID',
-  idAbout: 'Your South African ID book or card.',
-  idHint: 'A phone photo is fine if all four corners show.',
-  idLine: 'Upload your ID.',
-  uploadId: 'Upload ID',
-  uploadNewId: 'Upload a new ID',
-  needsNewCopy: 'Needs a new copy',
   withHr: 'With HR',
   accepted: 'Accepted',
-  uploading: 'Uploading',
   badFile: "This file can't be used. Use a PDF, JPG or PNG up to 10 MB.",
-  // New for the phone.
-  takePhoto: 'Take a photo',
-  choosePhoto: 'Choose a photo',
+  // The prototype's and the card's.
+  newId: 'New ID photo needed',
+  takePhoto: 'Take photo',
+  beforeUpload: 'Before you upload',
+  idCard: 'ID card',
+  canYouRead: 'Can you read it?',
   send: 'Yes, send it',
   retake: 'Retake',
-  close: 'Close',
-  tooDark: 'The photo is too dark. Take the photo again in good light.',
-  blurry: 'The photo is blurry. Take the photo again in good light.',
-  cameraOff: 'The camera is off. Turn it on in Settings, Naleko People.',
-  cameraFailed: 'The camera could not be opened. Try again.',
+  checking: 'Checking your photo',
+  lightEnough: 'Light enough',
+  tooDark: 'Too dark',
+  sharp: 'Sharp',
+  moveToLight: 'Move to better light and try again.',
+  sentToHr: 'With HR.',
+  done: 'Done',
+  hrChecking: 'HR is checking your ID.',
+  back: 'Back',
   yourPhoto: 'The photo you took',
 );
+
+/// When the documents are due, in the web's words, counted in South African
+/// calendar days. Null without a real date.
+String? dueWords(String? due, DateTime now) {
+  final date = DateTime.tryParse('${due ?? ''}T00:00:00Z');
+  if (date == null) return null;
+  final there = now.toUtc().add(const Duration(hours: 2));
+  final days = date
+      .difference(DateTime.utc(there.year, there.month, there.day))
+      .inDays;
+  String plural(int n) => '$n ${n == 1 ? 'day' : 'days'}';
+  if (days < 0) return 'Overdue by ${plural(-days)}';
+  if (days == 0) return 'Due today';
+  return 'Due in ${plural(days)}';
+}
