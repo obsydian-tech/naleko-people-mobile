@@ -6,6 +6,7 @@ import 'package:phone_parts/phone_parts.dart';
 
 import '../device/camera.dart';
 import '../device/files.dart';
+import '../device/privacy_cover.dart';
 import '../device/viewfinder.dart';
 
 /// Opens the camera inside the app, as the agreed prototype draws it. Answers
@@ -202,25 +203,27 @@ class _CameraScreenState extends State<CameraScreen>
         };
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        body: CameraLayout(
-          title: widget.title,
-          hint: words,
-          chooseLabel: 'Choose a file',
-          shutterLabel: 'Take photo',
-          closeLabel: 'Close',
-          onClose: () => Navigator.of(context).pop(),
-          onChoose: _busy ? null : _choose,
-          onShoot: _state == _State.live && !_busy ? _shoot : null,
-          preview: _state == _State.live ? widget.viewfinder.preview() : null,
-          action: _state == _State.failed
-              ? BigButton(
-                  key: const Key('camera-again'),
-                  label: 'Try again',
-                  style: BigButtonStyle.onAccent,
-                  onPressed: _start,
-                )
-              : null,
+      child: PrivacyCover(
+        child: Scaffold(
+          body: CameraLayout(
+            title: widget.title,
+            hint: words,
+            chooseLabel: 'Choose a file',
+            shutterLabel: 'Take photo',
+            closeLabel: 'Close',
+            onClose: () => Navigator.of(context).pop(),
+            onChoose: _busy ? null : _choose,
+            onShoot: _state == _State.live && !_busy ? _shoot : null,
+            preview: _state == _State.live ? widget.viewfinder.preview() : null,
+            action: _state == _State.failed
+                ? BigButton(
+                    key: const Key('camera-again'),
+                    label: 'Try again',
+                    style: BigButtonStyle.onAccent,
+                    onPressed: _start,
+                  )
+                : null,
+          ),
         ),
       ),
     );
