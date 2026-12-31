@@ -9,8 +9,12 @@ class Motion {
   /// The calm curve for sheets and screen changes.
   static const ease = Cubic(0.32, 0.72, 0, 1);
 
+  /// True when the phone asks for less movement. Android sets "remove
+  /// animations" (disableAnimations); iPhone sets "Reduce Motion"
+  /// (reduceMotion). Either one counts.
   static bool reduced(BuildContext context) =>
-      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+      (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+      (MediaQuery.maybeReduceMotionOf(context) ?? false);
 
   /// [normal] normally, [Duration.zero] when the phone asks for less movement.
   static Duration of(BuildContext context, Duration normal) =>
