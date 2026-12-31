@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:people_mobile/auth/auth_words.dart';
 import 'package:people_mobile/auth/cognito_gateway.dart';
+import 'package:people_mobile/device/lock.dart';
 
 /// A token with the given claims. Not signed: the app only reads it.
 String fakeIdToken({
@@ -42,5 +43,24 @@ class FakeGateway implements CognitoGateway {
       refreshToken: refreshToken,
       username: username,
     );
+  }
+}
+
+class FakeLock implements DeviceLock {
+  FakeLock({this.opens = true});
+
+  bool opens;
+  int asked = 0;
+
+  /// Set to hold the check open.
+  Future<bool>? answer;
+
+  @override
+  bool get isOn => true;
+
+  @override
+  Future<bool> unlock() async {
+    asked++;
+    return answer ?? opens;
   }
 }

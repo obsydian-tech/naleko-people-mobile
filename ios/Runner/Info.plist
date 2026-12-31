@@ -28,6 +28,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Naleko People uses Face ID to open the app without your password.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Naleko People uses the camera so you can take a photo of your documents.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -1,5 +1,6 @@
 package com.naleko.peopleMobile
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// A fragment activity is what the face or fingerprint prompt needs (NH-523).
+class MainActivity : FlutterFragmentActivity()

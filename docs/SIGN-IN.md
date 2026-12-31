@@ -11,8 +11,10 @@ Numbered so the reviewer can tick each line.
 7. Only the sign-in name and the refresh token are kept, in the phone's secure store (Keychain / Keystore) via `flutter_secure_storage`. The ID token lives in memory. Sign out removes both.
 8. On start, a saved session is renewed with the refresh token. No connection keeps the saved session for a retry; a refused refresh token clears it and says the person was signed out.
 9. The server gets the ID token (the same token the web sends) as `Authorization: Bearer`. `AuthController.idToken()` renews it a minute before it runs out, once even when several requests ask at once. If renewal is refused the person is signed out with the message in (5); with no connection they stay signed in.
+10. (NH-523) On a fresh start with a saved session, iPhone and Android show "Welcome", one Face ID or Fingerprint button and "Use password". The saved token is not used until face or fingerprint passes. The phone's passcode does not count. "Use password", or a check that fails, is cancelled, is not set up or is not allowed, shows the password screen, and the saved session stays for the next start. It is asked when the app starts after being closed, and again after 5 minutes or more away from the app (decided by Iggie, 31 December). After time away the screen underneath is kept and returns when the check passes; a failed check or "Use password" signs out to the password screen. It is a lock on the phone only; the web build has none.
 
 ## Not proven here
+- The face or fingerprint prompt on a real iPhone or Android phone. Tests use a fake lock.
 - A real sign-in against the test system. Tests use a fake sign-in service. Someone needs to sign in on a phone or in Chrome with a test login (not the web's employee login, which the nightly web run wipes).
 - `flutter_secure_storage` on a real iPhone or Android phone (no entitlement change is expected; Keychain works without one).
 

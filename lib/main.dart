@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'auth/auth_controller.dart';
@@ -6,9 +7,11 @@ import 'auth/cognito_gateway.dart';
 import 'auth/session_store.dart';
 import 'config/app_config.dart';
 import 'device/camera.dart';
+import 'device/lock.dart';
 import 'onboarding/onboarding_api.dart';
 import 'screens/home_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'screens/unlock_screen.dart';
 import 'ui/theme.dart';
 
 void main() {
@@ -23,13 +26,14 @@ void main() {
                 clientId: config.cognitoClientId,
               ),
               store: SecureSessionStore(),
+              lock: kIsWeb ? const NoLock() : BiometricLock(),
             )
           : null,
     ),
   );
 }
 
-class NalekoPeopleApp extends StatelessWidget {
+class NalekoPeopleApp extends StatefulWidget {
   const NalekoPeopleApp({
     super.key,
     required this.config,
@@ -54,21 +58,131 @@ class NalekoPeopleApp extends StatelessWidget {
   static const name = 'Naleko People';
 
   @override
+  State<NalekoPeopleApp> createState() => _NalekoPeopleAppState();
+}
+
+class _NalekoPeopleAppState extends State<NalekoPeopleApp>
+    with WidgetsBindingObserver {
+  final _navigator = GlobalKey<NavigatorState>();
+  final _routes = _Routes();
+  var _wasSignedIn = false;
+
+  AuthController? get auth => widget.auth;
+
+  @override
+  void initState() {
+    super.initState();
+    // Registered before MaterialApp's own observer, so the back button can be
+    // swallowed while locked.
+    WidgetsBinding.instance.addObserver(this);
+    auth?.addListener(_onAuth);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    auth?.removeListener(_onAuth);
+    super.dispose();
+  }
+
+  /// However the session ends, no screen opened inside it stays on top.
+  void _onAuth() {
+    final signedIn = auth!.status == AuthStatus.signedIn;
+    if (_wasSignedIn && !signedIn) {
+      // Removed, not popped: a closing animation would show them for a moment.
+      for (final route in _routes.above.reversed.toList()) {
+        _navigator.currentState?.removeRoute(route);
+      }
+    }
+    if (auth!.relocked) FocusManager.instance.primaryFocus?.unfocus();
+    _wasSignedIn = signedIn;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // "inactive" alone (a system sheet, the face prompt) is not leaving.
+    if (state == AppLifecycleState.hidden) auth?.appHidden();
+    // "inactive" on the way back already draws the screen, so ask there too.
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.resumed) {
+      auth?.appReturned();
+    }
+  }
+
+  @override
+  Future<bool> didPopRoute() async => auth?.relocked ?? false;
+
+  /// The unlock screen covers every screen, panel and dialog after a long time
+  /// away, without closing them.
+  Widget _cover(BuildContext context, Widget? child) {
+    final auth = this.auth;
+    if (auth == null) return child!;
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (context, _) => Stack(
+        children: [
+          // Hidden, and closed to a keyboard as well as to touch.
+          ExcludeFocus(
+            excluding: auth.relocked,
+            child: Offstage(
+              offstage: auth.relocked,
+              child: TickerMode(enabled: !auth.relocked, child: child!),
+            ),
+          ),
+          if (auth.relocked) UnlockScreen(auth: auth),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final platform = widget.platform;
     return MaterialApp(
-      title: name,
+      navigatorKey: _navigator,
+      navigatorObservers: [_routes],
+      builder: _cover,
+      title: NalekoPeopleApp.name,
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(brightness: Brightness.light, platform: platform),
       darkTheme: buildAppTheme(brightness: Brightness.dark, platform: platform),
       home: auth == null
-          ? MissingConfigScreen(missing: config.missing)
+          ? MissingConfigScreen(missing: widget.config.missing)
           : AuthGate(
               auth: auth!,
-              config: config,
-              api: onboardingApi,
-              camera: camera,
+              config: widget.config,
+              api: widget.onboardingApi,
+              camera: widget.camera,
             ),
     );
+  }
+}
+
+/// Keeps the screens, panels and dialogs that are open above the first one.
+class _Routes extends NavigatorObserver {
+  final _open = <Route<dynamic>>[];
+
+  List<Route<dynamic>> get above => [
+    for (final route in _open)
+      if (!route.isFirst) route,
+  ];
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _open.add(route);
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _open.remove(route);
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _open.remove(route);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    _open.remove(oldRoute);
+    if (newRoute != null) _open.add(newRoute);
   }
 }
 
@@ -106,6 +220,7 @@ class _AuthGateState extends State<AuthGate> {
         AuthStatus.starting => const Scaffold(
           body: Center(child: CircularProgressIndicator()),
         ),
+        AuthStatus.locked => UnlockScreen(auth: widget.auth),
         AuthStatus.signedOut => SignInScreen(auth: widget.auth),
         AuthStatus.signedIn => HomeScreen(
           auth: widget.auth,

@@ -2,23 +2,27 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../device/lock.dart';
 import 'auth_words.dart';
 import 'cognito_gateway.dart';
 import 'session_store.dart';
 import 'signed_in_user.dart';
 
-enum AuthStatus { starting, signedOut, signedIn }
+/// `locked`: a kept session waits for face or fingerprint (NH-523).
+enum AuthStatus { starting, locked, signedOut, signedIn }
 
 /// Who is signed in, and the one place that renews the session.
 class AuthController extends ChangeNotifier {
   AuthController({
     required this.gateway,
     required this.store,
+    required this.lock,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   final CognitoGateway gateway;
   final SessionStore store;
+  final DeviceLock lock;
   final DateTime Function() _clock;
 
   static const _renewMargin = Duration(minutes: 1);
@@ -27,6 +31,16 @@ class AuthController extends ChangeNotifier {
   SignedInUser? _user;
   SignInProblem? _problem;
   bool _busy = false;
+  SavedSession? _locked;
+  bool _checking = false;
+  bool _relocked = false;
+  DateTime? _leftAt;
+
+  /// Away too long while a sign-in or unlock was still finishing.
+  bool _stale = false;
+
+  /// Time away from the app after which the check is asked again.
+  static const relockAfter = Duration(minutes: 5);
   AuthTokens? _tokens;
   Future<AuthTokens?>? _renewing;
 
@@ -38,6 +52,35 @@ class AuthController extends ChangeNotifier {
   SignedInUser? get user => _user;
   SignInProblem? get problem => _problem;
   bool get busy => _busy;
+
+  /// True while face or fingerprint is being checked and the session opens.
+  bool get checking => _checking;
+
+  /// True when a signed-in person was away too long and must pass the check
+  /// again. They stay where they were underneath.
+  bool get relocked => _relocked;
+
+  /// The app went out of sight.
+  void appHidden() {
+    if (lock.isOn) _leftAt ??= _clock();
+  }
+
+  /// The app is coming back to the front.
+  void appReturned() {
+    final left = _leftAt;
+    _leftAt = null;
+    if (left == null) return;
+    final away = _clock().difference(left);
+    // A negative time means the phone's clock was moved back: ask.
+    if (away < relockAfter && !away.isNegative) return;
+    if (_status == AuthStatus.signedIn) {
+      if (_relocked) return;
+      _relocked = true;
+      notifyListeners();
+    } else if (_busy || _checking) {
+      _stale = true;
+    }
+  }
 
   /// Picks up a session kept from an earlier start of the app.
   Future<void> restore() async {
@@ -53,6 +96,50 @@ class AuthController extends ChangeNotifier {
       _set(AuthStatus.signedOut, null, null);
       return;
     }
+    // Face or fingerprint first; the kept token is not used until it passes.
+    if (lock.isOn) {
+      _locked = saved;
+      _set(AuthStatus.locked, null, null);
+      return;
+    }
+    await _resume(saved);
+  }
+
+  /// Asks for face or fingerprint and opens the kept session. A failed check
+  /// shows the password screen; the session stays for the next start.
+  Future<void> unlock() async {
+    final saved = _locked;
+    if ((saved == null && !_relocked) || _checking) return;
+    _checking = true;
+    notifyListeners();
+    final epoch = _epoch;
+    try {
+      final unlocked = await lock.unlock();
+      if (epoch != _epoch) return;
+      if (!unlocked) {
+        await _end(null, keepSaved: true);
+        return;
+      }
+      // This pass is new, however long the prompt waited.
+      _stale = false;
+      if (_relocked) {
+        _relocked = false;
+        return;
+      }
+      await _resume(saved!);
+    } finally {
+      _checking = false;
+      notifyListeners();
+    }
+  }
+
+  /// "Use password" on the locked screen.
+  Future<void> usePassword() async {
+    if ((_locked == null && !_relocked) || _checking) return;
+    await _end(null, keepSaved: true);
+  }
+
+  Future<void> _resume(SavedSession saved) async {
     final epoch = _epoch;
     try {
       final tokens = await gateway.refresh(saved.username, saved.refreshToken);
@@ -156,6 +243,11 @@ class AuthController extends ChangeNotifier {
       return;
     }
     _tokens = tokens;
+    _locked = null;
+    if (_stale) {
+      _stale = false;
+      _relocked = true;
+    }
     _set(AuthStatus.signedIn, user, null);
   }
 
@@ -168,6 +260,10 @@ class AuthController extends ChangeNotifier {
   Future<void> _end(SignInProblem? problem, {bool keepSaved = false}) async {
     _epoch++;
     _tokens = null;
+    _locked = null;
+    _relocked = false;
+    _stale = false;
+    _leftAt = null;
     if (!keepSaved) await _clearQuietly();
     _set(AuthStatus.signedOut, null, problem);
   }
