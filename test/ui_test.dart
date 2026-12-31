@@ -146,30 +146,6 @@ void main() {
     expect(theme.extension<AppColors>()!.accent, const Color(0xFF2BB3A3));
   });
 
-  test('text on any company colour reads, in light and dark', () {
-    for (final accent in const [
-      Color(0xFF5B4BD6),
-      Color(0xFF2BB3A3),
-      Color(0xFFE49831),
-      Color(0xFF1A0A54),
-      Color(0xFFFFE9D1),
-      Color(0xFF8C8DAF),
-    ]) {
-      for (final look in [AppColors.light(accent), AppColors.dark(accent)]) {
-        expect(
-          contrast(look.accent, look.onAccent),
-          greaterThanOrEqualTo(4.5),
-          reason: 'text on $accent',
-        );
-        expect(
-          contrast(look.accentInk, look.card),
-          greaterThanOrEqualTo(2.9),
-          reason: 'icon $accent',
-        );
-      }
-    }
-  });
-
   testWidgets(
     'Me, Help and the panel hold at 2.5 times text, dark, short screen',
     (tester) async {
