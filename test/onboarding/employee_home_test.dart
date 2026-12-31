@@ -314,6 +314,17 @@ void main() {
     expect(key('upload-id'), findsOneWidget);
   });
 
+  testWidgets('the session ending with the camera open shows sign-in', (
+    tester,
+  ) async {
+    shots.next = testPhoto();
+    await preview(tester);
+    await tap(tester, key('retake'));
+    await auth.signOut();
+    await tester.pumpAndSettle();
+    expect(key('sign-in'), findsOneWidget);
+  });
+
   testWidgets('the ID is covered as soon as the app is not in use', (
     tester,
   ) async {
