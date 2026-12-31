@@ -15,3 +15,9 @@ Numbered so the reviewer can tick each line.
 ## Not proven here
 - A real sign-in against the test system. Tests use a fake sign-in service. Someone needs to sign in on a phone or in Chrome with a test login (not the web's employee login, which the nightly web run wipes).
 - `flutter_secure_storage` on a real iPhone or Android phone (no entitlement change is expected; Keychain works without one).
+
+## Known and left for later (from the review)
+- Sign out is on the phone only; the refresh token is not revoked on the server. Decide before real users.
+- With no connection while renewing, `idToken()` gives null and the request goes out without a token (the server refuses it). A later card should show "no connection" instead.
+- The app reads the token's claims for the role and home but does not check its signature; the server is the real check. `company_paused` is not used yet.
+- Do not turn on refresh-token rotation for the app client; the library does not support it.

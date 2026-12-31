@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:people_mobile/auth/auth_controller.dart';
 import 'package:people_mobile/auth/auth_words.dart';
+import 'package:people_mobile/auth/cognito_gateway.dart';
 import 'package:people_mobile/auth/session_store.dart';
 import 'package:people_mobile/auth/signed_in_user.dart';
 
 import 'fakes.dart';
 
 void main() {
+  raceTests();
   final now = DateTime.utc(2027, 1, 1, 12);
   String token({
     List<String> groups = const ['employee'],
@@ -176,4 +180,104 @@ void main() {
     expect(await auth.idToken(), isNull);
     expect(auth.status, AuthStatus.signedIn);
   });
+}
+
+class _ThrowingStore implements SessionStore {
+  @override
+  Future<SavedSession?> read() async => throw Exception('Failed to unwrap key');
+  @override
+  Future<void> write(SavedSession s) async => throw Exception('no');
+  @override
+  Future<void> clear() async => throw Exception('no');
+}
+
+void raceTests() {
+  final now = DateTime.utc(2027, 1, 1, 12);
+  String tok(Duration life) => fakeIdToken(expires: now.add(life));
+
+  test('a store that cannot be read ends at sign-in, not a spinner', () async {
+    final auth = AuthController(
+      gateway: FakeGateway(tok(const Duration(hours: 1))),
+      store: _ThrowingStore(),
+      clock: () => now,
+    );
+    await auth.restore();
+    expect(auth.status, AuthStatus.signedOut);
+  });
+
+  test('a store that cannot be written refuses the sign-in', () async {
+    final auth = AuthController(
+      gateway: FakeGateway(tok(const Duration(hours: 1))),
+      store: _ThrowingStore(),
+      clock: () => now,
+    );
+    await auth.signIn('a@b.co', 'pw');
+    expect(auth.status, AuthStatus.signedOut);
+  });
+
+  for (final p in [
+    SignInProblem.tooMany,
+    SignInProblem.unknown,
+    SignInProblem.offline,
+  ]) {
+    test('renewal answered with $p keeps the person signed in', () async {
+      final g = FakeGateway(tok(const Duration(seconds: 30)));
+      final store = MemorySessionStore();
+      final auth = AuthController(gateway: g, store: store, clock: () => now);
+      await auth.signIn('a@b.co', 'pw');
+      g.refreshFails = p;
+      await auth.idToken();
+      expect(auth.status, AuthStatus.signedIn);
+      expect(store.saved, isNotNull);
+    });
+  }
+
+  test('signing out while a renewal runs is not undone', () async {
+    final g = _SlowGateway(tok(const Duration(seconds: 30)));
+    final store = MemorySessionStore();
+    final auth = AuthController(gateway: g, store: store, clock: () => now);
+    await auth.signIn('a@b.co', 'pw');
+    final pending = auth.idToken();
+    await Future<void>.delayed(Duration.zero);
+    await auth.signOut();
+    g.release.complete();
+    expect(await pending, isNull);
+    expect(auth.status, AuthStatus.signedOut);
+    expect(store.saved, isNull);
+  });
+
+  test(
+    'a late renewal for the first person does not replace the next person',
+    () async {
+      final g = _SlowGateway(tok(const Duration(seconds: 30)));
+      final store = MemorySessionStore();
+      final auth = AuthController(gateway: g, store: store, clock: () => now);
+      await auth.signIn('a@b.co', 'pw');
+      final pending = auth.idToken();
+      await Future<void>.delayed(Duration.zero);
+      await auth.signOut();
+      g.slow = false;
+      g.idToken = fakeIdToken(
+        email: 'b@b.co',
+        expires: now.add(const Duration(hours: 1)),
+      );
+      await auth.signIn('b@b.co', 'pw');
+      g.release.complete();
+      await pending;
+      expect(auth.user!.email, 'b@b.co');
+      expect(store.saved!.username, 'b@b.co');
+    },
+  );
+}
+
+class _SlowGateway extends FakeGateway {
+  _SlowGateway(super.idToken);
+  bool slow = true;
+  final release = Completer<void>();
+
+  @override
+  Future<AuthTokens> refresh(String username, String refreshToken) async {
+    if (slow) await release.future;
+    return super.refresh(username, refreshToken);
+  }
 }

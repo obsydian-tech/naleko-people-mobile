@@ -30,6 +30,10 @@ class AuthController extends ChangeNotifier {
   AuthTokens? _tokens;
   Future<AuthTokens?>? _renewing;
 
+  /// Counts every sign-in and every end of a session, so a late answer for a
+  /// person who has gone is dropped (as the web does, NH-412).
+  int _epoch = 0;
+
   AuthStatus get status => _status;
   SignedInUser? get user => _user;
   SignInProblem? get problem => _problem;
@@ -37,15 +41,25 @@ class AuthController extends ChangeNotifier {
 
   /// Picks up a session kept from an earlier start of the app.
   Future<void> restore() async {
-    final saved = await store.read();
+    final SavedSession? saved;
+    try {
+      saved = await store.read();
+    } catch (_) {
+      // The secure store could not be read (for example a restored backup).
+      await _end(null);
+      return;
+    }
     if (saved == null) {
       _set(AuthStatus.signedOut, null, null);
       return;
     }
+    final epoch = _epoch;
     try {
       final tokens = await gateway.refresh(saved.username, saved.refreshToken);
-      await _accept(tokens);
+      if (epoch != _epoch) return;
+      await _accept(tokens, epoch);
     } on SignInFailure catch (e) {
+      if (epoch != _epoch) return;
       // No connection keeps the saved session so a retry can use it.
       await _end(e.problem, keepSaved: e.problem == SignInProblem.offline);
     }
@@ -64,9 +78,10 @@ class AuthController extends ChangeNotifier {
     _busy = true;
     _problem = null;
     notifyListeners();
+    final epoch = ++_epoch;
     try {
       final tokens = await gateway.signIn(email, password);
-      await _accept(tokens);
+      await _accept(tokens, epoch);
     } on SignInFailure catch (e) {
       await _end(e.problem, keepSaved: true);
     } finally {
@@ -86,26 +101,31 @@ class AuthController extends ChangeNotifier {
     final user = _user;
     if (tokens == null || user == null) return null;
     if (!user.expiresWithin(_renewMargin, _clock())) return tokens.idToken;
-    final renewed = await (_renewing ??= _renew(tokens).whenComplete(() {
-      _renewing = null;
-    }));
+    final renewed = await (_renewing ??= _renew(tokens, _epoch).whenComplete(
+      () {
+        _renewing = null;
+      },
+    ));
     return renewed?.idToken;
   }
 
-  Future<AuthTokens?> _renew(AuthTokens old) async {
+  Future<AuthTokens?> _renew(AuthTokens old, int epoch) async {
     try {
       final fresh = await gateway.refresh(old.username, old.refreshToken);
-      await _accept(fresh);
-      return fresh;
+      if (epoch != _epoch) return null;
+      await _accept(fresh, epoch);
+      return epoch == _epoch && _tokens == fresh ? fresh : null;
     } on SignInFailure catch (e) {
-      // No connection: stay signed in, the next request tries again.
-      if (e.problem == SignInProblem.offline) return null;
+      if (epoch != _epoch) return null;
+      // Only a real refusal ends the session. No connection, a busy server or
+      // a server fault keep the person signed in; the next request tries again.
+      if (e.problem != SignInProblem.sessionEnded) return null;
       await _end(SignInProblem.sessionEnded);
       return null;
     }
   }
 
-  Future<void> _accept(AuthTokens tokens) async {
+  Future<void> _accept(AuthTokens tokens, int epoch) async {
     final SignedInUser user;
     try {
       user = SignedInUser.fromIdToken(tokens.idToken);
@@ -119,19 +139,36 @@ class AuthController extends ChangeNotifier {
       await _end(SignInProblem.noAccess);
       return;
     }
-    await store.write(
-      SavedSession(
-        username: tokens.username,
-        refreshToken: tokens.refreshToken,
-      ),
-    );
+    try {
+      await store.write(
+        SavedSession(
+          username: tokens.username,
+          refreshToken: tokens.refreshToken,
+        ),
+      );
+    } catch (_) {
+      await _end(SignInProblem.unknown);
+      return;
+    }
+    // Someone signed out or in while the write ran: drop this answer.
+    if (epoch != _epoch) {
+      if (_tokens == null) await _clearQuietly();
+      return;
+    }
     _tokens = tokens;
     _set(AuthStatus.signedIn, user, null);
   }
 
+  Future<void> _clearQuietly() async {
+    try {
+      await store.clear();
+    } catch (_) {}
+  }
+
   Future<void> _end(SignInProblem? problem, {bool keepSaved = false}) async {
+    _epoch++;
     _tokens = null;
-    if (!keepSaved) await store.clear();
+    if (!keepSaved) await _clearQuietly();
     _set(AuthStatus.signedOut, null, problem);
   }
 
