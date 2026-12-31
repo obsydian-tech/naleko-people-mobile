@@ -61,6 +61,20 @@ class ApiClient {
     return _decode(response);
   }
 
+  /// A change, with extra headers such as an `Idempotency-Key`.
+  Future<Map<String, dynamic>> patchJson(
+    String path,
+    Map<String, dynamic> body, {
+    Map<String, String> headers = const {},
+  }) async {
+    final response = await _http.patch(
+      _uri(path),
+      headers: {...await _headers(), ...headers},
+      body: jsonEncode(body),
+    );
+    return _decode(response);
+  }
+
   Uri _uri(String path) {
     final base = config.apiBaseUrl.replaceFirst(RegExp(r'/+$'), '');
     return Uri.parse('$base$path');

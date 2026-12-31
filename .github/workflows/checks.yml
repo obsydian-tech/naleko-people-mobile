@@ -16,6 +16,7 @@ env:
     --dart-define=COGNITO_REGION=${{ vars.COGNITO_REGION }}
     --dart-define=COGNITO_USER_POOL_ID=${{ vars.COGNITO_USER_POOL_ID }}
     --dart-define=COGNITO_CLIENT_ID=${{ vars.COGNITO_CLIENT_ID }}
+    --dart-define=DOCUMENT_API_BASE_URL=${{ vars.DOCUMENT_API_BASE_URL }}
 
 jobs:
   check:

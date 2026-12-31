@@ -118,7 +118,12 @@ void main() {
     for (final tab in ['Home', 'Search', 'Batsi', 'Me']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
-      expect(find.text('This is coming soon.'), findsOneWidget, reason: tab);
+      // HR Home is the document check (NH-526); this build has no second
+      // address, so it says so.
+      final words = tab == 'Home'
+          ? 'This build cannot open documents yet.'
+          : 'This is coming soon.';
+      expect(find.text(words), findsOneWidget, reason: tab);
     }
     // Me is where HR signs out.
     await tester.ensureVisible(find.byKey(const Key('sign-out')));

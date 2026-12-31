@@ -552,27 +552,16 @@ class SendingView extends StatelessWidget {
   );
 }
 
-/// The big tick that pops in, "Sent", one line, and Done at the bottom.
-/// Give it the whole screen or a height.
-class SentView extends StatefulWidget {
-  const SentView({
-    super.key,
-    required this.title,
-    required this.line,
-    required this.buttonLabel,
-    required this.onDone,
-  });
-
-  final String title;
-  final String line;
-  final String buttonLabel;
-  final VoidCallback onDone;
+/// The big round tick that pops in: "all done". Used by [SentView] and by a
+/// list with nothing left in it.
+class BigTick extends StatefulWidget {
+  const BigTick({super.key});
 
   @override
-  State<SentView> createState() => _SentViewState();
+  State<BigTick> createState() => _BigTickState();
 }
 
-class _SentViewState extends State<SentView>
+class _BigTickState extends State<BigTick>
     with SingleTickerProviderStateMixin {
   late final _pop = AnimationController(
     vsync: this,
@@ -597,6 +586,52 @@ class _SentViewState extends State<SentView>
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    return ExcludeSemantics(
+      child: AnimatedBuilder(
+        animation: _pop,
+        builder: (context, child) => Opacity(
+          opacity: _pop.value,
+          child: Transform.scale(
+            scale: 0.2 + 0.8 * Motion.spring.transform(_pop.value),
+            child: child,
+          ),
+        ),
+        child: Container(
+          width: 120,
+          height: 120,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
+          child: Icon(AppIcons.check, size: 62, color: c.onAccent),
+        ),
+      ),
+    );
+  }
+}
+
+/// The big tick that pops in, "Sent", one line, and Done at the bottom.
+/// Give it the whole screen or a height.
+class SentView extends StatefulWidget {
+  const SentView({
+    super.key,
+    required this.title,
+    required this.line,
+    required this.buttonLabel,
+    required this.onDone,
+  });
+
+  final String title;
+  final String line;
+  final String buttonLabel;
+  final VoidCallback onDone;
+
+  @override
+  State<SentView> createState() => _SentViewState();
+}
+
+class _SentViewState extends State<SentView> {
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -609,31 +644,7 @@ class _SentViewState extends State<SentView>
                 child: Column(
                   spacing: 18,
                   children: [
-                    AnimatedBuilder(
-                      animation: _pop,
-                      builder: (context, child) => Opacity(
-                        opacity: _pop.value,
-                        child: Transform.scale(
-                          scale:
-                              0.2 + 0.8 * Motion.spring.transform(_pop.value),
-                          child: child,
-                        ),
-                      ),
-                      child: Container(
-                        width: 120,
-                        height: 120,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: c.accent,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          AppIcons.check,
-                          size: 62,
-                          color: c.onAccent,
-                        ),
-                      ),
-                    ),
+                    const BigTick(),
                     Text(widget.title, style: AppText.title(context)),
                     Text(
                       widget.line,
