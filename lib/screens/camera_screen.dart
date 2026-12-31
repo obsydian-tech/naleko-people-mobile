@@ -219,7 +219,7 @@ class _CameraScreenState extends State<CameraScreen>
                 ? BigButton(
                     key: const Key('camera-again'),
                     label: 'Try again',
-                    style: BigButtonStyle.onAccent,
+                    style: BigButtonStyle.onDark,
                     onPressed: _start,
                   )
                 : null,

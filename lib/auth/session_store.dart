@@ -9,10 +9,25 @@ class SavedSession {
   final String refreshToken;
 }
 
+/// The company's colour as last read from the server, with the company it
+/// belongs to (NH-552). Six capital letters or digits, no `#`.
+class KeptColour {
+  const KeptColour({required this.hex, required this.tenantId});
+
+  final String hex;
+  final String tenantId;
+}
+
 abstract class SessionStore {
   Future<SavedSession?> read();
   Future<void> write(SavedSession session);
+
+  /// Removes the session and the kept colour with it.
   Future<void> clear();
+
+  Future<KeptColour?> readColour();
+  Future<void> writeColour(KeptColour colour);
+  Future<void> clearColour();
 }
 
 /// The phone's secure store (Keychain on iPhone, Keystore on Android). Never
@@ -31,6 +46,8 @@ class SecureSessionStore implements SessionStore {
   final FlutterSecureStorage _storage;
   static const _userKey = 'naleko.session.username';
   static const _tokenKey = 'naleko.session.refresh';
+  static const _colourKey = 'naleko.company.colour';
+  static const _colourTenantKey = 'naleko.company.tenant';
 
   @override
   Future<SavedSession?> read() async {
@@ -50,12 +67,34 @@ class SecureSessionStore implements SessionStore {
   Future<void> clear() async {
     await _storage.delete(key: _userKey);
     await _storage.delete(key: _tokenKey);
+    await clearColour();
+  }
+
+  @override
+  Future<KeptColour?> readColour() async {
+    final hex = await _storage.read(key: _colourKey);
+    final tenant = await _storage.read(key: _colourTenantKey);
+    if (hex == null || tenant == null) return null;
+    return KeptColour(hex: hex, tenantId: tenant);
+  }
+
+  @override
+  Future<void> writeColour(KeptColour colour) async {
+    await _storage.write(key: _colourKey, value: colour.hex);
+    await _storage.write(key: _colourTenantKey, value: colour.tenantId);
+  }
+
+  @override
+  Future<void> clearColour() async {
+    await _storage.delete(key: _colourKey);
+    await _storage.delete(key: _colourTenantKey);
   }
 }
 
 /// For tests.
 class MemorySessionStore implements SessionStore {
   SavedSession? saved;
+  KeptColour? colour;
 
   @override
   Future<SavedSession?> read() async => saved;
@@ -64,5 +103,17 @@ class MemorySessionStore implements SessionStore {
   Future<void> write(SavedSession session) async => saved = session;
 
   @override
-  Future<void> clear() async => saved = null;
+  Future<void> clear() async {
+    saved = null;
+    colour = null;
+  }
+
+  @override
+  Future<KeptColour?> readColour() async => colour;
+
+  @override
+  Future<void> writeColour(KeptColour c) async => colour = c;
+
+  @override
+  Future<void> clearColour() async => colour = null;
 }

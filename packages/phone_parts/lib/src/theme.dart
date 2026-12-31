@@ -5,8 +5,11 @@ import 'package:material_ui/material_ui.dart';
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
+    required this.company,
     required this.accent,
     required this.onAccent,
+    required this.accentInk,
+    required this.accentWords,
     required this.background,
     required this.card,
     required this.ink,
@@ -18,8 +21,24 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.glass,
   });
 
+  /// The company's own colour, exactly as saved. The four below are worked out
+  /// from it so words stay readable on any colour (NH-552).
+  final Color company;
+
+  /// Fills: Home card, main button, your chat bubble, chosen pill, tick box,
+  /// avatar, mark. Stepped until 1.5 to 1 against background and card.
   final Color accent;
+
+  /// Words and icons on [accent]: white or dark ink, else black (4.5 to 1).
   final Color onAccent;
+
+  /// Icons, rings, lines, dashes, the typing cursor: 3 to 1 against
+  /// background, card and fill.
+  final Color accentInk;
+
+  /// The colour as words (the chosen iPhone tab): 4.5 to 1 against
+  /// background, card and fill.
+  final Color accentWords;
   final Color background;
   final Color card;
   final Color ink;
@@ -33,9 +52,9 @@ class AppColors extends ThemeExtension<AppColors> {
   /// The company colour used until a company sets its own.
   static const defaultAccent = Color(0xFF5B4BD6);
 
-  static AppColors light([Color accent = defaultAccent]) => AppColors(
-    accent: accent,
-    onAccent: _readableOn(accent),
+  static AppColors light([Color accent = defaultAccent]) => _make(
+    accent,
+    dark: false,
     background: const Color(0xFFF2F2F7),
     card: const Color(0xFFFFFFFF),
     ink: const Color(0xFF16132B),
@@ -47,9 +66,9 @@ class AppColors extends ThemeExtension<AppColors> {
     glass: const Color(0xC7FFFFFF),
   );
 
-  static AppColors dark([Color accent = defaultAccent]) => AppColors(
-    accent: accent,
-    onAccent: _readableOn(accent),
+  static AppColors dark([Color accent = defaultAccent]) => _make(
+    accent,
+    dark: true,
     background: const Color(0xFF000000),
     card: const Color(0xFF1C1C1E),
     ink: const Color(0xFFF5F5F7),
@@ -61,15 +80,78 @@ class AppColors extends ThemeExtension<AppColors> {
     glass: const Color(0xC7222226),
   );
 
-  /// White or dark ink, whichever reads better on [c] (at least 4.5 to 1
-  /// where either can reach it).
+  static AppColors _make(
+    Color company, {
+    required bool dark,
+    required Color background,
+    required Color card,
+    required Color ink,
+    required Color subtle,
+    required Color line,
+    required Color fill,
+    required Color warn,
+    required Color ok,
+    required Color glass,
+  }) {
+    final fillAccent = _step(company, dark, [background, card], 1.5);
+    return AppColors(
+      company: company,
+      accent: fillAccent,
+      onAccent: _readableOn(fillAccent),
+      accentInk: _step(company, dark, [background, card, fill], 3),
+      accentWords: _step(company, dark, [background, card, fill], 4.5),
+      background: background,
+      card: card,
+      ink: ink,
+      subtle: subtle,
+      line: line,
+      fill: fill,
+      warn: warn,
+      ok: ok,
+      glass: glass,
+    );
+  }
+
+  /// Mixes 5% towards black (light) or white (dark) until [c] reaches [min]
+  /// to 1 against every surface. A colour that already passes is not changed.
+  static Color _step(Color c, bool dark, List<Color> surfaces, double min) {
+    final towards = dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
+    var out = c;
+    for (var i = 0; i < 200; i++) {
+      if (surfaces.every((s) => contrast(out, s) >= min)) break;
+      out = Color.lerp(out, towards, 0.05)!;
+    }
+    return out;
+  }
+
+  /// White or dark ink, whichever reads better on [c]; black when neither
+  /// reaches 4.5 to 1 (one of the three always does).
   static Color _readableOn(Color c) {
     const white = Color(0xFFFFFFFF);
     const ink = Color(0xFF16132B);
-    return _contrast(c, white) >= _contrast(c, ink) ? white : ink;
+    final best = contrast(c, white) >= contrast(c, ink) ? white : ink;
+    return contrast(c, best) >= 4.5 ? best : const Color(0xFF000000);
   }
 
-  static double _contrast(Color a, Color b) {
+  /// The button inside the Home card: white with dark words, or dark with
+  /// white words when white would vanish on a pale [accent].
+  ({Color fill, Color words}) get homeButton =>
+      contrast(accent, const Color(0xFFFFFFFF)) >= 1.5
+      ? (fill: const Color(0xFFFFFFFF), words: const Color(0xFF16132B))
+      : (fill: const Color(0xFF16132B), words: const Color(0xFFFFFFFF));
+
+  /// The chip on the Home card: black at 20% when the words are white, white
+  /// at 20% when they are dark.
+  Color get chipFill => Color.alphaBlend(
+    (onAccent == const Color(0xFFFFFFFF)
+            ? const Color(0xFF000000)
+            : const Color(0xFFFFFFFF))
+        .withValues(alpha: 0.2),
+    accent,
+  );
+
+  /// WCAG contrast ratio of two colours.
+  static double contrast(Color a, Color b) {
     final la = a.computeLuminance();
     final lb = b.computeLuminance();
     final hi = la > lb ? la : lb;
@@ -77,43 +159,23 @@ class AppColors extends ThemeExtension<AppColors> {
     return (hi + 0.05) / (lo + 0.05);
   }
 
-  /// The accent when it is used as text or an icon on this look's cards and
-  /// bar: nudged lighter or darker until it reads (3 to 1 or better).
-  Color get accentInk {
-    var c = accent;
-    final towards = background.computeLuminance() < 0.5
-        ? const Color(0xFFFFFFFF)
-        : const Color(0xFF000000);
-    for (var i = 0; i < 10 && _contrast(c, card) < 3; i++) {
-      c = Color.lerp(c, towards, 0.15)!;
-    }
-    return c;
-  }
-
   @override
   AppColors copyWith({Color? accent}) => accent == null
       ? this
-      : AppColors(
-          accent: accent,
-          onAccent: _readableOn(accent),
-          background: background,
-          card: card,
-          ink: ink,
-          subtle: subtle,
-          line: line,
-          fill: fill,
-          warn: warn,
-          ok: ok,
-          glass: glass,
-        );
+      : (background.computeLuminance() < 0.5
+            ? AppColors.dark(accent)
+            : AppColors.light(accent));
 
   @override
   AppColors lerp(ThemeExtension<AppColors>? other, double t) {
     if (other is! AppColors) return this;
     Color l(Color a, Color b) => Color.lerp(a, b, t)!;
     return AppColors(
+      company: l(company, other.company),
       accent: l(accent, other.accent),
       onAccent: l(onAccent, other.onAccent),
+      accentInk: l(accentInk, other.accentInk),
+      accentWords: l(accentWords, other.accentWords),
       background: l(background, other.background),
       card: l(card, other.card),
       ink: l(ink, other.ink),

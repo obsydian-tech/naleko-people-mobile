@@ -50,3 +50,7 @@ Newest at the bottom. Iggie can change any of them.
 | 2026-12-31 | NH-526 | Face or fingerprint is asked every time Check is tapped. A phone with none set up cannot open an ID. | Iggie, 31 December. |
 | 2026-12-31 | NH-526 | The document address is `DOCUMENT_API_BASE_URL`. A build without it still starts; only HR's Home says it cannot open documents. | Employees never use it. |
 | 2026-12-31 | NH-526 | New words: "This picture could not be shown." HR cannot decide on a PDF or a picture that will not draw. | HR never accepts a document they have not seen. |
+| 2027-01-01 | NH-552 | The phone uses the company's colour on buttons even where the web keeps the standard colour (pale colours, ones near our green or red). Words stay readable by the four rules in the design system's phone page. | The phone has no header bar, so following the web would show such a company nothing. The approved prototype puts the colour on buttons. Iggie may want to look at this one. |
+| 2027-01-01 | NH-552 | The same company colour in light and dark, as in the prototype. The web lightens it in dark. | Prototype is the spec. |
+| 2027-01-01 | NH-552 | Purple until someone is known: the opening, sign-in and forgot password stay Naleko's. | Nobody is known yet. |
+| 2027-01-01 | NH-552 | The Home card chip and, in dark, the chosen iPhone tab change slightly for everyone. | They were too faint to read well. |

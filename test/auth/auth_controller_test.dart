@@ -194,6 +194,12 @@ class _ThrowingStore implements SessionStore {
   Future<void> write(SavedSession s) async => throw Exception('no');
   @override
   Future<void> clear() async => throw Exception('no');
+  @override
+  Future<KeptColour?> readColour() async => null;
+  @override
+  Future<void> writeColour(KeptColour c) async => throw Exception('no');
+  @override
+  Future<void> clearColour() async => throw Exception('no');
 }
 
 void raceTests() {
