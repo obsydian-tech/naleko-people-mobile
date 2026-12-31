@@ -12,25 +12,29 @@ env:
   FLUTTER_VERSION: 3.50.4
 
 jobs:
+  setup:
+    name: Check the Apple setup
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ask Apple whether the secrets work
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 tool/check_apple_setup.py
+
   upload:
+    needs: setup
     name: Build the iPhone app and upload it
     if: github.ref == 'refs/heads/main'
     runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - name: Check the secrets are there
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: |
-          missing=0
-          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
-            if [ -z "${!name}" ]; then echo "Missing repository secret: $name"; missing=1; fi
-          done
-          exit $missing
       - name: Install Flutter
         run: |
           git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
