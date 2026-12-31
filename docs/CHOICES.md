@@ -23,7 +23,7 @@ file in its own pull request and saying why.
 ## Test-system addresses
 - Passed in at build time with `--dart-define`, read in `lib/config/app_config.dart`:
   `API_BASE_URL`, `COGNITO_REGION`, `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`.
-- CI does not pass them yet: a later card passes them from GitHub repository **variables** with the same names (not secrets: they are addresses, but they stay out of the code). Until they are set, the app starts and says which are missing.
+- CI passes them from GitHub repository **variables** with the same names (not secrets: they are addresses, but they stay out of the code). TestFlight stops if one is missing; an app built without them starts and says which are missing.
 - Example:
   `flutter run --dart-define=API_BASE_URL=... --dart-define=COGNITO_REGION=... --dart-define=COGNITO_USER_POOL_ID=... --dart-define=COGNITO_CLIENT_ID=...`
 

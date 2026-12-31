@@ -20,6 +20,7 @@ class AppShell extends StatefulWidget {
     this.email,
     this.onSignOut,
     this.signOutLabel = 'Sign out',
+    this.meExtras = const [],
   });
 
   /// Title of the first tab ("HR" for HR staff).
@@ -29,6 +30,9 @@ class AppShell extends StatefulWidget {
   final String? email;
   final VoidCallback? onSignOut;
   final String signOutLabel;
+
+  /// More blocks for the Me tab, above the sign-out row.
+  final List<Widget> meExtras;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -52,6 +56,7 @@ class _AppShellState extends State<AppShell> {
               style: AppText.body(context),
             ),
           const _Empty('Your details will be here.'),
+          ...widget.meExtras,
           if (widget.onSignOut != null)
             AppList(
               children: [

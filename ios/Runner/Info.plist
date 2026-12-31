@@ -28,6 +28,10 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Naleko People uses the camera so you can take a photo of your documents.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Naleko People reads only the photos you choose, such as a picture of your document.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
