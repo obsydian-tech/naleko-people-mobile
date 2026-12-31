@@ -1,13 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_parts/phone_parts.dart';
 
+import '../dev/parts_gallery.dart';
 import '../device/camera.dart';
 import '../device/files.dart';
 import '../device/push.dart';
 import '../device/viewfinder.dart';
-import '../ui/icons.dart';
-import '../ui/parts.dart';
-import '../ui/theme.dart';
 import 'camera_screen.dart';
 
 /// Proof that alerts (NH-532) and the camera inside the app (NH-550) work on
@@ -118,6 +117,13 @@ class _PhoneTestState extends State<PhoneTest> {
               title: 'Take a photo',
               icon: AppIcons.camera,
               onTap: _takePhoto,
+            ),
+            AppListItem(
+              key: const Key('parts'),
+              title: 'See the parts',
+              icon: AppIcons.sparkles,
+              onTap: () =>
+                  openScreen<void>(context, (_) => const PartsGallery()),
             ),
           ],
         ),

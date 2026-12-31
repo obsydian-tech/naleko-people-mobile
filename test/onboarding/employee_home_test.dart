@@ -5,7 +5,7 @@ import 'package:people_mobile/auth/session_store.dart';
 import 'package:people_mobile/config/app_config.dart';
 import 'package:people_mobile/device/lock.dart';
 import 'package:people_mobile/main.dart';
-import 'package:people_mobile/ui/parts.dart' show AppSpinner;
+import 'package:phone_parts/phone_parts.dart';
 
 import '../auth/fakes.dart';
 import 'fake_server.dart';

@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 import '../auth/auth_words.dart';
-import '../ui/brand.dart';
-import '../ui/theme.dart';
 
 /// The frame of sign-in and unlock: the mark and "Welcome" above the middle,
 /// and [actions] at the bottom, where a thumb reaches. Scrolls when it must.

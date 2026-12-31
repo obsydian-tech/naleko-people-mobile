@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes assets/fonts/PhoneIcons.ttf and lib/ui/icons.dart from Lucide's icon font.
+"""Makes packages/phone_parts/fonts/PhoneIcons.ttf and its lib/src/icons.dart from Lucide's icon font.
 
   pip install fonttools
   python3 tool/build_icons.py <folder with lucide.ttf and codepoints.json>
@@ -22,7 +22,8 @@ ICONS = {
     'circle-alert': 'alert', 'info': None, 'shield-check': None, 'rotate-ccw': None,
     'plus': None, 'scan-face': None, 'fingerprint': None, 'inbox': None, 'calendar': None,
     'star': None, 'briefcase': None, 'history': None, 'square-pen': 'write',
-    'paperclip': None, 'arrow-up': None,
+    'paperclip': None, 'arrow-up': None, 'eye': None, 'eye-off': None, 'user-plus': None,
+    'square': 'stop',
 }
 
 
@@ -43,16 +44,16 @@ def main():
     subset = Subsetter()
     subset.populate(unicodes=codes.values())
     subset.subset(font)
-    font.save('assets/fonts/PhoneIcons.ttf')
+    font.save('packages/phone_parts/fonts/PhoneIcons.ttf')
     lines = [
         "import 'package:flutter/widgets.dart';", '',
         "/// The prototype's thin line icons (Lucide, ISC licence in",
-        '/// assets/fonts/LICENSE-lucide.txt). Made by tool/build_icons.py: add an icon there.',
-        'abstract final class AppIcons {', "  static const _family = 'PhoneIcons';", '',
+        '/// fonts/LICENSE-lucide.txt). Made by tool/build_icons.py: add an icon there.',
+        'abstract final class AppIcons {', "  static const _family = 'PhoneIcons';", "  static const _package = 'phone_parts';", '',
     ]
     for name, code in codes.items():
-        lines.append('  static const %s = IconData(0x%x, fontFamily: _family);' % (ICONS[name] or camel(name), code))
-    open('lib/ui/icons.dart', 'w').write('\n'.join(lines + ['}', '']))
+        lines.append('  static const %s = IconData(0x%x, fontFamily: _family, fontPackage: _package);' % (ICONS[name] or camel(name), code))
+    open('packages/phone_parts/lib/src/icons.dart', 'w').write('\n'.join(lines + ['}', '']))
 
 
 main()

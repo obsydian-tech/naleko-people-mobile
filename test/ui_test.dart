@@ -1,11 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:people_mobile/ui/icons.dart';
-import 'package:people_mobile/ui/parts.dart';
-import 'package:people_mobile/ui/shell.dart';
-import 'package:people_mobile/ui/tab_bar.dart';
-import 'package:people_mobile/ui/theme.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 AppShell shell({int count = 3}) => AppShell(
   tabs: [

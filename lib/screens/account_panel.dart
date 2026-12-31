@@ -1,13 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 import '../auth/auth_controller.dart';
 import '../auth/auth_words.dart';
 import '../auth/signed_in_user.dart';
 import '../onboarding/signed_out_closes.dart';
-import '../ui/icons.dart';
-import '../ui/look.dart';
-import '../ui/parts.dart';
-import '../ui/theme.dart';
+import '../look.dart';
 
 /// Opens from the initials: who is signed in, light or dark, and sign out.
 class AccountPanel extends StatefulWidget {

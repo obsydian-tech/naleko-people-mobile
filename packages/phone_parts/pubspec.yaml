@@ -1,0 +1,21 @@
+name: phone_parts
+description: "The phone app's own look and parts, from the approved prototype."
+publish_to: 'none'
+version: 1.0.0
+resolution: workspace
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+
+flutter:
+  assets:
+    - fonts/LICENSE-lucide.txt
+  fonts:
+    - family: PhoneIcons
+      fonts:
+        - asset: fonts/PhoneIcons.ttf

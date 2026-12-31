@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 import '../auth/auth_controller.dart';
-import '../ui/parts.dart';
-import '../ui/theme.dart';
 import 'onboarding_api.dart';
 import 'signed_out_closes.dart';
 import 'words.dart';

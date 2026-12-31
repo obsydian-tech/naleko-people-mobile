@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:people_mobile/device/camera.dart';
 import 'package:people_mobile/device/push.dart';
 import 'package:people_mobile/screens/phone_test.dart';
-import 'package:people_mobile/ui/theme.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 class FakePush implements Push {
   FakePush({this.supported = true, this.refuse = false});

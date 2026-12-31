@@ -1,11 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 import '../auth/auth_controller.dart';
 import '../device/camera.dart';
-import '../ui/icons.dart';
-import '../ui/parts.dart';
-import '../ui/theme.dart';
 import 'onboarding_api.dart';
 import 'photo_check.dart';
 import 'signed_out_closes.dart';
