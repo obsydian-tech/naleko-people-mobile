@@ -32,6 +32,8 @@
 	<string>Naleko People uses Face ID to open the app without your password.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Naleko People uses the camera so you can take a photo of your documents.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Naleko People does not record sound.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Naleko People reads only the photos you choose, such as a picture of your document.</string>
 	<key>UIApplicationSceneManifest</key>

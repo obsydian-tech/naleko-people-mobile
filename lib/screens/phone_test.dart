@@ -2,19 +2,32 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../device/camera.dart';
+import '../device/files.dart';
 import '../device/push.dart';
+import '../device/viewfinder.dart';
 import '../ui/icons.dart';
 import '../ui/parts.dart';
 import '../ui/theme.dart';
+import 'camera_screen.dart';
 
-/// Proof that alerts and the camera work on a real phone (NH-532). Sits on
-/// the Me tab until the document and alert cards replace it.
+/// Proof that alerts (NH-532) and the camera inside the app (NH-550) work on
+/// a real phone. Sits on the Me tab until the document and alert cards replace it.
 /// Nothing is sent anywhere: the photo and the alert code stay on the phone.
 class PhoneTest extends StatefulWidget {
-  const PhoneTest({super.key, required this.push, required this.camera});
+  const PhoneTest({
+    super.key,
+    required this.push,
+    required this.camera,
+    this.viewfinder,
+    this.files,
+  });
 
   final Push push;
   final Camera camera;
+
+  /// Only tests set these: the live camera and the phone's Files.
+  final Viewfinder? viewfinder;
+  final FileChooser? files;
 
   @override
   State<PhoneTest> createState() => _PhoneTestState();
@@ -25,6 +38,7 @@ class _PhoneTestState extends State<PhoneTest> {
   String? _alertNote;
   Uint8List? _photo;
   String? _photoNote;
+  bool _camera = false;
   bool _asking = false;
 
   Future<void> _turnOnAlerts() async {
@@ -57,21 +71,22 @@ class _PhoneTestState extends State<PhoneTest> {
   }
 
   Future<void> _takePhoto() async {
-    Uint8List? photo;
-    String? note;
-    try {
-      photo = await widget.camera.takePhoto();
-      if (photo == null) return;
-      note = 'Photo taken. It stays on this phone.';
-    } on CameraRefused {
-      note = 'The camera is off. Turn it on in Settings, Naleko People.';
-    } catch (_) {
-      note = 'The camera could not be opened. Try again.';
-    }
-    if (!mounted) return;
+    if (_camera) return;
+    _camera = true;
+    final got = await openCamera(
+      context,
+      title: 'ID card',
+      viewfinder: widget.viewfinder ?? PhoneViewfinder(files: widget.camera),
+      photos: widget.camera,
+      files: widget.files ?? PhoneFiles(),
+    );
+    _camera = false;
+    if (got == null || !mounted) return;
     setState(() {
-      _photo = photo ?? _photo;
-      _photoNote = note;
+      _photo = got.isPdf ? null : got.bytes;
+      _photoNote = got.isPdf
+          ? 'PDF chosen: ${got.name}. It stays on this phone.'
+          : 'Photo ready. It stays on this phone.';
     });
   }
 

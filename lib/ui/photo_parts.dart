@@ -28,6 +28,7 @@ class CameraLayout extends StatelessWidget {
     required this.onChoose,
     required this.onShoot,
     this.preview,
+    this.action,
   });
 
   final String title;
@@ -46,6 +47,9 @@ class CameraLayout extends StatelessWidget {
   /// What the camera sees, filling the screen behind the frame.
   final Widget? preview;
 
+  /// Takes the shutter's place when there is something else to do.
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) {
     final words = AppText.body(context).copyWith(fontSize: 16, color: _white);
@@ -56,88 +60,109 @@ class CameraLayout extends StatelessWidget {
         children: [
           ?preview,
           SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
-                  child: Row(
-                    children: [
-                      _Round(AppIcons.close, closeLabel, onClose),
-                      Expanded(
-                        child: Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: AppText.label(context)
-                              .copyWith(fontSize: 16, color: _white),
+            child: LayoutBuilder(
+              builder: (context, room) => Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+                    child: Row(
+                      children: [
+                        _Round(AppIcons.close, closeLabel, onClose),
+                        Expanded(
+                          child: Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            style: AppText.label(context)
+                                .copyWith(fontSize: 16, color: _white),
+                          ),
                         ),
-                      ),
-                      _Round(AppIcons.fileText, chooseLabel, onChoose),
-                    ],
+                        _Round(AppIcons.fileText, chooseLabel, onChoose),
+                      ],
+                    ),
                   ),
-                ),
-                const Expanded(
-                  child: Center(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 26),
-                      child: AspectRatio(
-                        aspectRatio: idCardShape,
-                        child: _Corners(),
+                  const Expanded(
+                    child: Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 26),
+                        child: AspectRatio(
+                          aspectRatio: idCardShape,
+                          child: _Corners(),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
-                  child: Column(
-                    spacing: 18,
-                    children: [
-                      Text(hint, textAlign: TextAlign.center, style: words),
-                      Pressable(
-                        onTap: onChoose,
-                        radius: 12,
-                        ink: _white,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 44),
-                          child: Center(
-                            widthFactor: 1,
-                            heightFactor: 1,
+                  // With very large text the words scroll; the shutter,
+                  // at the end, stays in view.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: room.maxHeight * 0.65,
+                    ),
+                    child: SingleChildScrollView(
+                      reverse: true,
+                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
+                      child: Column(
+                        spacing: 18,
+                        children: [
+                          Semantics(
+                            liveRegion: true,
                             child: Text(
-                              chooseLabel,
-                              style: words.copyWith(
-                                decoration: TextDecoration.underline,
-                                decorationColor: _white,
+                              hint,
+                              textAlign: TextAlign.center,
+                              style: words,
+                            ),
+                          ),
+                          Pressable(
+                            onTap: onChoose,
+                            radius: 12,
+                            ink: _white,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 44),
+                              child: Center(
+                                widthFactor: 1,
+                                heightFactor: 1,
+                                child: Text(
+                                  chooseLabel,
+                                  style: words.copyWith(
+                                    decoration: TextDecoration.underline,
+                                    decorationColor: _white,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                      Opacity(
-                        opacity: onShoot == null ? 0.4 : 1,
-                        child: Pressable(
-                          onTap: onShoot,
-                          semanticLabel: shutterLabel,
-                          radius: 40,
-                          child: Container(
-                            width: 80,
-                            height: 80,
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: _white, width: 4),
-                            ),
-                            child: const DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: _white,
-                                shape: BoxShape.circle,
+                          action ??
+                              Opacity(
+                                opacity: onShoot == null ? 0.4 : 1,
+                                child: Pressable(
+                                  onTap: onShoot,
+                                  semanticLabel: shutterLabel,
+                                  radius: 40,
+                                  child: Container(
+                                    width: 80,
+                                    height: 80,
+                                    padding: const EdgeInsets.all(5),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: _white,
+                                        width: 4,
+                                      ),
+                                    ),
+                                    child: const DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: _white,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],

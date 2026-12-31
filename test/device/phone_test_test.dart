@@ -91,20 +91,6 @@ void main() {
     expect(find.text('Take a photo'), findsOneWidget);
   });
 
-  testWidgets('shows the photo taken', (tester) async {
-    await open(tester, FakePush(), FakeCamera());
-    await tester.tap(find.text('Take a photo'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('photo')), findsOneWidget);
-  });
-
-  testWidgets('says where to turn the camera on after a no', (tester) async {
-    await open(tester, FakePush(), FakeCamera(refuse: true));
-    await tester.tap(find.text('Take a photo'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('The camera is off.'), findsOneWidget);
-  });
-
   test('a refusal from the iPhone side is named', () async {
     TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
         .setMockMethodCallHandler(
