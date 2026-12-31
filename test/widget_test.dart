@@ -8,6 +8,7 @@ import 'package:people_mobile/config/app_config.dart';
 import 'package:people_mobile/main.dart';
 
 import 'auth/fakes.dart';
+import 'onboarding/fake_server.dart';
 
 const _config = AppConfig(
   apiBaseUrl: 'https://api.test',
@@ -29,7 +30,19 @@ void main() {
       store: MemorySessionStore(),
       lock: const NoLock(),
     );
-    await tester.pumpWidget(NalekoPeopleApp(config: _config, auth: auth));
+    await tester.pumpWidget(
+      NalekoPeopleApp(
+        config: _config,
+        auth: auth,
+        // Nothing due, and nothing leaves the test.
+        onboardingApi:
+            (FakeServer()
+                  ..consented = true
+                  ..idState = 'ACCEPTED')
+                .api,
+        camera: FakePhotos(),
+      ),
+    );
     await tester.pumpAndSettle();
     return (auth, g);
   }
@@ -67,7 +80,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'pw');
     await tester.tap(find.byKey(const Key('sign-in')));
     await tester.pumpAndSettle();
-    expect(find.text('Nothing to do now'), findsOneWidget);
+    expect(find.text('Accepted'), findsOneWidget);
     await tester.tap(find.text('Me').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sign-out')));

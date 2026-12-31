@@ -7,6 +7,7 @@ import 'package:people_mobile/auth/session_store.dart';
 import 'package:people_mobile/config/app_config.dart';
 import 'package:people_mobile/main.dart';
 
+import '../onboarding/fake_server.dart';
 import 'fakes.dart';
 
 const _config = AppConfig(
@@ -38,7 +39,18 @@ void main() {
 
   Future<void> open(WidgetTester tester) async {
     auth = AuthController(gateway: gateway, store: store, lock: lock);
-    await tester.pumpWidget(NalekoPeopleApp(config: _config, auth: auth));
+    await tester.pumpWidget(
+      NalekoPeopleApp(
+        config: _config,
+        auth: auth,
+        onboardingApi:
+            (FakeServer()
+                  ..consented = true
+                  ..idState = 'ACCEPTED')
+                .api,
+        camera: FakePhotos(),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -55,7 +67,7 @@ void main() {
     expect(gateway.refreshes, 0);
     await tapUnlock(tester);
     expect(lock.asked, 1);
-    expect(find.text('Nothing to do now'), findsOneWidget);
+    expect(find.text('Accepted'), findsOneWidget);
     expect(auth.checking, isFalse);
   });
 
@@ -72,6 +84,12 @@ void main() {
           config: _config,
           auth: auth,
           platform: platform,
+          onboardingApi:
+              (FakeServer()
+                    ..consented = true
+                    ..idState = 'ACCEPTED')
+                  .api,
+          camera: FakePhotos(),
         ),
       );
       await tester.pumpAndSettle();
@@ -126,7 +144,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'pw');
     await tester.tap(find.byKey(const Key('sign-in')));
     await tester.pumpAndSettle();
-    expect(find.text('Nothing to do now'), findsOneWidget);
+    expect(find.text('Accepted'), findsOneWidget);
   });
 
   testWidgets('with nothing kept, face or fingerprint is not asked for', (
