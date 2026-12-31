@@ -15,11 +15,11 @@ class AppConfig {
 
   /// Reads the values given with `--dart-define` at build time.
   factory AppConfig.fromEnvironment() => const AppConfig(
-    apiBaseUrl: String.fromEnvironment('API_BASE_URL'),
-    cognitoRegion: String.fromEnvironment('COGNITO_REGION'),
-    cognitoUserPoolId: String.fromEnvironment('COGNITO_USER_POOL_ID'),
-    cognitoClientId: String.fromEnvironment('COGNITO_CLIENT_ID'),
-  );
+        apiBaseUrl: String.fromEnvironment('API_BASE_URL'),
+        cognitoRegion: String.fromEnvironment('COGNITO_REGION'),
+        cognitoUserPoolId: String.fromEnvironment('COGNITO_USER_POOL_ID'),
+        cognitoClientId: String.fromEnvironment('COGNITO_CLIENT_ID'),
+      );
 
   final String apiBaseUrl;
   final String cognitoRegion;
@@ -28,11 +28,11 @@ class AppConfig {
 
   /// Names of the values that were not given at build time.
   List<String> get missing => [
-    if (apiBaseUrl.isEmpty) 'API_BASE_URL',
-    if (cognitoRegion.isEmpty) 'COGNITO_REGION',
-    if (cognitoUserPoolId.isEmpty) 'COGNITO_USER_POOL_ID',
-    if (cognitoClientId.isEmpty) 'COGNITO_CLIENT_ID',
-  ];
+        if (apiBaseUrl.isEmpty) 'API_BASE_URL',
+        if (cognitoRegion.isEmpty) 'COGNITO_REGION',
+        if (cognitoUserPoolId.isEmpty) 'COGNITO_USER_POOL_ID',
+        if (cognitoClientId.isEmpty) 'COGNITO_CLIENT_ID',
+      ];
 
   bool get isComplete => missing.isEmpty;
 }

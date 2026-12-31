@@ -35,8 +35,10 @@ void main() {
     refreshToken: 'r1',
   );
 
+  late AuthController auth;
+
   Future<void> open(WidgetTester tester) async {
-    final auth = AuthController(gateway: gateway, store: store, lock: lock);
+    auth = AuthController(gateway: gateway, store: store, lock: lock);
     await tester.pumpWidget(
       NalekoPeopleApp(
         config: _config,
@@ -66,6 +68,7 @@ void main() {
     await tapUnlock(tester);
     expect(lock.asked, 1);
     expect(find.text('Accepted'), findsOneWidget);
+    expect(auth.checking, isFalse);
   });
 
   testWidgets('each phone names its own unlock', (tester) async {
@@ -109,6 +112,7 @@ void main() {
     await open(tester);
     await tapUnlock(tester);
     expect(find.byKey(const Key('password')), findsOneWidget);
+    expect(auth.checking, isFalse);
     expect(find.byKey(const Key('problem')), findsNothing);
     expect(gateway.refreshes, 0);
     expect(store.saved, isNotNull);
