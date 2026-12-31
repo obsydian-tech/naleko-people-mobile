@@ -177,10 +177,12 @@ class ButtonPair extends StatelessWidget {
 }
 
 /// One thing for HR to act on: who, what, and a button. When [leaving] turns
-/// true it slides off to the right, closes up, then calls [onGone].
+/// true it slides off to the right, closes up, then calls [onGone]. The key is
+/// the thing's own id, so the next row in the list does not take over the
+/// finished movement.
 class ActionRow extends StatefulWidget {
   const ActionRow({
-    super.key,
+    required Key super.key,
     required this.icon,
     required this.title,
     required this.detail,
@@ -220,7 +222,11 @@ class _ActionRowState extends State<ActionRow>
   @override
   void didUpdateWidget(ActionRow old) {
     super.didUpdateWidget(old);
-    if (!widget.leaving || old.leaving) return;
+    if (widget.leaving == old.leaving) return;
+    if (!widget.leaving) {
+      _controller.value = 0;
+      return;
+    }
     if (Motion.reduced(context)) {
       _controller.value = 1;
       WidgetsBinding.instance.addPostFrameCallback((_) => _gone());

@@ -272,6 +272,7 @@ class _PartsPageState extends State<PartsPage> {
       const ProgressDashes(step: 1, of: 3, label: 'Step 1 of 3'),
       if (!_gone)
         ActionRow(
+          key: const Key('letter'),
           icon: AppIcons.inbox,
           title: 'Sipho Dlamini',
           detail: 'A letter for my bank. Due today.\nHR desk',
@@ -284,6 +285,7 @@ class _PartsPageState extends State<PartsPage> {
           },
         ),
       ActionRow(
+        key: const Key('offer'),
         icon: AppIcons.briefcase,
         title: 'Lerato Nkosi',
         detail: 'Offer open for six days.\nRecruitment',

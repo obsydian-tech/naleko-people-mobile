@@ -43,6 +43,7 @@ void main() {
     Widget row({required bool leaving}) => _app(
       Scaffold(
         body: ActionRow(
+          key: const Key('row'),
           icon: AppIcons.inbox,
           title: 'Sipho',
           detail: 'A letter',
@@ -60,6 +61,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(gone, 1);
     expect(tester.getSize(find.byType(ActionRow)).height, 0);
+  });
+
+  testWidgets('the next row stays in view, and a row can come back', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(const PartsPage('hr')));
+    double seen(String label) => tester
+        .widget<FadeTransition>(
+          find
+              .ancestor(
+                of: find.text(label),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
+        )
+        .opacity
+        .value;
+    await tester.tap(find.text('Reply'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Reply'), findsNothing);
+    expect(seen('Record answer'), 1);
+    expect(tester.getSize(find.byKey(const Key('offer'))).height, isPositive);
+
+    // The words of the note at the bottom carry no underline.
+    final note = tester.widget<RichText>(
+      find.descendant(
+        of: find.text('Reply sent'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(note.text.style?.decoration, isNot(TextDecoration.underline));
+
+    await tester.tap(find.text('Record answer'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 1));
+    expect(seen('Reply'), 1);
+  });
+
+  testWidgets('a row told to stay after all is back in place', (tester) async {
+    Widget row({required bool leaving}) => _app(
+      Scaffold(
+        body: ActionRow(
+          key: const Key('row'),
+          icon: AppIcons.inbox,
+          title: 'Sipho',
+          detail: 'A letter',
+          buttonLabel: 'Reply',
+          onPressed: () {},
+          leaving: leaving,
+        ),
+      ),
+    );
+    await tester.pumpWidget(row(leaving: false));
+    final height = tester.getSize(find.byType(ActionRow)).height;
+    await tester.pumpWidget(row(leaving: true));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(row(leaving: false));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(ActionRow)).height, height);
   });
 
   testWidgets('an empty message is not sent', (tester) async {

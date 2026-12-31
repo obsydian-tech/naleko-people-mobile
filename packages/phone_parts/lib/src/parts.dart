@@ -399,7 +399,7 @@ class BigButton extends StatelessWidget {
         child: Container(
           constraints: BoxConstraints(minHeight: small ? 46 : 56),
           padding: EdgeInsets.symmetric(
-            horizontal: small ? 12 : 20,
+            horizontal: 12,
             vertical: small ? 8 : 12,
           ),
           decoration: BoxDecoration(
@@ -1284,24 +1284,27 @@ void showAppToast(BuildContext context, String text) {
         child: RiseIn(
           child: Semantics(
             liveRegion: true,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: c.ink,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                children: [
-                  Icon(AppIcons.check, size: 22, color: c.background),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      text,
-                      style: AppText.label(context)
-                          .copyWith(fontSize: 16, color: c.background),
+            child: Material(
+              color: c.ink,
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    Icon(AppIcons.check, size: 22, color: c.background),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        text,
+                        style: AppText.label(context)
+                            .copyWith(fontSize: 16, color: c.background),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
