@@ -347,7 +347,10 @@ class _RingPainter extends CustomPainter {
       old.color != color || old.track != track;
 }
 
-enum BigButtonStyle { primary, quiet, onAccent }
+/// `onAccent`: the button inside the Home card. White with dark words, or
+/// dark with white words when white would vanish on a pale company colour.
+/// `onDark`: always white with dark words, for black backgrounds (the camera).
+enum BigButtonStyle { primary, quiet, onAccent, onDark }
 
 /// The big button: one per screen, the most important action.
 /// Pill on Android, rounded rectangle on iPhone.
@@ -383,7 +386,8 @@ class BigButton extends StatelessWidget {
     final (bg, fg) = switch (style) {
       BigButtonStyle.primary => (c.accent, c.onAccent),
       BigButtonStyle.quiet => (c.fill, c.ink),
-      BigButtonStyle.onAccent => (
+      BigButtonStyle.onAccent => (c.homeButton.fill, c.homeButton.words),
+      BigButtonStyle.onDark => (
         const Color(0xFFFFFFFF),
         const Color(0xFF16132B),
       ),
@@ -525,7 +529,8 @@ class NowCard extends StatelessWidget {
                           chip!,
                           icon: chipIcon,
                           color: c.onAccent,
-                          fill: c.onAccent.withValues(alpha: 0.2),
+                          // Black at 20% under white words, white under dark.
+                          fill: c.chipFill,
                         ),
                       ),
               ),

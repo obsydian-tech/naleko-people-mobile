@@ -115,6 +115,9 @@ class ProgressDashes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // The colour alone carries the meaning, so it is the readable one. The
+    // camera is always dark, so it uses the dark look's.
+    final done = onCamera ? AppColors.dark(c.company).accentInk : c.accentInk;
     return Semantics(
       label: label,
       child: Row(
@@ -126,7 +129,7 @@ class ProgressDashes extends StatelessWidget {
                 height: 5,
                 decoration: BoxDecoration(
                   color: i <= step
-                      ? c.accent
+                      ? done
                       : onCamera
                       ? const Color(0x40FFFFFF)
                       : c.fill,

@@ -55,3 +55,7 @@ Newest at the bottom. Iggie can change any of them.
 | 2026-12-31 | NH-538 | After the change the person signs in themselves. The session saved on this phone is removed. | As the web; an old session must not come back by Face ID. |
 | 2026-12-31 | NH-538 | "Too many attempts" is shown, as on the web. | Hiding it leaves a real person waiting for an email that never comes. |
 | 2026-12-31 | NH-538 | New words for the screen reader only: "Show password", "Hide password" on the eye button. | The web's eye has no words to copy. Rule 7a; Iggie can change them. |
+| 2027-01-01 | NH-552 | The phone uses the company's colour on buttons even where the web keeps the standard colour (pale colours, ones near our green or red). Words stay readable by the four rules in the design system's phone page. | The phone has no header bar, so following the web would show such a company nothing. The approved prototype puts the colour on buttons. Iggie may want to look at this one. |
+| 2027-01-01 | NH-552 | The same company colour in light and dark, as in the prototype. The web lightens it in dark. | Prototype is the spec. |
+| 2027-01-01 | NH-552 | Purple until someone is known: the opening, sign-in and forgot password stay Naleko's. | Nobody is known yet. |
+| 2027-01-01 | NH-552 | The Home card chip and, in dark, the chosen iPhone tab change slightly for everyone. | They were too faint to read well. |
