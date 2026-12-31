@@ -933,6 +933,7 @@ class _AppFieldState extends State<AppField> {
                 vertical: 15.5,
               ),
               border: OutlineInputBorder(
+                gapPadding: 0,
                 borderRadius: BorderRadius.circular(16),
                 borderSide: BorderSide.none,
               ),
