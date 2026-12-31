@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:people_mobile/auth/auth_controller.dart';
@@ -5,7 +7,7 @@ import 'package:people_mobile/auth/session_store.dart';
 import 'package:people_mobile/config/app_config.dart';
 import 'package:people_mobile/device/lock.dart';
 import 'package:people_mobile/main.dart';
-import 'package:phone_parts/phone_parts.dart';
+import 'package:people_mobile/device/files.dart';
 
 import '../auth/fakes.dart';
 import 'fake_server.dart';
@@ -13,17 +15,24 @@ import 'fake_server.dart';
 void main() {
   late FakeServer server;
   late FakePhotos camera;
+  late FakeShots shots;
+  late FakeChooser files;
   late AuthController auth;
 
   setUp(() {
     server = FakeServer();
     camera = FakePhotos();
+    shots = FakeShots();
+    files = FakeChooser();
   });
 
   Future<void> start(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final expires = DateTime.now().add(const Duration(hours: 1));
     auth = AuthController(
       gateway: FakeGateway(fakeIdToken(expires: expires)),
@@ -41,6 +50,8 @@ void main() {
         auth: auth,
         onboardingApi: server.api,
         camera: camera,
+        viewfinder: shots,
+        files: files,
       ),
     );
     await tester.pumpAndSettle();
@@ -54,86 +65,129 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The photo check runs on another thread, so give it real time.
-  Future<void> take(WidgetTester tester, [String button = 'take-id']) async {
-    await tester.ensureVisible(find.byKey(Key(button)));
+  Finder key(String k) => find.byKey(Key(k));
+
+  /// "Yes, send it". The photo is made ready on another thread, so give it
+  /// real time until the screen has an end: Done or Retake.
+  Future<void> send(WidgetTester tester, [String button = 'send-id']) async {
+    await tester.ensureVisible(key(button));
     await tester.runAsync(() async {
-      await tester.tap(find.byKey(Key(button)));
+      await tester.tap(key(button));
       for (var i = 0; i < 200; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
-        await tester.pump();
-        if (find.byType(AppSpinner).evaluate().isEmpty) break;
+        await tester.pump(const Duration(milliseconds: 500));
+        final ended =
+            key('done').evaluate().isNotEmpty ||
+            (key('send-id').evaluate().isEmpty &&
+                key('retake').evaluate().isNotEmpty);
+        if (ended) break;
       }
     });
     await tester.pumpAndSettle();
   }
 
-  Future<void> openCamera(WidgetTester tester) async {
+  Future<void> shoot(WidgetTester tester) async {
+    await tester.tap(find.bySemanticsLabel('Take photo'));
+    await tester.pumpAndSettle();
+  }
+
+  /// Home, "Take photo", the shutter: "Can you read it?".
+  Future<void> preview(WidgetTester tester) async {
     server.consented = true;
     await start(tester);
-    await tap(tester, find.text('Upload ID'));
+    await tap(tester, find.text('Take photo'));
+    await shoot(tester);
   }
+
+  const offline =
+      "We can't connect right now. Check your connection and try again.";
 
   testWidgets('leftover copies are tidied when Home opens', (tester) async {
     await start(tester);
     expect(camera.swept, 1);
   });
 
-  testWidgets('the notice comes first, and nothing about documents before it', (
-    tester,
-  ) async {
+  testWidgets('Home says what is needed and by when', (tester) async {
+    final due = DateTime.now().toUtc().add(const Duration(days: 22, hours: 2));
+    server.documentsDue = due.toIso8601String().substring(0, 10);
     await start(tester);
-    expect(find.text('Declaration and consent'), findsOneWidget);
-    expect(server.calls, isNot(contains('GET /v1/me/documents')));
+    expect(find.text('New ID photo needed'), findsOneWidget);
+    expect(find.text('Due in 22 days'), findsOneWidget);
+    expect(find.text('Take photo'), findsOneWidget);
+  });
 
-    await tap(tester, find.text('Read the privacy notice'));
+  testWidgets('a sent-back ID shows HR\'s reason', (tester) async {
+    server
+      ..consented = true
+      ..idState = 'SENT_BACK';
+    server.idFiles.addAll([
+      {'state': 'SENT_BACK', 'reason': 'The last one was too dark.'},
+      {'state': 'SENT_BACK', 'reason': 'An older reason'},
+    ]);
+    await start(tester);
+    expect(find.text('New ID photo needed'), findsOneWidget);
+    expect(find.text('The last one was too dark.'), findsOneWidget);
+    expect(find.text('An older reason'), findsNothing);
+  });
+
+  testWidgets('the notice comes before the camera, once', (tester) async {
+    await start(tester);
+    await tap(tester, find.text('Take photo'));
+    expect(find.text('Before you upload'), findsOneWidget);
     expect(
       find.text('Everything you upload is real and belongs to you.'),
       findsOneWidget,
     );
-    await tap(tester, find.byKey(const Key('full-notice')));
+    await tap(tester, key('full-notice'));
     expect(find.text('Version 2026-11-1'), findsOneWidget);
 
-    await tap(tester, find.byKey(const Key('accept')));
-    expect(
-      find.text('Tick the box to agree before you continue.'),
-      findsOneWidget,
-    );
+    // Nothing happens until the box is ticked.
+    await tap(tester, key('accept'));
     expect(server.consented, isFalse);
-
-    await tap(tester, find.byKey(const Key('agree')));
-    await tap(tester, find.byKey(const Key('accept')));
+    await tap(tester, key('agree'));
+    await tap(tester, key('accept'));
     expect(server.consented, isTrue);
-    expect(find.text('Upload your ID.'), findsOneWidget);
+    expect(find.text('Fit all four corners'), findsOneWidget);
+  });
+
+  testWidgets('leaving the notice accepts nothing', (tester) async {
+    await start(tester);
+    await tap(tester, find.text('Take photo'));
+    await tap(tester, key('back'));
+    expect(server.consented, isFalse);
+    expect(find.text('New ID photo needed'), findsOneWidget);
   });
 
   testWidgets('a changed notice is shown again, unticked', (tester) async {
     await start(tester);
-    await tap(tester, find.text('Read the privacy notice'));
+    await tap(tester, find.text('Take photo'));
     server.version = '2027-01-1';
-    await tap(tester, find.byKey(const Key('agree')));
-    await tap(tester, find.byKey(const Key('accept')));
+    await tap(tester, key('agree'));
+    await tap(tester, key('accept'));
     expect(
       find.text('The privacy notice has changed. Read it and agree again.'),
       findsOneWidget,
     );
-    expect(
-      tester.widget<CheckboxListTile>(find.byKey(const Key('agree'))).value,
-      isFalse,
-    );
     expect(server.consented, isFalse);
+    // Unticked again: the button does nothing.
+    await tap(tester, key('accept'));
+    expect(server.calls.where((c) => c == 'POST /v1/me/consent'), hasLength(1));
   });
 
-  testWidgets('a clear photo is shown, sent, and Home says it is with HR', (
+  testWidgets('a clear photo is seen, checked, sent and with HR', (
     tester,
   ) async {
-    camera.next = testPhoto();
-    await openCamera(tester);
-    await take(tester);
-    expect(find.byKey(const Key('id-photo')), findsOneWidget);
+    shots.next = testPhoto();
+    server.bankOwed = false;
+    await preview(tester);
+    expect(find.text('Can you read it?'), findsOneWidget);
     expect(server.calls, isNot(contains('PUT storage')));
 
-    await tap(tester, find.byKey(const Key('send-id')));
+    await send(tester);
+    expect(find.text('Checking your photo'), findsOneWidget);
+    expect(find.text('Light enough'), findsOneWidget);
+    expect(find.text('Sharp'), findsOneWidget);
+    expect(find.text('With HR.'), findsOneWidget);
     expect(server.linkAsked, {
       'documentType': 'NATIONAL_ID',
       'fileName': 'national-id.jpg',
@@ -145,153 +199,174 @@ void main() {
       server.storedHeaders!.keys.map((k) => k.toLowerCase()),
       isNot(contains('authorization')),
     );
-    expect(find.byKey(const Key('id-photo')), findsNothing);
 
-    await tap(tester, find.byKey(const Key('close')));
+    await tap(tester, key('done'));
+    expect(find.text("You're all set for today"), findsOneWidget);
+    expect(find.text('HR is checking your ID.'), findsOneWidget);
+    expect(key('upload-id'), findsNothing);
+  });
+
+  testWidgets('while another document is owed, Home does not say all set', (
+    tester,
+  ) async {
+    shots.next = testPhoto();
+    await preview(tester);
+    await send(tester);
+    await tap(tester, key('done'));
     expect(find.text('With HR'), findsOneWidget);
-    expect(find.byKey(const Key('upload-id')), findsNothing);
+    expect(find.text("You're all set for today"), findsNothing);
+  });
+
+  testWidgets('a PDF from Files is sent as it is', (tester) async {
+    final bytes = Uint8List.fromList('%PDF-1.7 made up'.codeUnits);
+    files.next = ChosenFile(name: 'my-id.pdf', bytes: bytes);
+    server.consented = true;
+    await start(tester);
+    await tap(tester, find.text('Take photo'));
+    await tap(tester, find.text('Choose a file'));
+    await tap(tester, key('from-files'));
+    expect(find.text('my-id.pdf'), findsOneWidget);
+    expect(find.text('Can you read it?'), findsNothing);
+
+    await send(tester);
+    // No tick for a check that did not run.
+    expect(find.text('Light enough'), findsNothing);
+    expect(find.text('With HR.'), findsOneWidget);
+    expect(server.linkAsked!['contentType'], 'application/pdf');
+    expect(server.linkAsked!['fileName'], 'national-id.pdf');
+    expect(server.stored, bytes);
+  });
+
+  testWidgets('a file over 10 MB is not sent', (tester) async {
+    final bytes = Uint8List(10 * 1024 * 1024 + 1)..setAll(0, '%PDF'.codeUnits);
+    files.next = ChosenFile(name: 'big.pdf', bytes: bytes);
+    server.consented = true;
+    await start(tester);
+    await tap(tester, find.text('Take photo'));
+    await tap(tester, find.text('Choose a file'));
+    await tap(tester, key('from-files'));
+    await send(tester);
+    expect(find.textContaining("This file can't be used."), findsOneWidget);
+    expect(server.linkAsked, isNull);
   });
 
   for (final from in ['NOT_UPLOADED', 'SENT_BACK']) {
     testWidgets(
       'from $from, a sent ID stays With HR while the server catches up',
       (tester) async {
-        camera.next = testPhoto();
-        server
-          ..consented = true
-          ..idState = from;
+        shots.next = testPhoto();
+        server.idState = from;
         if (from == 'SENT_BACK') server.idFiles.add({'state': from});
-        await start(tester);
-        await tap(
-          tester,
-          find.text(from == 'SENT_BACK' ? 'Upload a new ID' : 'Upload ID'),
-        );
-        await take(tester);
-        await tap(tester, find.byKey(const Key('send-id')));
-        await tap(tester, find.byKey(const Key('close')));
-        expect(find.text('With HR'), findsOneWidget);
-        expect(find.byKey(const Key('upload-id')), findsNothing);
+        await preview(tester);
+        await send(tester);
+        await tap(tester, key('done'));
+        expect(key('upload-id'), findsNothing);
 
         // Still so after looking at another tab.
         await tap(tester, find.text('Me').last);
         await tap(tester, find.text('Home').last);
-        expect(find.byKey(const Key('upload-id')), findsNothing);
+        expect(key('upload-id'), findsNothing);
 
         // Once the server lists it, its answer counts again.
         server.catchUp('SENT_BACK');
         await tap(tester, find.text('Me').last);
         await tap(tester, find.text('Home').last);
-        expect(find.text('Upload a new ID'), findsOneWidget);
+        expect(key('upload-id'), findsOneWidget);
       },
     );
   }
 
-  testWidgets('a dark or blurred photo is never sent', (tester) async {
-    camera.next = testPhoto(light: 0.2);
-    await openCamera(tester);
-    await take(tester);
-    expect(
-      find.text('The photo is too dark. Take the photo again in good light.'),
-      findsOneWidget,
-    );
-    camera.next = testPhoto(blur: 10);
-    await take(tester);
-    expect(
-      find.text('The photo is blurry. Take the photo again in good light.'),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('send-id')), findsNothing);
-    expect(server.calls, isNot(contains('POST /v1/me/documents/upload-url')));
-  });
+  for (final (name, photo, ticks) in [
+    ('dark', testPhoto(light: 0.2), ['Light enough']),
+    ('blurred', testPhoto(blur: 10), ['Light enough', 'Sharp']),
+  ]) {
+    testWidgets('a $name photo is never sent', (tester) async {
+      shots.next = photo;
+      await preview(tester);
+      await send(tester);
+      for (final tick in ticks) {
+        expect(find.text(tick), findsOneWidget);
+      }
+      if (name == 'dark') expect(find.text('Sharp'), findsNothing);
+      expect(find.text('Move to better light and try again.'), findsOneWidget);
+      expect(server.calls, isNot(contains('POST /v1/me/documents/upload-url')));
+
+      // Retake opens the camera again.
+      shots.next = testPhoto();
+      await tap(tester, key('retake'));
+      await shoot(tester);
+      await send(tester);
+      expect(find.text('With HR.'), findsOneWidget);
+    });
+  }
 
   testWidgets('with the camera refused a photo can still be chosen', (
     tester,
   ) async {
-    camera
-      ..refused = true
-      ..next = testPhoto();
-    await openCamera(tester);
-    await take(tester);
-    expect(
-      find.text('The camera is off. Turn it on in Settings, Naleko People.'),
-      findsOneWidget,
-    );
-    await take(tester, 'choose-id');
-    expect(find.byKey(const Key('send-id')), findsOneWidget);
+    shots.refused = true;
+    camera.next = testPhoto();
+    server.consented = true;
+    await start(tester);
+    await tap(tester, find.text('Take photo'));
+    expect(find.textContaining('The camera is off.'), findsOneWidget);
+    await tap(tester, find.text('Choose a file'));
+    await tap(tester, key('from-photos'));
+    expect(key('send-id'), findsOneWidget);
   });
 
   testWidgets('with no connection the photo is kept for another try', (
     tester,
   ) async {
-    camera.next = testPhoto();
-    await openCamera(tester);
-    await take(tester);
+    shots.next = testPhoto();
+    await preview(tester);
     server.offline = true;
-    await tap(tester, find.byKey(const Key('send-id')));
-    expect(
-      find.text(
-        "We can't connect right now. Check your connection and try again.",
-      ),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('id-photo')), findsOneWidget);
+    await send(tester);
+    expect(find.text(offline), findsOneWidget);
+    expect(key('id-photo'), findsOneWidget);
     server.offline = false;
-    await tap(tester, find.text('Try again'));
+    await tap(tester, key('again'));
     expect(server.stored, isNotNull);
+    expect(find.text('With HR.'), findsOneWidget);
   });
 
   testWidgets("the server's refusal is shown in its words", (tester) async {
-    camera.next = testPhoto();
-    await openCamera(tester);
-    await take(tester);
+    shots.next = testPhoto();
+    await preview(tester);
     server.fails['/v1/me/documents/upload-url'] = (
       403,
       'Accept the privacy notice first.',
     );
-    await tap(tester, find.byKey(const Key('send-id')));
+    await send(tester);
     expect(find.text('Accept the privacy notice first.'), findsOneWidget);
-    expect(find.byKey(const Key('send-id')), findsNothing);
-    expect(find.byKey(const Key('retake')), findsOneWidget);
-  });
-
-  testWidgets('a sent-back ID asks for a new one', (tester) async {
-    server
-      ..consented = true
-      ..idState = 'SENT_BACK';
-    await start(tester);
-    expect(find.text('Needs a new copy'), findsOneWidget);
-    expect(find.text('Upload a new ID'), findsOneWidget);
+    expect(key('again'), findsNothing);
+    expect(key('retake'), findsOneWidget);
   });
 
   testWidgets('Home with no connection offers another try', (tester) async {
     server.offline = true;
     await start(tester);
-    expect(
-      find.text(
-        "We can't connect right now. Check your connection and try again.",
-      ),
-      findsOneWidget,
-    );
+    expect(find.text(offline), findsOneWidget);
     server.offline = false;
     await tap(tester, find.text('Try again'));
-    expect(find.text('Declaration and consent'), findsOneWidget);
+    expect(find.text('New ID photo needed'), findsOneWidget);
   });
 
   testWidgets('a paused company has nothing to tap', (tester) async {
     server.fails['/v1/me/consent'] = (403, 'Company paused');
     await start(tester);
-    await tap(tester, find.text('Read the privacy notice'));
-    await tap(tester, find.byKey(const Key('agree')));
-    await tap(tester, find.byKey(const Key('accept')));
+    await tap(tester, find.text('Take photo'));
+    await tap(tester, key('agree'));
+    await tap(tester, key('accept'));
     expect(find.text('Changes are switched off for now.'), findsOneWidget);
-    expect(find.text('Read the privacy notice'), findsNothing);
+    expect(find.text('Take photo'), findsNothing);
   });
 
-  testWidgets('a panel closes when the session ends', (tester) async {
-    await openCamera(tester);
+  testWidgets('the check screen closes when the session ends', (tester) async {
+    shots.next = testPhoto();
+    await preview(tester);
     await auth.signOut();
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('take-id')), findsNothing);
-    expect(find.byKey(const Key('sign-in')), findsOneWidget);
+    expect(key('send-id'), findsNothing);
+    expect(key('sign-in'), findsOneWidget);
   });
 }

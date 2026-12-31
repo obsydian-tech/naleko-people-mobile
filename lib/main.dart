@@ -9,6 +9,8 @@ import 'auth/cognito_gateway.dart';
 import 'auth/session_store.dart';
 import 'config/app_config.dart';
 import 'device/camera.dart';
+import 'device/files.dart';
+import 'device/viewfinder.dart';
 import 'device/lock.dart';
 import 'onboarding/onboarding_api.dart';
 import 'screens/home_screen.dart';
@@ -44,6 +46,8 @@ class NalekoPeopleApp extends StatefulWidget {
     this.platform,
     this.onboardingApi,
     this.camera,
+    this.viewfinder,
+    this.files,
     this.look,
   });
 
@@ -61,6 +65,8 @@ class NalekoPeopleApp extends StatefulWidget {
   /// Only tests set these: the server and the phone's camera.
   final OnboardingApi? onboardingApi;
   final Camera? camera;
+  final Viewfinder? viewfinder;
+  final FileChooser? files;
 
   static const name = 'Naleko People';
 
@@ -169,6 +175,8 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
               config: widget.config,
               api: widget.onboardingApi,
               camera: widget.camera,
+              viewfinder: widget.viewfinder,
+              files: widget.files,
             ),
     );
   }
@@ -211,6 +219,8 @@ class AuthGate extends StatefulWidget {
     required this.look,
     this.api,
     this.camera,
+    this.viewfinder,
+    this.files,
   });
 
   final AuthController auth;
@@ -218,6 +228,8 @@ class AuthGate extends StatefulWidget {
   final LookController look;
   final OnboardingApi? api;
   final Camera? camera;
+  final Viewfinder? viewfinder;
+  final FileChooser? files;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -266,6 +278,8 @@ class _AuthGateState extends State<AuthGate> {
       config: widget.config,
       api: widget.api,
       camera: widget.camera,
+      viewfinder: widget.viewfinder,
+      files: widget.files,
     );
   }
 }

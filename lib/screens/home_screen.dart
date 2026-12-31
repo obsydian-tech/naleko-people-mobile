@@ -7,6 +7,8 @@ import '../auth/auth_words.dart';
 import '../auth/signed_in_user.dart';
 import '../config/app_config.dart';
 import '../device/camera.dart';
+import '../device/files.dart';
+import '../device/viewfinder.dart';
 import '../device/push.dart';
 import '../onboarding/employee_home.dart';
 import '../onboarding/onboarding_api.dart';
@@ -25,6 +27,8 @@ class HomeScreen extends StatelessWidget {
     required this.look,
     this.api,
     this.camera,
+    this.viewfinder,
+    this.files,
   });
 
   final AuthController auth;
@@ -35,6 +39,10 @@ class HomeScreen extends StatelessWidget {
   /// Only tests set these.
   final OnboardingApi? api;
   final Camera? camera;
+
+  /// Only tests set these.
+  final Viewfinder? viewfinder;
+  final FileChooser? files;
 
   @override
   Widget build(BuildContext context) {
@@ -112,6 +120,8 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                 camera: camera ?? PhoneCamera(),
+                viewfinder: viewfinder,
+                files: files,
                 paused: user.companyPaused,
               ),
               _Shortcuts(openMe: () => open(1)),
