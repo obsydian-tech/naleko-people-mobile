@@ -1,0 +1,90 @@
+import 'package:flutter/foundation.dart';
+
+import '../onboarding/onboarding_api.dart';
+import 'my_details.dart';
+
+/// The last answer for Me and the Bank panel: one per sign-in, shared by Home
+/// and Me, in memory only. The tab is thrown away on every switch, so the
+/// answer cannot live in the page. It is emptied on sign-out and when anyone
+/// signs in (NH-542).
+class MyDetailsHolder extends ChangeNotifier {
+  MyDetailsHolder(this.api);
+
+  final MyDetailsApi api;
+
+  MyPage? page;
+  bool loading = false;
+
+  /// The last ask could not be answered; [page] (if any) is the older answer.
+  bool failed = false;
+
+  /// The server's words when there is no record for this sign-in.
+  String? noRecord;
+
+  int _asked = 0;
+  bool _disposed = false;
+
+  Future<void> refresh() async {
+    final ask = ++_asked;
+    loading = page == null;
+    failed = false;
+    noRecord = null;
+    _tell();
+    MyPage? got;
+    String? none;
+    try {
+      got = await api.load();
+    } on NoRecord catch (e) {
+      none = e.words;
+    } on Paused {
+      // Reading is never switched off; treat as not reached.
+    } catch (_) {
+      // NotReached, or anything else: the original is never kept.
+    }
+    if (_disposed || ask != _asked) return;
+    loading = false;
+    if (got != null) {
+      page = got;
+    } else if (none != null) {
+      page = null;
+      noRecord = none;
+    } else {
+      failed = true;
+    }
+    _tell();
+  }
+
+  /// A save went through: the row shows the new value at once.
+  void applySaved(MyDetails details) {
+    final old = page;
+    if (old == null) return;
+    page = MyPage(
+      details: details,
+      bankWaiting: old.bankWaiting,
+      documents: old.documents,
+    );
+    _tell();
+  }
+
+  /// Sign-out, or another person: nothing of the first one stays.
+  void clear() {
+    _asked++;
+    page = null;
+    loading = false;
+    failed = false;
+    noRecord = null;
+    _tell();
+  }
+
+  void _tell() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _asked++;
+    page = null;
+    super.dispose();
+  }
+}

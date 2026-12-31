@@ -20,6 +20,7 @@ class Pressable extends StatefulWidget {
     required this.child,
     required this.onTap,
     this.semanticLabel,
+    this.semanticValue,
     this.selected,
     this.haptic = true,
     this.radius = 0,
@@ -31,6 +32,9 @@ class Pressable extends StatefulWidget {
 
   /// Read out instead of the words inside.
   final String? semanticLabel;
+
+  /// Read out after the label, such as "hidden, last four digits 4417".
+  final String? semanticValue;
 
   /// For tabs and choices: read out as chosen or not.
   final bool? selected;
@@ -82,6 +86,7 @@ class _PressableState extends State<Pressable>
       enabled: widget.onTap != null,
       selected: widget.selected,
       label: widget.semanticLabel,
+      value: widget.semanticValue,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: widget.onTap == null ? null : _press,
@@ -109,7 +114,7 @@ class _PressableState extends State<Pressable>
               ink: widget.ink ?? context.colors.ink,
             ),
             child: ExcludeSemantics(
-              excluding: widget.semanticLabel != null,
+              excluding: widget.semanticLabel != null || widget.semanticValue != null,
               child: widget.child,
             ),
           ),

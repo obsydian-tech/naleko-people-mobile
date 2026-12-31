@@ -13,10 +13,11 @@ String fakeIdToken({
   required DateTime expires,
   String? firstName,
   String? lastName,
+  bool paused = false,
 }) {
   String part(Map<String, dynamic> m) =>
       base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
-  return '${part({'alg': 'none'})}.${part({'email': email, 'cognito:groups': groups, 'tenant_id': ?tenantId, 'given_name': ?firstName, 'family_name': ?lastName, 'exp': expires.millisecondsSinceEpoch ~/ 1000})}.sig';
+  return '${part({'alg': 'none'})}.${part({'email': email, 'cognito:groups': groups, 'tenant_id': ?tenantId, 'given_name': ?firstName, 'family_name': ?lastName, 'company_paused': ?(paused ? 'true' : null), 'exp': expires.millisecondsSinceEpoch ~/ 1000})}.sig';
 }
 
 class FakeGateway implements CognitoGateway {
@@ -89,6 +90,8 @@ class FakeLock implements DeviceLock {
 
   bool opens;
   int asked = 0;
+  String? lastReason;
+  bool? lastCarryOn;
 
   /// Set to hold the check open.
   Future<bool>? answer;
@@ -97,8 +100,10 @@ class FakeLock implements DeviceLock {
   bool get isOn => true;
 
   @override
-  Future<bool> unlock() async {
+  Future<bool> unlock({String? reason, bool carryOnAway = true}) async {
     asked++;
+    lastReason = reason;
+    lastCarryOn = carryOnAway;
     return answer ?? opens;
   }
 }

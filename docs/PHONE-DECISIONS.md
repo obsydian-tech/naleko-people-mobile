@@ -59,3 +59,8 @@ Newest at the bottom. Iggie can change any of them.
 | 2027-01-01 | NH-552 | The same company colour in light and dark, as in the prototype. The web lightens it in dark. | Prototype is the spec. |
 | 2027-01-01 | NH-552 | Purple until someone is known: the opening, sign-in and forgot password stay Naleko's. | Nobody is known yet. |
 | 2027-01-01 | NH-552 | The Home card chip and, in dark, the chosen iPhone tab change slightly for everyone. | They were too faint to read well. |
+| 2027-01-01 | NH-542 | A number is shown only after face or fingerprint, every time, one number per check. No face or fingerprint set up: it stays hidden, and the password is not offered. | Iggie's rule for HR opening an ID (D-542.3). |
+| 2027-01-01 | NH-542 | A shown number hides as soon as the app goes out of sight, after 2 minutes, on closing the panel and on sign-out. | D-542.4; the web hides after 2 minutes. |
+| 2027-01-01 | NH-542 | Emergency contact can be looked at, not changed, on the phone. Personal email, salary, legal name and date of birth stay on the web. | D-542.1, D-542.2. |
+| 2027-01-01 | NH-542 | New words: "The number stays hidden until your face or fingerprint is checked." and the phone's own prompt "Show your number". | No prototype or web words exist for them. Rule 7a; Iggie can change them. |
+| 2027-01-01 | NH-542 | The Documents row opens "This is coming soon." with no second line until NH-525's Documents panel is in. | NH-525 is not in main. |
