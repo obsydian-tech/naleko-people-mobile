@@ -10,6 +10,7 @@ import '../auth/auth_words.dart';
 import '../auth/cognito_gateway.dart';
 import '../auth/session_store.dart';
 import '../config/app_config.dart';
+import '../device/lock.dart';
 import '../main.dart';
 import '../onboarding/onboarding_api.dart';
 import '../ui/brand.dart';
@@ -25,7 +26,8 @@ import '../ui/theme.dart';
 ///   flutter run -d chrome -t lib/dev/gallery.dart
 ///
 /// In the address: ?show=app|parts|camera|check|sending|sent, os=ios|android,
-/// look=light|dark, role=employee|hr. Everything here is made up.
+/// look=light|dark, role=employee|hr,
+/// kept=yes for the Face ID screen. Everything here is made up.
 void main() {
   final q = Uri.base.queryParameters;
   final platform = q['os'] == 'android'
@@ -46,7 +48,14 @@ void main() {
         config: config,
         platform: platform,
         look: LookController()..choose(mode),
-        auth: AuthController(gateway: _Made(hr), store: MemorySessionStore()),
+        auth: AuthController(
+          gateway: _Made(hr),
+          store: MemorySessionStore()
+            ..saved = q['kept'] == 'yes'
+                ? const SavedSession(username: 'x', refreshToken: 'x')
+                : null,
+          lock: _SlowLock(),
+        ),
         onboardingApi: OnboardingApi(
           client: ApiClient(
             config: config,
@@ -90,6 +99,14 @@ Future<http.Response> _answer(http.Request request) async => http.Response(
   ),
   200,
 );
+
+class _SlowLock implements DeviceLock {
+  @override
+  Future<bool> unlock() async {
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    return true;
+  }
+}
 
 /// Signs anyone in as a made-up person.
 class _Made implements CognitoGateway {
@@ -149,8 +166,8 @@ class _Show extends StatelessWidget {
       children: [
         CheckList(
           rows: [
-            CheckRow('All four corners in view', ok: true),
-            CheckRow('Too dark', ok: false),
+            CheckRow('Light enough', ok: true),
+            CheckRow('Blurred', ok: false),
           ],
         ),
       ],

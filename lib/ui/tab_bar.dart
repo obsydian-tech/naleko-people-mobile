@@ -151,6 +151,7 @@ class _Item extends StatelessWidget {
             tab.label,
             style: TextStyle(
               fontSize: 11,
+              letterSpacing: 0,
               fontWeight: FontWeight.w600,
               color: color,
             ),
@@ -255,6 +256,7 @@ class _AndroidBar extends StatelessWidget {
                             ),
                             width: i == index ? 68 : 60,
                             height: 30,
+                            alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: i == index
                                   ? c.accent.withValues(alpha: 0.22)
@@ -272,6 +274,7 @@ class _AndroidBar extends StatelessWidget {
                             tabs[i].label,
                             style: TextStyle(
                               fontSize: 12,
+                              letterSpacing: 0,
                               fontWeight: FontWeight.w500,
                               color: i == index ? c.ink : c.subtle,
                             ),

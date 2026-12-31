@@ -156,17 +156,26 @@ class AppText {
     color: c.colors.ink,
   );
 
-  static TextStyle body(BuildContext c) =>
-      TextStyle(fontSize: 17, height: 1.35, color: c.colors.ink);
+  static TextStyle body(BuildContext c) => TextStyle(
+    fontSize: 17,
+    height: 1.35,
+    letterSpacing: 0,
+    color: c.colors.ink,
+  );
 
   static TextStyle label(BuildContext c) => TextStyle(
     fontSize: 17,
+    letterSpacing: 0,
     fontWeight: c.isCupertinoLook ? FontWeight.w600 : FontWeight.w500,
     color: c.colors.ink,
   );
 
-  static TextStyle small(BuildContext c) =>
-      TextStyle(fontSize: 13, height: 1.3, color: c.colors.subtle);
+  static TextStyle small(BuildContext c) => TextStyle(
+    fontSize: 13,
+    height: 1.3,
+    letterSpacing: 0,
+    color: c.colors.subtle,
+  );
 }
 
 /// Builds the app theme for one brightness. [platform] is only passed by tests

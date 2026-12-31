@@ -162,6 +162,7 @@ class _Round extends StatelessWidget {
     child: Container(
       width: 44,
       height: 44,
+      alignment: Alignment.center,
       decoration: const BoxDecoration(
         color: Color(0x29FFFFFF),
         shape: BoxShape.circle,
@@ -475,10 +476,12 @@ class _CheckListState extends State<CheckList>
                                 ? const Color(0xFF0F7B3F)
                                 : const Color(0xFFC4320A),
                           ),
-                          child: Icon(
-                            row.ok ? AppIcons.check : AppIcons.close,
-                            size: 16,
-                            color: _white,
+                          child: Center(
+                            child: Icon(
+                              row.ok ? AppIcons.check : AppIcons.close,
+                              size: 16,
+                              color: _white,
+                            ),
                           ),
                         ),
                       )
@@ -594,6 +597,7 @@ class _SentViewState extends State<SentView>
                       child: Container(
                         width: 120,
                         height: 120,
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: c.accent,
                           shape: BoxShape.circle,

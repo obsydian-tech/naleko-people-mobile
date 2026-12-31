@@ -12,6 +12,7 @@ import 'device/lock.dart';
 import 'onboarding/onboarding_api.dart';
 import 'screens/home_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'screens/unlock_screen.dart';
 import 'ui/brand.dart';
 import 'ui/look.dart';
 import 'ui/motion.dart';
@@ -149,8 +150,11 @@ class _AuthGateState extends State<AuthGate> {
         onPlayed: () => setState(() => _played = true),
       );
     }
+    if (widget.auth.status == AuthStatus.locked) {
+      return UnlockScreen(key: const ValueKey('locked'), auth: widget.auth);
+    }
     if (widget.auth.status == AuthStatus.signedOut) {
-      return SignInScreen(key: const ValueKey('sign-in'), auth: widget.auth);
+      return SignInScreen(key: const ValueKey('signed-out'), auth: widget.auth);
     }
     final user = widget.auth.user!;
     return HomeScreen(

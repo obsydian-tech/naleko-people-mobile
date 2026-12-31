@@ -42,6 +42,7 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hr = user.role == AppRole.hr;
     void account() => showAppSheet<void>(
       context,
       builder: (_) => AccountPanel(auth: auth, user: user, look: look),
@@ -53,7 +54,7 @@ class HomeScreen extends StatelessWidget {
     }) => AppPage(
       title: title,
       mark: mark,
-      initials: user.initials,
+      initials: hr ? null : user.initials,
       accountLabel: appWords.account,
       onAccount: account,
       children: children,
@@ -68,10 +69,11 @@ class HomeScreen extends StatelessWidget {
           _Who(user),
           const _NotYet(),
           PhoneTest(push: ApplePush(), camera: camera ?? PhoneCamera()),
+          if (hr) LookAndSignOut(auth: auth, look: look),
         ],
       ),
     );
-    if (user.role == AppRole.hr) {
+    if (hr) {
       return AppShell(
         tabs: [
           ShellTab(

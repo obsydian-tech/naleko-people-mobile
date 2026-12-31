@@ -8,14 +8,15 @@ import 'cognito_gateway.dart';
 import 'session_store.dart';
 import 'signed_in_user.dart';
 
-enum AuthStatus { starting, signedOut, signedIn }
+/// `locked`: a kept session waits for face or fingerprint (NH-523).
+enum AuthStatus { starting, locked, signedOut, signedIn }
 
 /// Who is signed in, and the one place that renews the session.
 class AuthController extends ChangeNotifier {
   AuthController({
     required this.gateway,
     required this.store,
-    this.lock = const NoLock(),
+    required this.lock,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -30,6 +31,8 @@ class AuthController extends ChangeNotifier {
   SignedInUser? _user;
   SignInProblem? _problem;
   bool _busy = false;
+  SavedSession? _locked;
+  bool _checking = false;
   AuthTokens? _tokens;
   Future<AuthTokens?>? _renewing;
 
@@ -41,6 +44,9 @@ class AuthController extends ChangeNotifier {
   SignedInUser? get user => _user;
   SignInProblem? get problem => _problem;
   bool get busy => _busy;
+
+  /// True while face or fingerprint is being checked and the session opens.
+  bool get checking => _checking;
 
   /// Picks up a session kept from an earlier start of the app.
   Future<void> restore() async {
@@ -56,15 +62,45 @@ class AuthController extends ChangeNotifier {
       _set(AuthStatus.signedOut, null, null);
       return;
     }
-    final epoch = _epoch;
     // Face or fingerprint first; the kept token is not used until it passes.
-    final unlocked = await lock.unlock();
-    if (epoch != _epoch) return;
-    if (!unlocked) {
-      // The password screen. The session stays for the next start.
-      await _end(null, keepSaved: true);
+    if (lock.isOn) {
+      _locked = saved;
+      _set(AuthStatus.locked, null, null);
       return;
     }
+    await _resume(saved);
+  }
+
+  /// Asks for face or fingerprint and opens the kept session. A failed check
+  /// shows the password screen; the session stays for the next start.
+  Future<void> unlock() async {
+    final saved = _locked;
+    if (saved == null || _checking) return;
+    _checking = true;
+    notifyListeners();
+    final epoch = _epoch;
+    try {
+      final unlocked = await lock.unlock();
+      if (epoch != _epoch) return;
+      if (!unlocked) {
+        await _end(null, keepSaved: true);
+        return;
+      }
+      await _resume(saved);
+    } finally {
+      _checking = false;
+      notifyListeners();
+    }
+  }
+
+  /// "Use password" on the locked screen.
+  Future<void> usePassword() async {
+    if (_locked == null || _checking) return;
+    await _end(null, keepSaved: true);
+  }
+
+  Future<void> _resume(SavedSession saved) async {
+    final epoch = _epoch;
     try {
       final tokens = await gateway.refresh(saved.username, saved.refreshToken);
       if (epoch != _epoch) return;
@@ -167,6 +203,7 @@ class AuthController extends ChangeNotifier {
       return;
     }
     _tokens = tokens;
+    _locked = null;
     _set(AuthStatus.signedIn, user, null);
   }
 
@@ -179,6 +216,7 @@ class AuthController extends ChangeNotifier {
   Future<void> _end(SignInProblem? problem, {bool keepSaved = false}) async {
     _epoch++;
     _tokens = null;
+    _locked = null;
     if (!keepSaved) await _clearQuietly();
     _set(AuthStatus.signedOut, null, problem);
   }

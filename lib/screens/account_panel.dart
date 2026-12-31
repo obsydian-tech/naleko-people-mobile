@@ -60,27 +60,44 @@ class _AccountPanelState extends State<AccountPanel>
             ],
           ),
         ),
-        ValueListenableBuilder(
-          valueListenable: widget.look,
-          builder: (context, chosen, _) => AppSegments(
-            choices: {
-              ThemeMode.system: appWords.lookAuto,
-              ThemeMode.light: appWords.lookLight,
-              ThemeMode.dark: appWords.lookDark,
-            },
-            chosen: chosen,
-            onChanged: widget.look.choose,
-          ),
-        ),
-        BigButton(
-          key: const Key('sign-out'),
-          label: appWords.signOut,
-          icon: AppIcons.signOut,
-          style: BigButtonStyle.quiet,
-          // The panel closes itself once the session has ended.
-          onPressed: auth.signOut,
-        ),
+        LookAndSignOut(auth: auth, look: widget.look),
       ],
     );
   }
+}
+
+/// Auto, Light or Dark, and sign out. In the account panel for employees; at
+/// the bottom of Me for HR, who has no initials button in the prototype.
+class LookAndSignOut extends StatelessWidget {
+  const LookAndSignOut({super.key, required this.auth, required this.look});
+
+  final AuthController auth;
+  final LookController look;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 14,
+    children: [
+      ValueListenableBuilder(
+        valueListenable: look,
+        builder: (context, chosen, _) => AppSegments(
+          choices: {
+            ThemeMode.system: appWords.lookAuto,
+            ThemeMode.light: appWords.lookLight,
+            ThemeMode.dark: appWords.lookDark,
+          },
+          chosen: chosen,
+          onChanged: look.choose,
+        ),
+      ),
+      BigButton(
+        key: const Key('sign-out'),
+        label: appWords.signOut,
+        icon: AppIcons.signOut,
+        style: BigButtonStyle.quiet,
+        onPressed: auth.signOut,
+      ),
+    ],
+  );
 }

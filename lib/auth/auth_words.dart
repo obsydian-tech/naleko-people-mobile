@@ -59,5 +59,9 @@ const appWords = (
   allSet: "You're all set for today",
   helpTitle: 'How can we help?',
   askHrQuestion: 'Ask HR a question',
+  faceId: 'Face ID',
+  fingerprint: 'Fingerprint',
+  usePassword: 'Use password',
+  checking: "Checking it's you",
   missingConfig: 'This build has no test system address yet.',
 );

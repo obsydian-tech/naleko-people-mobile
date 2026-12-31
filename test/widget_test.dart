@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:people_mobile/auth/auth_controller.dart';
 import 'package:people_mobile/auth/auth_words.dart';
 import 'package:people_mobile/auth/session_store.dart';
+import 'package:people_mobile/device/lock.dart';
 import 'package:people_mobile/config/app_config.dart';
 import 'package:people_mobile/main.dart';
 import 'package:people_mobile/ui/brand.dart';
@@ -25,19 +26,29 @@ void main() {
     List<String> groups = const ['employee'],
     bool named = true,
   }) async {
-    final g = FakeGateway(fakeIdToken(
+    final g = FakeGateway(
+      fakeIdToken(
         groups: groups,
         expires: expires,
         firstName: named ? 'Zodwa' : null,
         lastName: named ? 'Ngcobo' : null,
-      ));
-    final auth = AuthController(gateway: g, store: MemorySessionStore());
+      ),
+    );
+    final auth = AuthController(
+      gateway: g,
+      store: MemorySessionStore(),
+      lock: const NoLock(),
+    );
     await tester.pumpWidget(
       NalekoPeopleApp(
         config: _config,
         auth: auth,
         // Nothing due, and nothing leaves the test.
-        onboardingApi: (FakeServer()..consented = true..idState = 'ACCEPTED').api,
+        onboardingApi:
+            (FakeServer()
+                  ..consented = true
+                  ..idState = 'ACCEPTED')
+                .api,
         camera: FakePhotos(),
       ),
     );
@@ -103,11 +114,17 @@ void main() {
       expect(find.text(tab), findsOneWidget);
     }
     expect(find.text('Help'), findsNothing);
+    expect(find.byKey(const Key('account')), findsNothing);
     for (final tab in ['Home', 'Search', 'Batsi', 'Me']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
       expect(find.text('This is coming soon.'), findsOneWidget, reason: tab);
     }
+    // Me is where HR signs out.
+    await tester.ensureVisible(find.byKey(const Key('sign-out')));
+    await tester.tap(find.byKey(const Key('sign-out')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sign-in')), findsOneWidget);
   });
 
   testWidgets('a wrong password shows the web words', (tester) async {
@@ -149,6 +166,7 @@ void main() {
     final auth = AuthController(
       gateway: FakeGateway(fakeIdToken(expires: expires)),
       store: MemorySessionStore(),
+      lock: const NoLock(),
     );
     await tester.pumpWidget(NalekoPeopleApp(config: _config, auth: auth));
     await tester.pump(const Duration(seconds: 1));

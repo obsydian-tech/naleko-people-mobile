@@ -500,6 +500,7 @@ class NowCard extends StatelessWidget {
               Container(
                 width: 64,
                 height: 64,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: c.onAccent.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(20),
@@ -583,6 +584,7 @@ class IconTile extends StatelessWidget {
           Container(
             width: 62,
             height: 62,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: c.card,
               borderRadius: BorderRadius.circular(22),
@@ -674,6 +676,7 @@ class AppListItem extends StatelessWidget {
               Container(
                 width: 36,
                 height: 36,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: c.fill,
                   borderRadius: BorderRadius.circular(11),
@@ -923,6 +926,7 @@ class _AppFieldState extends State<AppField> {
               ),
               filled: true,
               fillColor: c.card,
+              hoverColor: c.card,
               constraints: const BoxConstraints(minHeight: 54),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
@@ -1001,6 +1005,7 @@ class AppCheckbox extends StatelessWidget {
                 duration: Motion.of(context, const Duration(milliseconds: 150)),
                 width: 28,
                 height: 28,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: value ? c.accent : c.card,
                   borderRadius: BorderRadius.circular(8),
@@ -1253,23 +1258,25 @@ class Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: context.colors.glass,
-            borderRadius: BorderRadius.circular(radius),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x26000000),
-                blurRadius: 24,
-                offset: Offset(0, 8),
-              ),
-            ],
+    final corners = BorderRadius.circular(radius);
+    return DecoratedBox(
+      // Around the bar only, so it does not grey the glass.
+      decoration: BoxDecoration(
+        borderRadius: corners,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x26000000),
+            blurRadius: 24,
+            offset: Offset(0, 8),
+            blurStyle: BlurStyle.outer,
           ),
-          child: child,
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: corners,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: ColoredBox(color: context.colors.glass, child: child),
         ),
       ),
     );
