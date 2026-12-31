@@ -95,6 +95,8 @@ class _IdCheckScreenState extends State<IdCheckScreen>
     final file = await widget.takeAnother();
     if (!mounted) return;
     if (file == null) {
+      // A session that ended has already taken this screen away.
+      if (!(ModalRoute.of(context)?.isActive ?? false)) return;
       Navigator.of(context).pop();
       return;
     }
