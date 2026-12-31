@@ -9,6 +9,7 @@ import 'package:people_mobile/auth/session_store.dart';
 import 'package:people_mobile/config/app_config.dart';
 import 'package:people_mobile/main.dart';
 
+import '../onboarding/fake_server.dart';
 import 'fakes.dart';
 
 const _config = AppConfig(
@@ -37,7 +38,18 @@ void main() {
       lock: lock,
       clock: () => now,
     );
-    await tester.pumpWidget(NalekoPeopleApp(config: _config, auth: auth));
+    await tester.pumpWidget(
+      NalekoPeopleApp(
+        config: _config,
+        auth: auth,
+        onboardingApi:
+            (FakeServer()
+                  ..consented = true
+                  ..idState = 'ACCEPTED')
+                .api,
+        camera: FakePhotos(),
+      ),
+    );
     await tester.pumpAndSettle();
     await auth.signIn('test@example.com', 'pw');
     await tester.pumpAndSettle();
