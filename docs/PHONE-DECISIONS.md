@@ -12,7 +12,7 @@ Newest at the bottom. Iggie can change any of them.
 | 2026-12-31 | NH-522 | A person in two companies, or in none, is refused with "This account can't use Naleko People yet. Ask your HR team." | The server leaves tenant_id out for them; no way to choose yet. |
 | 2026-12-31 | NH-522 | admin-only and manager logins are refused for now. | Only HR staff and employees have a home in milestone 1. |
 | 2026-12-31 | NH-522 | Both network failure codes the library gives (NetworkError, Unknown error) show the no-connection words. | The library names every network failure one of the two. |
-| 2026-12-31 | NH-521 | Home words kept from the approved prototype: "Nothing to do now", button "Ask HR", tabs "Home", "Me", "Help". Placeholder lines on Me and Help are draft. | Prototype wording; Iggie can change it. |
+| 2026-12-31 | NH-521 | First Home words: "Nothing to do now", button "Ask HR". Corrected by NH-537: the prototype says "You're all set for today", and the app now does too. | The first version was wrongly logged as prototype wording. |
 | 2026-12-31 | NH-521 | Tab names stop growing at 1.3 times text size so three tabs always fit; all other text follows the phone's size. | Tabs overflowed at the largest size in a test. |
 | 2026-12-31 | NH-532 | Camera permission words: "Naleko People uses the camera so you can take a photo of your documents." Photos: "Naleko People reads only the photos you choose, such as a picture of your document." | Says why, in plain words. |
 | 2026-12-31 | NH-532 | A temporary "Phone test" block on the Me tab: "Turn on alerts", "Copy alert code", "Take a photo", with short notes for on, refused and failed. Test alert reads "Naleko People" / "This is a test alert." | Only for the proof; the document and alert cards replace it. |
@@ -25,3 +25,10 @@ Newest at the bottom. Iggie can change any of them.
 | 2026-12-31 | NH-523 | Unlock screen words are the approved prototype's: "Welcome", "Face ID", "Fingerprint", "Use password", "Checking it's you". The check starts when the button is tapped. | The card now says to match the prototype. |
 | 2026-12-31 | NH-523 | The lock is asked when the app starts after being closed, not on every return to it. | The card says "after closing the app"; the camera and photo picker also leave the app briefly. |
 | 2026-12-31 | NH-532 | The app icon is the Naleko mark on its white tile, the design system's `pepla-app-icon.svg`. | Iggie asked for the logo as the app icon; the logo is never redrawn or recoloured. |
+| 2026-12-31 | NH-536 | Opening, sign-in and unlock follow the prototype: the three circles, "Welcome", filled fields and the button at the bottom, no product name. | Iggie: the prototype is what was agreed. |
+| 2026-12-31 | NH-536 | "Forgot password?" is shown and says "This is coming soon." until NH-538. | In the prototype, but nothing behind it yet. |
+| 2026-12-31 | NH-537 | HR signs out on the Me tab, with Auto/Light/Dark there too. HR Home stays as drawn. | Iggie chose this on 31 December. |
+| 2026-12-31 | NH-537 | A tab, tile or button with nothing behind it yet says "This is coming soon." | Nothing is made up to fill a screen. |
+| 2026-12-31 | NH-537 | The account panel shows the email where the prototype shows the company name. | The sign-in does not give the phone a company name. |
+| 2026-12-31 | NH-537 | Not on screen yet because no data is behind them: the progress ring and bank row on Home, the rows on Me, the search and answers on Help, the + on HR Home. | Left out, not faked. Their own cards bring them. |
+| 2026-12-31 | NH-537 | The gentle pulse on the main button runs three times and stops. | Movement that never ends is tiring; the prototype repeats it. |
