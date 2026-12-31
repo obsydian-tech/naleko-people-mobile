@@ -21,3 +21,4 @@ Numbered so the reviewer can tick each line.
 - With no connection while renewing, `idToken()` gives null and the request goes out without a token (the server refuses it). A later card should show "no connection" instead.
 - The app reads the token's claims for the role and home but does not check its signature; the server is the real check. `company_paused` is not used yet.
 - Do not turn on refresh-token rotation for the app client; the library does not support it.
+- If the secure store fails during sign-out, the saved token may remain and sign the person back in at the next start (rare).

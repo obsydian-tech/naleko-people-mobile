@@ -60,8 +60,8 @@ class AuthController extends ChangeNotifier {
       await _accept(tokens, epoch);
     } on SignInFailure catch (e) {
       if (epoch != _epoch) return;
-      // No connection keeps the saved session so a retry can use it.
-      await _end(e.problem, keepSaved: e.problem == SignInProblem.offline);
+      // Only a refused token clears the saved session; no connection or a busy server keeps it for a retry.
+      await _end(e.problem, keepSaved: e.problem != SignInProblem.sessionEnded);
     }
   }
 

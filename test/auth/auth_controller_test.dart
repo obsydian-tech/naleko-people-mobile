@@ -232,6 +232,18 @@ void raceTests() {
     });
   }
 
+  for (final p in [SignInProblem.tooMany, SignInProblem.unknown]) {
+    test('start answered with $p keeps the saved session', () async {
+      final store = MemorySessionStore()
+        ..saved = const SavedSession(username: 'u', refreshToken: 'r0');
+      final g = FakeGateway(tok(const Duration(hours: 1)))..refreshFails = p;
+      final auth = AuthController(gateway: g, store: store, clock: () => now);
+      await auth.restore();
+      expect(auth.status, AuthStatus.signedOut);
+      expect(store.saved, isNotNull);
+    });
+  }
+
   test('signing out while a renewal runs is not undone', () async {
     final g = _SlowGateway(tok(const Duration(seconds: 30)));
     final store = MemorySessionStore();
