@@ -77,7 +77,10 @@ class _Checking extends StatelessWidget {
                 Icon(icon, size: 64, color: context.colors.accentInk),
                 Semantics(
                   liveRegion: true,
-                  child: Text(appWords.checking, style: AppText.label(context)),
+                  child: Text(
+                    appWords.checking,
+                    style: AppText.strong(context),
+                  ),
                 ),
               ],
             ),

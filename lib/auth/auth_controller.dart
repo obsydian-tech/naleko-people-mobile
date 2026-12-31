@@ -36,6 +36,9 @@ class AuthController extends ChangeNotifier {
   bool _relocked = false;
   DateTime? _leftAt;
 
+  /// Away too long while a sign-in or unlock was still finishing.
+  bool _stale = false;
+
   /// Time away from the app after which the check is asked again.
   static const relockAfter = Duration(minutes: 5);
   AuthTokens? _tokens;
@@ -59,21 +62,23 @@ class AuthController extends ChangeNotifier {
 
   /// The app went out of sight.
   void appHidden() {
-    if (_status == AuthStatus.signedIn && !_relocked && lock.isOn) {
-      _leftAt ??= _clock();
-    }
+    if (lock.isOn) _leftAt ??= _clock();
   }
 
-  /// The app is in front again.
-  void appResumed() {
+  /// The app is coming back to the front.
+  void appReturned() {
     final left = _leftAt;
     _leftAt = null;
-    if (left == null || _status != AuthStatus.signedIn) return;
+    if (left == null) return;
     final away = _clock().difference(left);
     // A negative time means the phone's clock was moved back: ask.
-    if (away >= relockAfter || away.isNegative) {
+    if (away < relockAfter && !away.isNegative) return;
+    if (_status == AuthStatus.signedIn) {
+      if (_relocked) return;
       _relocked = true;
       notifyListeners();
+    } else if (_busy || _checking) {
+      _stale = true;
     }
   }
 
@@ -115,6 +120,8 @@ class AuthController extends ChangeNotifier {
         await _end(null, keepSaved: true);
         return;
       }
+      // This pass is new, however long the prompt waited.
+      _stale = false;
       if (_relocked) {
         _relocked = false;
         return;
@@ -237,6 +244,10 @@ class AuthController extends ChangeNotifier {
     }
     _tokens = tokens;
     _locked = null;
+    if (_stale) {
+      _stale = false;
+      _relocked = true;
+    }
     _set(AuthStatus.signedIn, user, null);
   }
 
@@ -251,6 +262,7 @@ class AuthController extends ChangeNotifier {
     _tokens = null;
     _locked = null;
     _relocked = false;
+    _stale = false;
     _leftAt = null;
     if (!keepSaved) await _clearQuietly();
     _set(AuthStatus.signedOut, null, problem);

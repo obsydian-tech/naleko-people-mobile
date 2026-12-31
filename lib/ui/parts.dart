@@ -689,7 +689,7 @@ class AppListItem extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: AppText.label(context)),
+                  Text(title, style: AppText.strong(context)),
                   if (subtitle != null)
                     Text(subtitle!, style: AppText.small(context)),
                 ],
@@ -933,6 +933,7 @@ class _AppFieldState extends State<AppField> {
                 vertical: 15.5,
               ),
               border: OutlineInputBorder(
+                gapPadding: 0,
                 borderRadius: BorderRadius.circular(16),
                 borderSide: BorderSide.none,
               ),
@@ -1071,12 +1072,7 @@ class AppSegments<T> extends StatelessWidget {
                   constraints: const BoxConstraints(minHeight: 44),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    // Dark cards are darker than the track, so lift it.
-                    color: key != chosen
-                        ? c.card.withValues(alpha: 0)
-                        : Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF636366)
-                        : c.card,
+                    color: key == chosen ? c.card : c.card.withValues(alpha: 0),
                     borderRadius: BorderRadius.circular(10),
                     boxShadow: [
                       if (key == chosen)
@@ -1090,7 +1086,7 @@ class AppSegments<T> extends StatelessWidget {
                   child: Text(
                     value,
                     textAlign: TextAlign.center,
-                    style: AppText.label(context).copyWith(fontSize: 14),
+                    style: AppText.strong(context).copyWith(fontSize: 14),
                   ),
                 ),
               ),
@@ -1259,19 +1255,8 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final corners = BorderRadius.circular(radius);
-    return DecoratedBox(
-      // Around the bar only, so it does not grey the glass.
-      decoration: BoxDecoration(
-        borderRadius: corners,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x26000000),
-            blurRadius: 24,
-            offset: Offset(0, 8),
-            blurStyle: BlurStyle.outer,
-          ),
-        ],
-      ),
+    return CustomPaint(
+      painter: _ShadowAround(corners),
       child: ClipRRect(
         borderRadius: corners,
         child: BackdropFilter(
@@ -1281,4 +1266,34 @@ class Glass extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The bar's shadow, cut out where the bar is, so it does not grey the glass.
+class _ShadowAround extends CustomPainter {
+  const _ShadowAround(this.corners);
+
+  final BorderRadius corners;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bar = corners.toRRect(Offset.zero & size);
+    canvas
+      ..save()
+      ..clipPath(
+        Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRect((Offset.zero & size).inflate(60))
+          ..addRRect(bar),
+      )
+      ..drawRRect(
+        bar.shift(const Offset(0, 8)),
+        Paint()
+          ..color = const Color(0x29000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_ShadowAround old) => old.corners != corners;
 }
