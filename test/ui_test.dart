@@ -9,6 +9,7 @@ Future<void> open(
   TargetPlatform platform = TargetPlatform.iOS,
   double textScale = 1,
   bool reduceMotion = false,
+  bool disableAnimations = false,
   Brightness brightness = Brightness.light,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
@@ -19,7 +20,10 @@ Future<void> open(
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   tester.platformDispatcher.accessibilityFeaturesTestValue =
-      FakeAccessibilityFeatures(disableAnimations: reduceMotion);
+      FakeAccessibilityFeatures(
+        reduceMotion: reduceMotion,
+        disableAnimations: disableAnimations,
+      );
   addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   await tester.pumpWidget(
     MaterialApp(
@@ -85,16 +89,28 @@ void main() {
     });
   }
 
-  testWidgets('no movement when the phone asks for reduced motion', (
-    tester,
-  ) async {
-    await open(tester, reduceMotion: true);
+  // iPhone sets "Reduce Motion"; Android sets "remove animations".
+  for (final (name, reduce, disable) in [
+    ('iPhone Reduce Motion', true, false),
+    ('Android remove animations', false, true),
+  ]) {
+    testWidgets('no movement with $name', (tester) async {
+      await open(tester, reduceMotion: reduce, disableAnimations: disable);
+      await tester.tap(find.text('Me').last);
+      // One frame is enough: nothing animates.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(find.text('Your details will be here.'), findsOneWidget);
+      expect(find.text('Nothing to do now'), findsNothing);
+    });
+  }
+
+  testWidgets('movement still happens when neither is set', (tester) async {
+    await open(tester);
     await tester.tap(find.text('Me').last);
-    // One frame is enough: nothing animates.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1));
-    expect(find.text('Your details will be here.'), findsOneWidget);
-    expect(find.text('Nothing to do now'), findsNothing);
+    expect(find.text('Nothing to do now'), findsOneWidget);
   });
 
   testWidgets('company colour changes the accent', (tester) async {
