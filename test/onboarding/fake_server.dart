@@ -4,9 +4,12 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
 import 'package:people_mobile/api/api_client.dart';
 import 'package:people_mobile/config/app_config.dart';
 import 'package:people_mobile/device/camera.dart';
+import 'package:people_mobile/device/files.dart';
+import 'package:people_mobile/device/viewfinder.dart';
 import 'package:people_mobile/onboarding/onboarding_api.dart';
 
 /// The new-starter routes, answered in memory. Nothing leaves the test.
@@ -22,6 +25,12 @@ class FakeServer {
   }
 
   String version = '2026-11-1';
+
+  /// The date the documents are due, and HR's reason on a sent-back ID.
+  String? documentsDue;
+
+  /// Another required document the person still owes.
+  bool bankOwed = true;
 
   /// Path to a status and error words to answer with instead.
   final fails = <String, (int, String)>{};
@@ -65,6 +74,7 @@ class FakeServer {
       case '/v1/me':
         return _json(200, {
           'firstName': 'Thandi',
+          'documentsDue': ?documentsDue,
           'notice': {
             'version': version,
             'title': 'Declaration and consent',
@@ -102,13 +112,19 @@ class FakeServer {
               'state': idState,
               'files': idFiles,
             },
+            {
+              'type': 'BANK_LETTER',
+              'required': true,
+              'state': bankOwed ? 'NOT_UPLOADED' : 'ACCEPTED',
+              'files': <Object>[],
+            },
           ],
         });
       case '/v1/me/documents/upload-url':
         linkAsked = jsonDecode(request.body) as Map<String, dynamic>;
         return _json(200, {
           'url': 'https://storage.test/put',
-          'headers': {'Content-Type': 'image/jpeg'},
+          'headers': {'Content-Type': linkAsked!['contentType']},
         });
     }
     return _json(404, {'error': 'Not found'});
@@ -157,18 +173,41 @@ Uint8List testPhoto({int blur = 0, double light = 1, int width = 1200}) {
 
 class FakePhotos implements Camera {
   Uint8List? next;
-  bool refused = false;
   int swept = 0;
 
   @override
-  Future<Uint8List?> takePhoto() async {
-    if (refused) throw CameraRefused();
-    return next;
-  }
+  Future<Uint8List?> takePhoto() async => next;
 
   @override
   Future<Uint8List?> choosePhoto() async => next;
 
   @override
   Future<void> sweep() async => swept++;
+}
+
+/// The live camera: the shutter gives [next].
+class FakeShots implements Viewfinder {
+  Uint8List? next;
+  bool refused = false;
+
+  @override
+  Future<void> start() async {
+    if (refused) throw CameraRefused();
+  }
+
+  @override
+  Widget preview() => const SizedBox.shrink();
+
+  @override
+  Future<Uint8List> shoot() async => next!;
+
+  @override
+  Future<void> stop() async {}
+}
+
+class FakeChooser implements FileChooser {
+  ChosenFile? next;
+
+  @override
+  Future<ChosenFile?> chooseFile() async => next;
 }

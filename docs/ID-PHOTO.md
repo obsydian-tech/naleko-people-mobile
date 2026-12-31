@@ -1,19 +1,30 @@
 # New ID photo (NH-524)
 
-Numbered so the reviewer can tick each line.
+Numbered so the reviewer can tick each line. The screens follow the approved prototype: [side by side](screens/nh-524-side-by-side.png), drawn by the tests with made-up data.
 
-1. An employee's Home shows the one thing needed: the privacy notice first, then the ID.
-2. The notice is shown as the server sends it (`GET /v1/me`). Acceptance needs the tick, and is saved with `POST /v1/me/consent`. A changed notice (409) is shown again, unticked. Nothing about documents is asked before acceptance.
-3. The photo is turned upright, shrunk to 2000 pixels on the long side and saved as JPEG with no place or camera details.
-4. A too dark or blurred photo is refused on the phone and nothing is sent. The phone does not judge the document.
-5. Sending uses the web's route: `POST /v1/me/documents/upload-url` (NATIONAL_ID only), then `PUT` to the signed link. The sign-in token never goes to storage.
-6. Camera refused: the words say where to turn it on, and a photo can be chosen instead.
-7. No connection: the photo stays on screen (in memory only) and "Try again" asks for a new link.
-8. The app never saves a new photo to the gallery, and deletes the copies the phone writes to its temporary folders, after each pick and when the employee's Home next opens.
-9. A sent ID shows as With HR at once, as on the web, and stays so until the server lists it (it does that once the reading starts).
-10. Tests use a made-up server, camera and picture. Nothing calls the test system or the paid document read.
+1. Home shows "New ID photo needed", HR's reason if the last one was sent back, when it is due (South African days, the web's words) and "Take photo".
+2. "Before you upload" comes only if the notice is not yet accepted: the server's intro and points, the full notice, the tick, "Accept and continue" (off until ticked). Saved with `POST /v1/me/consent`; a changed notice (409) is shown again, unticked.
+3. The app's own camera (NH-550). "Choose a file" gives a photo from the library or a PDF, JPG or PNG from Files.
+4. "Can you read it?": "Yes, send it" or "Retake". A PDF shows its name instead.
+5. "Checking your photo": the photo is turned upright, shrunk to 2000 pixels, saved as JPEG with no place or camera details, and ticked for "Light enough" then "Sharp". A check that did not run shows no tick. A failed one says "Move to better light and try again." and nothing is sent.
+6. A PDF up to 10 MB is sent as it is, with no ticks.
+7. Sending uses `POST /v1/me/documents/upload-url` (NATIONAL_ID only), then `PUT` to the signed link. The sign-in token never goes to storage. It ends with "With HR." and "Done".
+8. Camera refused: the camera screen says where to turn it on, and a file can still be chosen. No connection: the file stays on screen (in memory only) and "Try again" asks for a new link.
+9. Nothing is saved to the gallery, and the phone's temporary copies are deleted.
+10. A sent ID counts as With HR at once. Home says "You're all set for today" only when no other required document is owed, else "National ID, With HR".
+11. Tests use a made-up server, camera and files. Nothing calls the test system or the paid document read.
+
+## Differences from the prototype
+
+| Screen | Difference | Why |
+|---|---|---|
+| Home | No "1 of 2 required" ring or "Bank change" row | Not part of this card. |
+| Before you upload | A Back button and the notice's intro line | A way out; the person accepts the server's words. |
+| Can you read it? | A PDF shows its name, without the question | A PDF cannot be previewed. |
+| Checking | "Checking your photo", two ticks, "With HR." | The card. Only checks that ran are ticked; "All four corners in view" waits for NH-551. |
 
 ## Not proven here
-- HR seeing a photo sent from a real phone on the web. Use a test login: a person's upload runs the paid document read on dev.
+- HR seeing a photo or PDF sent from a real phone on the web. Use a test login: a person's upload runs the paid document read on dev.
+- The camera on a real iPhone (NH-550).
 - The dark and blur limits on real camera photos. They were set on made-up pictures.
-- That no copy stays behind on a real iPhone or Android phone. Some Android camera apps keep their own copy in the gallery, which the app cannot remove.
+- That no copy stays behind on a real iPhone or Android phone.

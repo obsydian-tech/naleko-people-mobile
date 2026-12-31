@@ -3,11 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_words.dart';
 import '../device/camera.dart';
+import '../device/files.dart';
+import '../device/viewfinder.dart';
+import '../screens/camera_screen.dart';
 import '../ui/icons.dart';
 import '../ui/parts.dart';
 import '../ui/theme.dart';
-import 'consent_sheet.dart';
-import 'id_photo_sheet.dart';
+import 'consent_screen.dart';
+import 'id_check_screen.dart';
 import 'onboarding_api.dart';
 import 'words.dart';
 
@@ -18,12 +21,18 @@ class EmployeeHome extends StatefulWidget {
     required this.auth,
     required this.api,
     required this.camera,
+    this.viewfinder,
+    this.files,
     this.paused = false,
   });
 
   final AuthController auth;
   final OnboardingApi api;
   final Camera camera;
+
+  /// Only tests set these: the live camera and the phone's Files.
+  final Viewfinder? viewfinder;
+  final FileChooser? files;
 
   /// The token says the company is paused.
   final bool paused;
@@ -43,6 +52,7 @@ class _EmployeeHomeState extends State<EmployeeHome> {
   Exception? _failed;
   bool _loading = true;
   int _asked = 0;
+  bool _opening = false;
   late bool _paused = widget.paused;
 
   @override
@@ -84,7 +94,7 @@ class _EmployeeHomeState extends State<EmployeeHome> {
   /// The server's answer, with a just sent ID shown until the server has it.
   MyOnboarding _withSent(MyOnboarding mine) {
     final before = _sent[_person];
-    if (before == null || !mine.consented) return mine;
+    if (before == null) return mine;
     if (mine.idFiles > before) {
       _sent.remove(_person);
       return mine;
@@ -92,38 +102,67 @@ class _EmployeeHomeState extends State<EmployeeHome> {
     return mine.withId(IdState.withHr);
   }
 
-  Future<void> _openNotice(Notice notice) async {
-    await showAppSheet<void>(
-      context,
-      builder: (_) => ConsentSheet(
-        auth: widget.auth,
-        api: widget.api,
-        notice: notice,
-        onPaused: _nowPaused,
-      ),
-    );
-    if (mounted) await _load();
-  }
+  Future<ChosenFile?> _camera() => openCamera(
+    context,
+    title: onboardingWords.idCard,
+    viewfinder: widget.viewfinder ?? PhoneViewfinder(files: widget.camera),
+    photos: widget.camera,
+    files: widget.files ?? PhoneFiles(),
+  );
 
-  Future<void> _openPhoto() async {
-    final before = _mine!.idFiles;
-    final sent = _sent;
-    final person = _person;
-    await showAppSheet<void>(
-      context,
-      builder: (_) => IdPhotoSheet(
-        auth: widget.auth,
-        api: widget.api,
-        camera: widget.camera,
-        onPaused: _nowPaused,
-        // Also when the panel was closed while the photo was still going.
-        onSent: () {
-          sent[person] = before;
-          if (mounted) _load();
-        },
-      ),
-    );
-    if (mounted) await _load();
+  Future<T?> _push<T>(Widget screen) => Navigator.of(
+    context,
+    rootNavigator: true,
+  ).push<T>(MaterialPageRoute(builder: (_) => screen));
+
+  /// "Take photo": the privacy notice if it is still to be accepted, the
+  /// camera, then the check and the sending.
+  Future<void> _takePhoto() async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      final mine = _mine!;
+      if (!mine.consented) {
+        final accepted = await _push<bool>(
+          ConsentScreen(
+            auth: widget.auth,
+            api: widget.api,
+            notice: mine.notice,
+            onPaused: _nowPaused,
+          ),
+        );
+        if (!mounted) return;
+        if (accepted != true) {
+          await _load();
+          return;
+        }
+      }
+      final first = await _camera();
+      if (first == null || !mounted) {
+        if (mounted) await _load();
+        return;
+      }
+      final before = mine.idFiles;
+      final sent = _sent;
+      final person = _person;
+      await _push<void>(
+        IdCheckScreen(
+          auth: widget.auth,
+          api: widget.api,
+          first: first,
+          takeAnother: _camera,
+          onPaused: _nowPaused,
+          // Also when the screen was closed while the photo was still going.
+          onSent: () {
+            sent[person] = before;
+            if (mounted) _load();
+          },
+        ),
+      );
+      if (mounted) await _load();
+    } finally {
+      _opening = false;
+    }
   }
 
   void _nowPaused() {
@@ -158,42 +197,32 @@ class _EmployeeHomeState extends State<EmployeeHome> {
   }
 
   Widget _content(MyOnboarding mine) {
-    if (!mine.consented) {
-      return NowCard(
-        title: mine.notice.title,
-        buttonLabel: onboardingWords.readNotice,
-        icon: AppIcons.shieldCheck,
-        onPressed: () => _openNotice(mine.notice),
-      );
-    }
-    return switch (mine.id!) {
-      IdState.notUploaded => _upload(onboardingWords.uploadId),
-      IdState.sentBack => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: StatusChip(
-              onboardingWords.needsNewCopy,
-              icon: AppIcons.alert,
-            ),
-          ),
-          const SizedBox(height: 10),
-          _upload(onboardingWords.uploadNewId),
-        ],
-      ),
-      IdState.withHr => _IdStatus(onboardingWords.withHr, AppIcons.info),
-      IdState.accepted => _IdStatus(onboardingWords.accepted, AppIcons.check),
+    return switch (mine.id) {
+      IdState.notUploaded => _upload(mine),
+      IdState.sentBack => _upload(mine, reason: mine.reason),
+      IdState.withHr =>
+        mine.othersOwed
+            ? _IdStatus(onboardingWords.withHr, AppIcons.info)
+            : NothingToDo(detail: onboardingWords.hrChecking),
+      IdState.accepted =>
+        mine.othersOwed
+            ? _IdStatus(onboardingWords.accepted, AppIcons.check)
+            : const NothingToDo(),
       IdState.notNeeded => const NothingToDo(),
     };
   }
 
-  Widget _upload(String button) => NowCard(
+  Widget _upload(MyOnboarding mine, {String? reason}) => NowCard(
     key: const Key('upload-id'),
-    title: onboardingWords.idLine,
-    buttonLabel: button,
+    title: onboardingWords.newId,
+    detail: reason,
+    chip: dueWords(mine.due, DateTime.now()),
+    chipIcon: AppIcons.clock,
+    buttonLabel: onboardingWords.takePhoto,
+    buttonIcon: AppIcons.camera,
+    pulse: true,
     icon: AppIcons.idCard,
-    onPressed: _openPhoto,
+    onPressed: _takePhoto,
   );
 }
 
@@ -241,11 +270,14 @@ class _Message extends StatelessWidget {
 
 /// Home when nothing is due.
 class NothingToDo extends StatelessWidget {
-  const NothingToDo({super.key});
+  const NothingToDo({super.key, this.detail});
+
+  final String? detail;
 
   @override
   Widget build(BuildContext context) => NowCard(
     title: appWords.allSet,
+    detail: detail,
     buttonLabel: appWords.askHr,
     buttonIcon: AppIcons.send,
     onPressed: () => showComingSoon(context, appWords.askHr),
