@@ -10,11 +10,16 @@ import '../device/camera.dart';
 import '../device/files.dart';
 import '../device/viewfinder.dart';
 import '../device/push.dart';
+import '../hr/hr_documents_api.dart';
+import '../hr/hr_home.dart';
 import '../onboarding/employee_home.dart';
 import '../onboarding/onboarding_api.dart';
 import '../look.dart';
 import 'account_panel.dart';
 import 'phone_test.dart';
+
+/// One document client per sign-in, made once and not on every redraw.
+final _documentApis = Expando<HrDocumentsApi>();
 
 /// The signed-in frame, one per role: an employee gets Home, Me and Help; HR
 /// gets Home, Search, Batsi and Me. A tab with nothing behind it yet says so.
@@ -26,6 +31,7 @@ class HomeScreen extends StatelessWidget {
     required this.config,
     required this.look,
     this.api,
+    this.hrApi,
     this.camera,
     this.viewfinder,
     this.files,
@@ -38,11 +44,23 @@ class HomeScreen extends StatelessWidget {
 
   /// Only tests set these.
   final OnboardingApi? api;
+  final HrDocumentsApi? hrApi;
   final Camera? camera;
 
   /// Only tests set these.
   final Viewfinder? viewfinder;
   final FileChooser? files;
+
+  /// HR's document routes on their own server address; null when the build
+  /// was given none.
+  HrDocumentsApi? _documentsApi() => config.documentApiBaseUrl.isEmpty
+      ? null
+      : _documentApis[auth] ??= HrDocumentsApi(
+          client: ApiClient(
+            config: config.forDocuments,
+            tokenProvider: auth.idToken,
+          ),
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -82,8 +100,14 @@ class HomeScreen extends StatelessWidget {
         tabs: [
           ShellTab(
             tab: AppTab(label: appWords.home, icon: AppIcons.house),
-            builder: (_, _) =>
-                page(title: greeting, mark: true, children: const [_NotYet()]),
+            builder: (_, _) => HrHome(
+              // A new person starts afresh.
+              key: ValueKey(user.email),
+              auth: auth,
+              api: hrApi ?? _documentsApi(),
+              page: (title, children) =>
+                  page(title: title, mark: true, children: children),
+            ),
           ),
           ShellTab(
             tab: AppTab(label: appWords.search, icon: AppIcons.search),

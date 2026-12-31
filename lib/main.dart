@@ -12,6 +12,7 @@ import 'device/camera.dart';
 import 'device/files.dart';
 import 'device/viewfinder.dart';
 import 'device/lock.dart';
+import 'hr/hr_documents_api.dart';
 import 'onboarding/onboarding_api.dart';
 import 'screens/home_screen.dart';
 import 'screens/sign_in_screen.dart';
@@ -45,6 +46,7 @@ class NalekoPeopleApp extends StatefulWidget {
     this.auth,
     this.platform,
     this.onboardingApi,
+    this.hrApi,
     this.camera,
     this.viewfinder,
     this.files,
@@ -64,6 +66,7 @@ class NalekoPeopleApp extends StatefulWidget {
 
   /// Only tests set these: the server and the phone's camera.
   final OnboardingApi? onboardingApi;
+  final HrDocumentsApi? hrApi;
   final Camera? camera;
   final Viewfinder? viewfinder;
   final FileChooser? files;
@@ -174,6 +177,7 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
               look: _look,
               config: widget.config,
               api: widget.onboardingApi,
+              hrApi: widget.hrApi,
               camera: widget.camera,
               viewfinder: widget.viewfinder,
               files: widget.files,
@@ -218,6 +222,7 @@ class AuthGate extends StatefulWidget {
     required this.config,
     required this.look,
     this.api,
+    this.hrApi,
     this.camera,
     this.viewfinder,
     this.files,
@@ -227,6 +232,7 @@ class AuthGate extends StatefulWidget {
   final AppConfig config;
   final LookController look;
   final OnboardingApi? api;
+  final HrDocumentsApi? hrApi;
   final Camera? camera;
   final Viewfinder? viewfinder;
   final FileChooser? files;
@@ -277,6 +283,7 @@ class _AuthGateState extends State<AuthGate> {
       look: widget.look,
       config: widget.config,
       api: widget.api,
+      hrApi: widget.hrApi,
       camera: widget.camera,
       viewfinder: widget.viewfinder,
       files: widget.files,

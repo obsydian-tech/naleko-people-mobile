@@ -43,3 +43,10 @@ Newest at the bottom. Iggie can change any of them.
 | 2026-12-31 | NH-540 | The parts live in their own package, `packages/phone_parts`. Screens use only these. | Iggie: a separate design system and parts for the phone app is fine. |
 | 2026-12-31 | NH-540 | "See the parts" sits in the temporary "Phone test" block and opens every part, with made-up names. | So each can be looked at on a real phone; it goes when that block goes. |
 | 2026-12-31 | NH-540 | Side-by-side buttons, and a label at the end of a row, stand under each other when the phone's text is very large. | They do not fit next to each other then. |
+| 2026-12-31 | NH-526 | HR Home lists every waiting document, not only IDs: "ID to check." for an ID, "<type> to check." for the rest. | The route lists all types; the card says documents. |
+| 2026-12-31 | NH-526 | "Starts 1 Dec." is left out of the card. | The waiting list carries no start date. |
+| 2026-12-31 | NH-526 | The ticks are the server's own comparisons, in the web's words (e.g. "Surname matches the record"), not the prototype's "Name matches the record". | The server does not compare the name. |
+| 2026-12-31 | NH-526 | New words: "The ID stays closed until your face or fingerprint is checked.", "This file is a PDF. Open it on the web to see it.", "This document is not there any more.", "You can't open this.", "This build cannot open documents yet.", "The employee reads the reason." | No prototype or web words exist for them. Rule 7a; Iggie can change them. |
+| 2026-12-31 | NH-526 | Face or fingerprint is asked every time Check is tapped. A phone with none set up cannot open an ID. | Iggie, 31 December. |
+| 2026-12-31 | NH-526 | The document address is `DOCUMENT_API_BASE_URL`. A build without it still starts; only HR's Home says it cannot open documents. | Employees never use it. |
+| 2026-12-31 | NH-526 | New words: "This picture could not be shown." HR cannot decide on a PDF or a picture that will not draw. | HR never accepts a document they have not seen. |
