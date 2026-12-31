@@ -10,9 +10,9 @@ abstract class DeviceLock {
   Future<bool> unlock();
 
   /// A fresh check before something private is opened, such as an ID document
-  /// (NH-526). Always asked, whether or not [isOn]. Face or fingerprint first;
-  /// the phone's passcode when there is no face or fingerprint. Never throws.
-  /// The web build has nothing to ask and says yes.
+  /// (NH-526). Always asked, whether or not [isOn]. Face or fingerprint only;
+  /// the phone's passcode does not count, so a phone with none set up cannot
+  /// open an ID. Never throws. The web build has nothing to ask and says yes.
   Future<bool> confirm();
 }
 
@@ -49,9 +49,9 @@ class BiometricLock implements DeviceLock {
   Future<bool> unlock() => _ask(biometricOnly: true);
 
   @override
-  // To open an ID the passcode does count, so a phone with no face or
-  // fingerprint set up can still be used by HR. No passcode, no ID.
-  Future<bool> confirm() => _ask(biometricOnly: false);
+  // Also face or fingerprint only: "The ID does not open without face or
+  // fingerprint again" (Iggie, 31 December).
+  Future<bool> confirm() => _ask(biometricOnly: true);
 
   Future<bool> _ask({required bool biometricOnly}) async {
     try {

@@ -50,4 +50,4 @@ Newest at the bottom. Iggie can change any of them.
 | 2026-12-31 | NH-526 | Face or fingerprint is asked every time Check is tapped. A phone with none set up cannot open an ID. | Iggie, 31 December. |
 | 2026-12-31 | NH-526 | The document address is `DOCUMENT_API_BASE_URL`. A build without it still starts; only HR's Home says it cannot open documents. | Employees never use it. |
 | 2026-12-31 | NH-526 | New words: "This picture could not be shown." HR cannot decide on a PDF or a picture that will not draw. | HR never accepts a document they have not seen. |
-| 2026-12-31 | NH-526 | Before HR opens an ID the phone always asks (face or fingerprint, else the phone's passcode), not only when the app lock is on. | Iggie's card answer: asked always. Passcode fallback so a phone with no face set up is not locked out. |
+| 2026-12-31 | NH-526 | Before HR opens an ID the phone always asks for face or fingerprint, not only when the app lock is on. The passcode does not count. | Iggie's card answer: asked always; "The ID does not open without face or fingerprint again." |

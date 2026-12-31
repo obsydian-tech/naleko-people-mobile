@@ -25,10 +25,10 @@ void main() {
     expect(phone.asked![#biometricOnly], isTrue);
   });
 
-  test('before an ID opens the phone passcode counts too', () async {
+  test('before an ID opens only face or fingerprint counts', () async {
     final phone = _Phone(() async => true);
     expect(await BiometricLock(phone).confirm(), isTrue);
-    expect(phone.asked![#biometricOnly], isFalse);
+    expect(phone.asked![#biometricOnly], isTrue);
     expect(await const NoLock().confirm(), isTrue);
   });
 
