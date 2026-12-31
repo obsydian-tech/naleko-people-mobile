@@ -71,6 +71,11 @@ void main() {
     await tap(tester, find.text('Upload ID'));
   }
 
+  testWidgets('leftover copies are tidied when Home opens', (tester) async {
+    await start(tester);
+    expect(camera.swept, 1);
+  });
+
   testWidgets('the notice comes first, and nothing about documents before it', (
     tester,
   ) async {
@@ -128,6 +133,40 @@ void main() {
     expect(find.text('With HR'), findsOneWidget);
     expect(find.byKey(const Key('upload-id')), findsNothing);
   });
+
+  for (final from in ['NOT_UPLOADED', 'SENT_BACK']) {
+    testWidgets(
+      'from $from, a sent ID stays With HR while the server catches up',
+      (tester) async {
+        camera.next = testPhoto();
+        server
+          ..consented = true
+          ..idState = from;
+        if (from == 'SENT_BACK') server.idFiles.add({'state': from});
+        await start(tester);
+        await tap(
+          tester,
+          find.text(from == 'SENT_BACK' ? 'Upload a new ID' : 'Upload ID'),
+        );
+        await take(tester);
+        await tap(tester, find.byKey(const Key('send-id')));
+        await tap(tester, find.byKey(const Key('close')));
+        expect(find.text('With HR'), findsOneWidget);
+        expect(find.byKey(const Key('upload-id')), findsNothing);
+
+        // Still so after looking at another tab.
+        await tap(tester, find.text('Me').last);
+        await tap(tester, find.text('Home').last);
+        expect(find.byKey(const Key('upload-id')), findsNothing);
+
+        // Once the server lists it, its answer counts again.
+        server.catchUp('SENT_BACK');
+        await tap(tester, find.text('Me').last);
+        await tap(tester, find.text('Home').last);
+        expect(find.text('Upload a new ID'), findsOneWidget);
+      },
+    );
+  }
 
   testWidgets('a dark or blurred photo is never sent', (tester) async {
     camera.next = testPhoto(light: 0.2);

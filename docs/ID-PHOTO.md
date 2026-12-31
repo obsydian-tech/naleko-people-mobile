@@ -9,8 +9,9 @@ Numbered so the reviewer can tick each line.
 5. Sending uses the web's route: `POST /v1/me/documents/upload-url` (NATIONAL_ID only), then `PUT` to the signed link. The sign-in token never goes to storage.
 6. Camera refused: the words say where to turn it on, and a photo can be chosen instead.
 7. No connection: the photo stays on screen (in memory only) and "Try again" asks for a new link.
-8. The app never saves a new photo to the gallery, and deletes the copies the phone writes to its temporary folders, after each pick and at the next start.
-9. Tests use a made-up server, camera and picture. Nothing calls the test system or the paid document read.
+8. The app never saves a new photo to the gallery, and deletes the copies the phone writes to its temporary folders, after each pick and when the employee's Home next opens.
+9. A sent ID shows as With HR at once, as on the web, and stays so until the server lists it (it does that once the reading starts).
+10. Tests use a made-up server, camera and picture. Nothing calls the test system or the paid document read.
 
 ## Not proven here
 - HR seeing a photo sent from a real phone on the web. Use a test login: a person's upload runs the paid document read on dev.

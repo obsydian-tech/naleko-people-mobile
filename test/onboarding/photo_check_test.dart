@@ -59,7 +59,14 @@ void main() {
       File('${folder.path}/image_picker_1.jpg'),
       File('${inner.path}/scaled_2.JPEG'),
       File('${inner.path}/3.heic'),
+      for (final type in ['gif', 'avif', 'bmp', 'dng', 'tif', 'jxl'])
+        File('${folder.path}/image_picker_1.$type'),
     ];
+    final picked = await Directory(
+      '${folder.path}/0f8fad5b-d9cb-469f-a165-70867728950e',
+    ).create();
+    final oddName = File('${picked.path}/scan.raw');
+    gone.add(oddName);
     final kept = File('${folder.path}/notes.txt');
     for (final f in [...gone, kept]) {
       await f.writeAsString('x');
@@ -69,5 +76,6 @@ void main() {
       expect(await f.exists(), isFalse, reason: f.path);
     }
     expect(await kept.exists(), isTrue);
+    expect(await picked.exists(), isFalse);
   });
 }
