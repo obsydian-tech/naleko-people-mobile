@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:people_mobile/auth/auth_controller.dart';
 import 'package:people_mobile/auth/session_store.dart';
 import 'package:people_mobile/config/app_config.dart';
+import 'package:people_mobile/device/lock.dart';
 import 'package:people_mobile/hr/hr_documents_api.dart';
 import 'package:people_mobile/main.dart';
 import 'package:people_mobile/onboarding/onboarding_api.dart';
@@ -13,6 +14,23 @@ import 'package:people_mobile/onboarding/onboarding_api.dart';
 import '../auth/fakes.dart';
 import '../onboarding/fake_server.dart';
 import 'fake_hr_server.dart';
+
+/// The app lock is off, but the phone cannot confirm it is HR.
+class _OffLock implements DeviceLock {
+  int confirmed = 0;
+
+  @override
+  bool get isOn => false;
+
+  @override
+  Future<bool> unlock() async => true;
+
+  @override
+  Future<bool> confirm() async {
+    confirmed++;
+    return false;
+  }
+}
 
 void main() {
   late FakeHrServer server;
@@ -32,6 +50,7 @@ void main() {
     List<String> groups = const ['hr_staff'],
     HrDocumentsApi? hrApi,
     bool noAddress = false,
+    DeviceLock? appLock,
   }) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
@@ -47,7 +66,7 @@ void main() {
         ),
       ),
       store: MemorySessionStore(),
-      lock: lock,
+      lock: appLock ?? lock,
     );
     await tester.pumpWidget(
       NalekoPeopleApp(
@@ -127,10 +146,10 @@ void main() {
   testWidgets('Check asks for face or fingerprint before anything opens', (
     tester,
   ) async {
-    lock.opens = false;
+    lock.confirmOpens = false;
     await start(tester);
     await tap(tester, find.text('Check').first);
-    expect(lock.asked, 1);
+    expect(lock.confirmed, 1);
     expect(
       find.text(
         'The ID stays closed until your face or fingerprint is checked.',
@@ -143,15 +162,27 @@ void main() {
     await toastGoes(tester);
   });
 
+  testWidgets('an ID is asked for even when the app lock is off', (
+    tester,
+  ) async {
+    final off = _OffLock();
+    await start(tester, appLock: off);
+    await tap(tester, find.text('Check').first);
+    expect(off.confirmed, 1);
+    expect(server.calls.where((c) => c.contains('/url')), isEmpty);
+    expect(key('hr-id-photo'), findsNothing);
+    await toastGoes(tester);
+  });
+
   testWidgets('every Check asks again', (tester) async {
     await openFirst(tester);
-    expect(lock.asked, 1);
+    expect(lock.confirmed, 1);
     expect(key('hr-id-photo'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     await tap(tester, find.text('Check').first);
     await drawn(tester);
-    expect(lock.asked, 2);
+    expect(lock.confirmed, 2);
   });
 
   testWidgets('the panel shows the person, the picture and the ticks', (

@@ -93,8 +93,8 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
     _opening = true;
     final busy = ValueNotifier(false);
     try {
-      final lock = widget.auth.lock;
-      if (lock.isOn && !await lock.unlock()) {
+      // Always asked, even when the app lock is off.
+      if (!await widget.auth.lock.confirm()) {
         if (mounted) showAppToast(context, hrWords.stayClosed);
         return;
       }

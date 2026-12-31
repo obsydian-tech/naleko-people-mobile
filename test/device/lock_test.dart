@@ -25,6 +25,25 @@ void main() {
     expect(phone.asked![#biometricOnly], isTrue);
   });
 
+  test('before an ID opens only face or fingerprint counts', () async {
+    final phone = _Phone(() async => true);
+    expect(await BiometricLock(phone).confirm(), isTrue);
+    expect(phone.asked![#biometricOnly], isTrue);
+    expect(await const NoLock().confirm(), isTrue);
+  });
+
+  test('a failed check before an ID does not open', () async {
+    expect(await BiometricLock(_Phone(() async => false)).confirm(), isFalse);
+    expect(
+      await BiometricLock(
+        _Phone(() async => throw LocalAuthException(
+          code: LocalAuthExceptionCode.noCredentialsSet,
+        )),
+      ).confirm(),
+      isFalse,
+    );
+  });
+
   test('a failed or cancelled check does not open', () async {
     expect(await BiometricLock(_Phone(() async => false)).unlock(), isFalse);
   });
