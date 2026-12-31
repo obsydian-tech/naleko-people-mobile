@@ -29,6 +29,7 @@ const onboardingWords = (
   retake: 'Retake',
   checking: 'Checking your photo',
   lightEnough: 'Light enough',
+  tooDark: 'Too dark',
   sharp: 'Sharp',
   moveToLight: 'Move to better light and try again.',
   sentToHr: 'With HR.',

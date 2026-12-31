@@ -78,9 +78,9 @@ Future<void> deleteFile(String? path) async {
 }
 
 /// Every kind of picture the picker can write: a chosen file keeps its own
-/// type on Android.
+/// type on Android. A PDF from Files may be left too.
 final _picture = RegExp(
-  r'\.(jpe?g|png|gif|bmp|webp|heic|heif|avif|dng|tiff?|jxl)$',
+  r'\.(jpe?g|png|gif|bmp|webp|heic|heif|avif|dng|tiff?|jxl|pdf)$',
   caseSensitive: false,
 );
 
@@ -91,7 +91,7 @@ final _pickerFolder = RegExp(
   caseSensitive: false,
 );
 
-/// Deletes every picture file in [folder] and the folders under it, and the
+/// Deletes every picture and PDF file in [folder] and the folders under it, and the
 /// picker's own folders with whatever is in them.
 Future<void> deletePictures(Directory folder) async {
   if (!await folder.exists()) return;

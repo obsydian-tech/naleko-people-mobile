@@ -33,7 +33,6 @@ class _ConsentScreenState extends State<ConsentScreen>
     with SignedOutCloses<ConsentScreen> {
   late Notice _notice = widget.notice;
   bool _ticked = false;
-  bool _full = false;
   bool _sending = false;
   String? _problem;
 
@@ -77,20 +76,48 @@ class _ConsentScreenState extends State<ConsentScreen>
     });
   }
 
+  /// The full notice opens over the form, so the person keeps their place.
+  Future<void> _openFull() => showAppSheet<void>(
+    context,
+    builder: (ctx) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            onboardingWords.noticeHeading,
+            style: AppText.heading(ctx),
+          ),
+        ),
+        Text(
+          '${onboardingWords.version} ${_notice.version}',
+          style: AppText.small(ctx),
+        ),
+        const SizedBox(height: 10),
+        for (final s in _notice.full)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(s.heading, style: AppText.label(ctx)),
+                const SizedBox(height: 2),
+                Text(s.text, style: AppText.body(ctx)),
+              ],
+            ),
+          ),
+        BigButton(
+          key: const Key('notice-back'),
+          label: onboardingWords.back,
+          onPressed: () => Navigator.of(ctx).pop(),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    Widget section(String heading, String text) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(heading, style: AppText.label(context)),
-          const SizedBox(height: 2),
-          Text(text, style: AppText.body(context)),
-        ],
-      ),
-    );
     return FlowPage(
       onBack: () => Navigator.of(context).maybePop(),
       footer: [
@@ -133,25 +160,24 @@ class _ConsentScreenState extends State<ConsentScreen>
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [for (final t in _notice.terms) section(t.term, t.text)],
+            children: [
+              for (final (i, t) in _notice.terms.indexed) ...[
+                if (i > 0) Divider(height: 17, color: c.line),
+                Text(
+                  t.term,
+                  style: AppText.label(context).copyWith(fontSize: 16),
+                ),
+                const SizedBox(height: 2),
+                Text(t.text, style: AppText.small(context)),
+              ],
+            ],
           ),
         ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            key: const Key('full-notice'),
-            onPressed: () => setState(() => _full = !_full),
-            child: Text(onboardingWords.readFullNotice),
-          ),
+        QuietLink(
+          key: const Key('full-notice'),
+          label: onboardingWords.readFullNotice,
+          onTap: _openFull,
         ),
-        if (_full) ...[
-          Text(onboardingWords.noticeHeading, style: AppText.heading(context)),
-          Text(
-            '${onboardingWords.version} ${_notice.version}',
-            style: AppText.small(context),
-          ),
-          for (final s in _notice.full) section(s.heading, s.text),
-        ],
       ],
     );
   }

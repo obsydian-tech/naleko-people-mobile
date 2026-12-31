@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_controller.dart';
 import '../device/files.dart';
+import '../device/privacy_cover.dart';
 import '../ui/icons.dart';
 import '../ui/parts.dart';
 import '../ui/photo_parts.dart';
@@ -89,10 +90,29 @@ class _IdCheckScreenState extends State<IdCheckScreen>
     _final = false;
   }
 
+  /// Closing the camera instead goes Home, as in the prototype.
   Future<void> _retake() async {
     final file = await widget.takeAnother();
-    if (file == null || !mounted) return;
+    if (!mounted) return;
+    if (file == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    _forget();
     setState(() => _use(file));
+  }
+
+  /// Drops the opened-up pictures from the app's picture memory.
+  void _forget() {
+    for (final bytes in [_file.bytes, _prepared?.jpeg]) {
+      if (bytes != null) MemoryImage(bytes).evict();
+    }
+  }
+
+  @override
+  void dispose() {
+    _forget();
+    super.dispose();
   }
 
   /// "Yes, send it": check, and send what passes.
@@ -162,9 +182,11 @@ class _IdCheckScreenState extends State<IdCheckScreen>
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_sending,
-    child: _checking ? _checkingPage(context) : _previewPage(context),
+  Widget build(BuildContext context) => PrivacyCover(
+    child: PopScope(
+      canPop: !_sending,
+      child: _checking ? _checkingPage(context) : _previewPage(context),
+    ),
   );
 
   Widget _picture({bool scanning = false}) {
@@ -182,10 +204,13 @@ class _IdCheckScreenState extends State<IdCheckScreen>
     );
   }
 
-  Widget _retakeButton({bool quiet = true}) => BigButton(
+  Widget _retakeButton({
+    bool quiet = true,
+    IconData icon = AppIcons.rotateCcw,
+  }) => BigButton(
     key: const Key('retake'),
     label: onboardingWords.retake,
-    icon: AppIcons.rotateCcw,
+    icon: icon,
     style: quiet ? BigButtonStyle.quiet : BigButtonStyle.primary,
     onPressed: _retake,
   );
@@ -224,7 +249,7 @@ class _IdCheckScreenState extends State<IdCheckScreen>
       null => null,
       _ when problem == PhotoProblem.unreadable => null,
       _ when problem == PhotoProblem.tooDark => [
-        CheckRow(onboardingWords.lightEnough, ok: false),
+        CheckRow(onboardingWords.tooDark, ok: false),
       ],
       // Sharpness is only looked at once there is light enough.
       _ => [
@@ -254,7 +279,10 @@ class _IdCheckScreenState extends State<IdCheckScreen>
                 pdf: _file.isPdf,
               ),
             ),
-          _retakeButton(quiet: _problem == onboardingWords.offline),
+          _retakeButton(
+            quiet: _problem == onboardingWords.offline,
+            icon: failedCheck ? AppIcons.camera : AppIcons.rotateCcw,
+          ),
         ],
       ],
       children: [
@@ -280,7 +308,7 @@ class _IdCheckScreenState extends State<IdCheckScreen>
             liveRegion: true,
             child: Text(
               onboardingWords.moveToLight,
-              style: AppText.body(context).copyWith(color: c.warn),
+              style: AppText.small(context),
             ),
           ),
         if (_ticked && _problem != null)
@@ -294,7 +322,10 @@ class _IdCheckScreenState extends State<IdCheckScreen>
         if (done)
           Semantics(
             liveRegion: true,
-            child: Text(onboardingWords.sentToHr, style: AppText.body(context)),
+            child: Text(
+              onboardingWords.sentToHr,
+              style: AppText.small(context),
+            ),
           ),
       ],
     );

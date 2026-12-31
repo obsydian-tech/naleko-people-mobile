@@ -3,14 +3,14 @@
 Numbered so the reviewer can tick each line. The screens follow the approved prototype: [side by side](screens/nh-524-side-by-side.png), drawn by the tests with made-up data.
 
 1. Home shows "New ID photo needed", HR's reason if the last one was sent back, when it is due (South African days, the web's words) and "Take photo".
-2. "Before you upload" comes only if the notice is not yet accepted: the server's intro and points, the full notice, the tick, "Accept and continue" (off until ticked). Saved with `POST /v1/me/consent`; a changed notice (409) is shown again, unticked.
+2. "Before you upload" comes only if the notice is not yet accepted: the server's intro and points, the full notice in a panel over the form, the tick, "Accept and continue" (off until ticked). Saved with `POST /v1/me/consent`; a changed notice (409) is shown again, unticked.
 3. The app's own camera (NH-550). "Choose a file" gives a photo from the library or a PDF, JPG or PNG from Files.
 4. "Can you read it?": "Yes, send it" or "Retake". A PDF shows its name instead.
-5. "Checking your photo": the photo is turned upright, shrunk to 2000 pixels, saved as JPEG with no place or camera details, and ticked for "Light enough" then "Sharp". A check that did not run shows no tick. A failed one says "Move to better light and try again." and nothing is sent.
+5. "Checking your photo": the photo is turned upright, shrunk to 2000 pixels, saved as JPEG with no place or camera details, and ticked for "Light enough" then "Sharp". A check that did not run shows no tick. A dark photo shows "Too dark"; a failed check says "Move to better light and try again." and nothing is sent. Closing the camera after "Retake" goes Home.
 6. A PDF up to 10 MB is sent as it is, with no ticks.
 7. Sending uses `POST /v1/me/documents/upload-url` (NATIONAL_ID only), then `PUT` to the signed link. The sign-in token never goes to storage. It ends with "With HR." and "Done".
 8. Camera refused: the camera screen says where to turn it on, and a file can still be chosen. No connection: the file stays on screen (in memory only) and "Try again" asks for a new link.
-9. Nothing is saved to the gallery, and the phone's temporary copies are deleted.
+9. Nothing is saved to the gallery, and the phone's temporary copies (pictures and PDFs) are deleted. The camera and check screens are covered as soon as the app is not in use, and Android keeps no picture of the app in the recent apps list (before Android 13 this also stops screenshots).
 10. A sent ID counts as With HR at once. Home says "You're all set for today" only when no other required document is owed, else "National ID, With HR".
 11. Tests use a made-up server, camera and files. Nothing calls the test system or the paid document read.
 
@@ -27,4 +27,4 @@ Numbered so the reviewer can tick each line. The screens follow the approved pro
 - HR seeing a photo or PDF sent from a real phone on the web. Use a test login: a person's upload runs the paid document read on dev.
 - The camera on a real iPhone (NH-550).
 - The dark and blur limits on real camera photos. They were set on made-up pictures.
-- That no copy stays behind on a real iPhone or Android phone.
+- That no copy stays behind on a real iPhone or Android phone, and that the app switcher shows the cover (check with NH-550).

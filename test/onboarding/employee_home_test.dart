@@ -140,6 +140,8 @@ void main() {
     );
     await tap(tester, key('full-notice'));
     expect(find.text('Version 2026-11-1'), findsOneWidget);
+    await tap(tester, key('notice-back'));
+    expect(find.text('Version 2026-11-1'), findsNothing);
 
     // Nothing happens until the box is ticked.
     await tap(tester, key('accept'));
@@ -277,7 +279,7 @@ void main() {
   }
 
   for (final (name, photo, ticks) in [
-    ('dark', testPhoto(light: 0.2), ['Light enough']),
+    ('dark', testPhoto(light: 0.2), ['Too dark']),
     ('blurred', testPhoto(blur: 10), ['Light enough', 'Sharp']),
   ]) {
     testWidgets('a $name photo is never sent', (tester) async {
@@ -299,6 +301,37 @@ void main() {
       expect(find.text('With HR.'), findsOneWidget);
     });
   }
+
+  testWidgets('closing the camera after a failed check goes Home', (
+    tester,
+  ) async {
+    shots.next = testPhoto(light: 0.2);
+    await preview(tester);
+    await send(tester);
+    await tap(tester, key('retake'));
+    await tap(tester, find.bySemanticsLabel('Close'));
+    expect(key('retake'), findsNothing);
+    expect(key('upload-id'), findsOneWidget);
+  });
+
+  testWidgets('the ID is covered as soon as the app is not in use', (
+    tester,
+  ) async {
+    shots.next = testPhoto();
+    server.consented = true;
+    await start(tester);
+    await tap(tester, find.text('Take photo'));
+    for (final screen in ['camera', 'preview']) {
+      expect(key('privacy-cover'), findsNothing, reason: screen);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(key('privacy-cover'), findsOneWidget, reason: screen);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(key('privacy-cover'), findsNothing, reason: screen);
+      if (screen == 'camera') await shoot(tester);
+    }
+  });
 
   testWidgets('with the camera refused a photo can still be chosen', (
     tester,
