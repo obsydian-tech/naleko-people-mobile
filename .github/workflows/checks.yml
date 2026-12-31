@@ -10,6 +10,12 @@ permissions:
 
 env:
   FLUTTER_VERSION: 3.50.4
+  # Test-system addresses, from repository variables (docs/CHOICES.md).
+  DEFINES: >-
+    --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
+    --dart-define=COGNITO_REGION=${{ vars.COGNITO_REGION }}
+    --dart-define=COGNITO_USER_POOL_ID=${{ vars.COGNITO_USER_POOL_ID }}
+    --dart-define=COGNITO_CLIENT_ID=${{ vars.COGNITO_CLIENT_ID }}
 
 jobs:
   check:
@@ -29,8 +35,8 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build web --no-web-resources-cdn
-      - run: flutter build apk --debug
+      - run: flutter build web --no-web-resources-cdn $DEFINES
+      - run: flutter build apk --debug $DEFINES
       - uses: actions/upload-artifact@v7
         with:
           name: naleko-people-android
@@ -72,4 +78,4 @@ jobs:
           git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build ios --release --no-codesign
+      - run: flutter build ios --release --no-codesign $DEFINES

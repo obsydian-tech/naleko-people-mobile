@@ -20,4 +20,6 @@ flutter run -d chrome
 - Choices every card leans on: `docs/CHOICES.md`. Decisions on words: `docs/PHONE-DECISIONS.md`.
 - `TestFlight` is started by hand from the Actions tab. It builds the iPhone app and uploads it to TestFlight.
 
+- `Test alert` is started by hand and sends one alert to the iPhone whose code you paste (needs the secrets `APNS_KEY_ID`, `APNS_KEY_P8`, `APPLE_TEAM_ID`).
+
 `TestFlight` needs four repository secrets: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`.
