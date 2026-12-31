@@ -29,6 +29,14 @@ const _b = 'ten_bbbbbbbbbbbbbbbbbbbbbbbbbb';
 const _teal = Color(0xFF00668D);
 
 /// A store whose colour write waits until the test lets it through.
+class _SlowReads extends MemorySessionStore {
+  @override
+  Future<KeptColour?> readColour() async {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    return colour;
+  }
+}
+
 class _SlowStore extends MemorySessionStore {
   Completer<void>? hold;
   @override
@@ -179,6 +187,26 @@ void main() {
         expect(asked, isEmpty, reason: 'nothing is read before sign-in');
       },
     );
+
+    test('AC-8: the kept colour survives the session loading first', () async {
+      final slow = _SlowReads()
+        ..colour = const KeptColour(hex: '00668D', tenantId: _a)
+        ..saved = const SavedSession(username: 'u', refreshToken: 'r');
+      now = DateTime.utc(2027, 1, 1, 12);
+      auth = AuthController(
+        gateway: FakeGateway(token(_a)),
+        store: slow,
+        lock: FakeLock(),
+        clock: () => now,
+      );
+      final restoring = auth.restore();
+      colour = CompanyColour(auth: auth, store: slow, fetch: fetch);
+      await restoring;
+      expect(auth.status, AuthStatus.locked);
+      colour.opened();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(colour.colour, _teal);
+    });
 
     test('AC-8: a different answer is shown and kept; a quick answer waits for the opening', () async {
       store = MemorySessionStore()
@@ -421,12 +449,12 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Me').last);
         await tester.pumpAndSettle();
-        final before = find.text('Sign out');
-        final stayed = before.evaluate().isNotEmpty;
+        final before = find.text('Phone test');
+        expect(before, findsOneWidget);
         late.complete(const ColourIs('00668D'));
         await tester.pumpAndSettle();
         expect(accent(tester), _teal);
-        expect(before.evaluate().isNotEmpty, stayed);
+        expect(before, findsOneWidget);
         final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
         expect(app.themeAnimationDuration, Duration.zero);
       },

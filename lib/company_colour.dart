@@ -121,7 +121,9 @@ class CompanyColour extends ChangeNotifier {
     } catch (_) {
       // Not readable: purple.
     }
-    if (epoch != _epoch && auth.status != AuthStatus.signedIn) return;
+    // A newer read starts at each sign-out; a change to locked or signed in
+    // while this one waited does not make it stale.
+    if (epoch != _epoch && auth.status == AuthStatus.signedOut) return;
     if (kept != null && _hex.hasMatch(kept.hex)) {
       _kept ??= _fromHex(kept.hex);
       _keptTenant ??= kept.tenantId;
