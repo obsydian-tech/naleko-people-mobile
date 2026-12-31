@@ -170,6 +170,10 @@ class AppText {
     color: c.colors.ink,
   );
 
+  /// Names in rows and choices: as bold on Android as on iPhone.
+  static TextStyle strong(BuildContext c) =>
+      label(c).copyWith(fontWeight: FontWeight.w600);
+
   static TextStyle small(BuildContext c) => TextStyle(
     fontSize: 13,
     height: 1.3,

@@ -84,6 +84,12 @@ void main() {
           config: _config,
           auth: auth,
           platform: platform,
+          onboardingApi:
+              (FakeServer()
+                    ..consented = true
+                    ..idState = 'ACCEPTED')
+                  .api,
+          camera: FakePhotos(),
         ),
       );
       await tester.pumpAndSettle();

@@ -43,6 +43,13 @@ def main():
     subset = Subsetter()
     subset.populate(unicodes=codes.values())
     subset.subset(font)
+    # Lucide's file says every icon starts at the left edge, which pushes narrow
+    # ones, such as the back arrow, off centre. Say where each really starts.
+    glyphs = font['glyf']
+    for name, (width, _) in list(font['hmtx'].metrics.items()):
+        glyph = glyphs[name]
+        glyph.recalcBounds(glyphs)
+        font['hmtx'][name] = (width, getattr(glyph, 'xMin', 0))
     font.save('assets/fonts/PhoneIcons.ttf')
     lines = [
         "import 'package:flutter/widgets.dart';", '',
