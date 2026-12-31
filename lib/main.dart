@@ -5,6 +5,8 @@ import 'auth/auth_words.dart';
 import 'auth/cognito_gateway.dart';
 import 'auth/session_store.dart';
 import 'config/app_config.dart';
+import 'device/camera.dart';
+import 'onboarding/onboarding_api.dart';
 import 'screens/home_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'ui/theme.dart';
@@ -33,6 +35,8 @@ class NalekoPeopleApp extends StatelessWidget {
     required this.config,
     this.auth,
     this.platform,
+    this.onboardingApi,
+    this.camera,
   });
 
   final AppConfig config;
@@ -42,6 +46,10 @@ class NalekoPeopleApp extends StatelessWidget {
 
   /// Only tests set this, to see the other phone's look.
   final TargetPlatform? platform;
+
+  /// Only tests set these: the server and the phone's camera.
+  final OnboardingApi? onboardingApi;
+  final Camera? camera;
 
   static const name = 'Naleko People';
 
@@ -54,16 +62,30 @@ class NalekoPeopleApp extends StatelessWidget {
       darkTheme: buildAppTheme(brightness: Brightness.dark, platform: platform),
       home: auth == null
           ? MissingConfigScreen(missing: config.missing)
-          : AuthGate(auth: auth!),
+          : AuthGate(
+              auth: auth!,
+              config: config,
+              api: onboardingApi,
+              camera: camera,
+            ),
     );
   }
 }
 
 /// Chooses between the starting wait, sign-in and the home for the role.
 class AuthGate extends StatefulWidget {
-  const AuthGate({super.key, required this.auth});
+  const AuthGate({
+    super.key,
+    required this.auth,
+    required this.config,
+    this.api,
+    this.camera,
+  });
 
   final AuthController auth;
+  final AppConfig config;
+  final OnboardingApi? api;
+  final Camera? camera;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -85,7 +107,12 @@ class _AuthGateState extends State<AuthGate> {
           body: Center(child: CircularProgressIndicator()),
         ),
         AuthStatus.signedOut => SignInScreen(auth: widget.auth),
-        AuthStatus.signedIn => HomeScreen(auth: widget.auth),
+        AuthStatus.signedIn => HomeScreen(
+          auth: widget.auth,
+          config: widget.config,
+          api: widget.api,
+          camera: widget.camera,
+        ),
       },
     );
   }

@@ -28,6 +28,12 @@ class FakeCamera implements Camera {
   final bool refuse;
 
   @override
+  Future<Uint8List?> choosePhoto() async => null;
+
+  @override
+  Future<void> sweep() async {}
+
+  @override
   Future<Uint8List?> takePhoto() async {
     if (refuse) throw CameraRefused();
     // A 1 by 1 picture.

@@ -14,6 +14,17 @@ class ApiException implements Exception {
   final int statusCode;
   final String body;
 
+  /// What the server said, when it said it in words: `{"error": "..."}`.
+  String? get words {
+    try {
+      final decoded = jsonDecode(body);
+      final said = decoded is Map ? decoded['error'] : null;
+      return said is String && said.isNotEmpty ? said : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   @override
   String toString() => 'ApiException($statusCode)';
 }
@@ -67,7 +78,8 @@ class ApiClient {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(response.statusCode, response.body);
     }
-    if (response.body.isEmpty) return <String, dynamic>{};
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.bodyBytes.isEmpty) return <String, dynamic>{};
+    // The server's JSON is UTF-8 even when it does not say so.
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   }
 }
