@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -37,6 +38,12 @@ class FakeHrServer {
   /// Path to a status and words to answer with instead.
   final fails = <String, (int, String)>{};
   String contentType = 'image/jpeg';
+
+  /// Instead of a picture, when set.
+  Uint8List? storageBody;
+
+  /// Every request number sent with a decision.
+  final keys = <String>[];
   List<Map<String, String>> comparisons = [
     {'field': 'SURNAME', 'result': 'AGREES'},
     {'field': 'ID_NUMBER', 'result': 'DIFFERS'},
@@ -59,7 +66,7 @@ class FakeHrServer {
     storage: MockClient((request) async {
       calls.add('GET storage');
       storageHeaders.add(request.headers);
-      return http.Response.bytes(testPhoto(width: 600), 200);
+      return http.Response.bytes(storageBody ?? testPhoto(width: 600), 200);
     }),
   );
 
@@ -68,6 +75,7 @@ class FakeHrServer {
     final key = '${request.method} $path';
     calls.add(key);
     headers[key] = request.headers;
+    if (request.method == 'PATCH') keys.add(request.headers['Idempotency-Key'] ?? '');
     if (request.body.isNotEmpty) {
       bodies[key] = jsonDecode(request.body) as Map<String, dynamic>;
     }

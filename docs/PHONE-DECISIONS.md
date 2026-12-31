@@ -49,3 +49,4 @@ Newest at the bottom. Iggie can change any of them.
 | 2026-12-31 | NH-526 | New words: "The ID stays closed until your face or fingerprint is checked.", "This file is a PDF. Open it on the web to see it.", "This document is not there any more.", "You can't open this.", "This build cannot open documents yet.", "The employee reads the reason." | No prototype or web words exist for them. Rule 7a; Iggie can change them. |
 | 2026-12-31 | NH-526 | Face or fingerprint is asked every time Check is tapped. A phone with none set up cannot open an ID. | Iggie, 31 December. |
 | 2026-12-31 | NH-526 | The document address is `DOCUMENT_API_BASE_URL`. A build without it still starts; only HR's Home says it cannot open documents. | Employees never use it. |
+| 2026-12-31 | NH-526 | New words: "This picture could not be shown." HR cannot decide on a PDF or a picture that will not draw. | HR never accepts a document they have not seen. |

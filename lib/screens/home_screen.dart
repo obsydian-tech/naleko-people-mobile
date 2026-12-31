@@ -18,6 +18,9 @@ import '../look.dart';
 import 'account_panel.dart';
 import 'phone_test.dart';
 
+/// One document client per sign-in, made once and not on every redraw.
+final _documentApis = Expando<HrDocumentsApi>();
+
 /// The signed-in frame, one per role: an employee gets Home, Me and Help; HR
 /// gets Home, Search, Batsi and Me. A tab with nothing behind it yet says so.
 class HomeScreen extends StatelessWidget {
@@ -52,7 +55,7 @@ class HomeScreen extends StatelessWidget {
   /// was given none.
   HrDocumentsApi? _documentsApi() => config.documentApiBaseUrl.isEmpty
       ? null
-      : HrDocumentsApi(
+      : _documentApis[auth] ??= HrDocumentsApi(
           client: ApiClient(
             config: config.forDocuments,
             tokenProvider: auth.idToken,

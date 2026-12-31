@@ -32,7 +32,7 @@ class HrHome extends StatefulWidget {
   State<HrHome> createState() => _HrHomeState();
 }
 
-class _HrHomeState extends State<HrHome> {
+class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
   List<WaitingDocument>? _docs;
   bool _failed = false;
   bool _loading = true;
@@ -45,7 +45,20 @@ class _HrHomeState extends State<HrHome> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back in the app (for example from an alert): what waits may have changed.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_opening) _load();
   }
 
   Future<void> _load() async {
@@ -106,7 +119,11 @@ class _HrHomeState extends State<HrHome> {
         if (mounted) showAppToast(context, onboardingWords.offline);
         return;
       }
-      if (!mounted) return;
+      // Signed out while the file was coming: nothing opens, nothing is kept.
+      if (!mounted || widget.auth.status != AuthStatus.signedIn) {
+        file.forget();
+        return;
+      }
       final decision = await showAppSheet<HrDecision>(
         context,
         locked: busy,

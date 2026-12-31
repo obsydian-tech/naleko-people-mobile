@@ -52,6 +52,43 @@ class _IdCheckPanelState extends State<IdCheckPanel>
   String? _problem;
   bool _sending = false;
 
+  /// The picture has really been drawn: only then can HR decide. A PDF and a
+  /// picture that will not draw are never decided on the phone.
+  bool _drawn = false;
+  bool _broken = false;
+  MemoryImage? _image;
+  ImageStream? _stream;
+  late final ImageStreamListener _listener = ImageStreamListener(
+    (_, _) {
+      if (mounted) setState(() => _drawn = true);
+    },
+    onError: (_, _) {
+      if (mounted) setState(() => _broken = true);
+    },
+  );
+
+  /// One request number per decision, kept while the panel is open.
+  ({bool accept, String reason})? _keyFor;
+  String? _key;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.file.pdf) {
+      final image = _image = MemoryImage(widget.file.bytes);
+      _stream = image.resolve(ImageConfiguration.empty)..addListener(_listener);
+    }
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    // The picture goes from memory as the panel closes, or on sign-out.
+    _image?.evict();
+    widget.file.forget();
+    super.dispose();
+  }
+
   WaitingDocument get _doc => widget.document;
 
   Future<void> _decide({required bool accept}) async {
@@ -63,7 +100,17 @@ class _IdCheckPanelState extends State<IdCheckPanel>
     widget.busy.value = true;
     String? problem;
     try {
-      await widget.api.decide(_doc, accept: accept, reason: _reason ?? '');
+      final same = (accept: accept, reason: _reason ?? '');
+      if (_keyFor != same) {
+        _keyFor = same;
+        _key = HrDocumentsApi.newKey();
+      }
+      await widget.api.decide(
+        _doc,
+        accept: accept,
+        reason: same.reason,
+        key: _key,
+      );
     } on Paused {
       problem = onboardingWords.paused;
     } on Refused catch (e) {
@@ -155,22 +202,31 @@ class _IdCheckPanelState extends State<IdCheckPanel>
         child: Text(hrWords.pdfNotShown, style: AppText.body(context)),
       );
     }
+    if (_broken) {
+      return AppCard(
+        key: const Key('hr-broken'),
+        child: Text(hrWords.pictureBroken, style: AppText.body(context)),
+      );
+    }
     return PhotoCard(
       key: const Key('hr-id-photo'),
-      image: MemoryImage(widget.file.bytes),
+      image: _image!,
       label: hrWords.idPhoto,
     );
   }
 
   List<Widget> _look(BuildContext context) => [
     _picture(),
-    if (widget.comparisons.isNotEmpty)
+    if (_drawn && widget.comparisons.isNotEmpty)
       CheckList(
         rows: [
-          for (final c in widget.comparisons) CheckRow(c.words, ok: c.agrees),
+          for (final c in widget.comparisons)
+            c.unsure ? CheckRow.unsure(c.words) : CheckRow(c.words, ok: c.agrees),
         ],
       ),
-    ButtonPair(
+    // No decision on a document HR has not seen.
+    if (_drawn)
+      ButtonPair(
       second: BigButton(
         key: const Key('hr-ask-new'),
         label: hrWords.askForNew,

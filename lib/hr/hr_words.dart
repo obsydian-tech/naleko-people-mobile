@@ -29,5 +29,6 @@ const hrWords = (
   noAddress: 'This build cannot open documents yet.',
   readsReason: 'reads the reason.',
   theEmployeeReads: 'The employee reads the reason.',
+  pictureBroken: 'This picture could not be shown.',
   pickReason: 'Pick a reason first.',
 );

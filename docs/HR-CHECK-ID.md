@@ -5,7 +5,11 @@ HR Home lists documents waiting for HR's decision ("N things need you", the firs
 ## How it behaves
 
 - Before the file opens, the phone asks for face or fingerprint (every time Check is tapped). If that fails the ID stays closed and no document route is called.
-- The file is fetched on the 15 minute link, held in memory only and never written to the phone. The panel is covered while the app is not in use, so the app switcher keeps no picture. Signing out closes the panel.
+- Accept and Ask for a new one only appear once the picture has really been drawn. A PDF, or a picture that will not draw ("This picture could not be shown."), gets its line and no decision buttons.
+- A comparison that could not be made (not read, nothing on the record) gets a neutral mark, not a cross, as on the web.
+- A decision pressed again after a lost answer keeps its request number.
+- HR Home reloads when the app comes back to the front.
+- The file is fetched on the 15 minute link, held in memory only, never written to the phone, and let go of when the panel closes or on sign-out. The panel is covered while the app is not in use, so the app switcher keeps no picture. Signing out closes the panel.
 - Accept asks "Accept this document?" / "This cannot be undone." first.
 - "Ask for a new one" cannot be sent until one of Too dark, Cut off, Wrong document is picked; the API refuses an empty reason before any call. The employee reads that reason.
 - 409 (already decided, or Batsi is still reading) shows the server's own words and the card stays.
@@ -23,5 +27,7 @@ HR Home lists documents waiting for HR's decision ("N things need you", the firs
 | A drawn card as the picture | the real photo | Real data. |
 | Bank confirmation etc. | listed too, "Bank confirmation to check." | Same route; the card says "documents". |
 | A PDF is not in the prototype | "This file is a PDF. Open it on the web to see it." | The phone has no PDF viewer yet. |
+| Cancel on "Accept this document?" closes the panel | goes back to the document | Safer: HR keeps the picture and the other choice. |
+| Side-by-side compared in the iPhone look | the picture is the iPhone look, with Roboto standing in for the phone's own font | Test machine has no iPhone font. |
 
 Not proven yet: HR opening a real phone upload on the test system, face or fingerprint on a real iPhone, the app switcher on a real iPhone, Android compile (GitHub check).

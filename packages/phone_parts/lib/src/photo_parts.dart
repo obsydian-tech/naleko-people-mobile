@@ -394,10 +394,15 @@ class _PhotoCardState extends State<PhotoCard>
 
 /// One line of a check, and whether it passed.
 class CheckRow {
-  const CheckRow(this.label, {required this.ok});
+  const CheckRow(this.label, {required this.ok}) : unsure = false;
+
+  /// Neither a tick nor a cross: it could not be told (not read, nothing to
+  /// compare with).
+  const CheckRow.unsure(this.label) : ok = false, unsure = true;
 
   final String label;
   final bool ok;
+  final bool unsure;
 }
 
 /// Lines that turn from a small ring into a tick or a cross, one after another.
@@ -497,13 +502,19 @@ class _CheckListState extends State<CheckList>
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: row.ok
+                            color: row.unsure
+                                ? c.subtle
+                                : row.ok
                                 ? const Color(0xFF0F7B3F)
                                 : const Color(0xFFC4320A),
                           ),
                           child: Center(
                             child: Icon(
-                              row.ok ? AppIcons.check : AppIcons.close,
+                              row.unsure
+                                  ? AppIcons.info
+                                  : row.ok
+                                  ? AppIcons.check
+                                  : AppIcons.close,
                               size: 16,
                               color: _white,
                             ),
@@ -518,7 +529,7 @@ class _CheckListState extends State<CheckList>
                   row.label,
                   style: AppText.label(context).copyWith(
                     fontSize: 16,
-                    color: marked && !row.ok ? c.warn : c.ink,
+                    color: marked && !row.ok && !row.unsure ? c.warn : c.ink,
                   ),
                 ),
               ),

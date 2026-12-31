@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phone_parts/phone_parts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:people_mobile/auth/auth_controller.dart';
 import 'package:people_mobile/auth/session_store.dart';
@@ -18,6 +21,7 @@ void main() {
   late FakeLock lock;
 
   setUp(() {
+    imageCache.clear();
     server = FakeHrServer();
     mine = FakeServer();
     lock = FakeLock();
@@ -78,9 +82,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The picture is made ready on another thread: give it real time.
+  Future<void> drawn(WidgetTester tester) async {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+  }
+
   Future<void> openFirst(WidgetTester tester) async {
     await start(tester);
     await tap(tester, find.text('Check').first);
+    await drawn(tester);
   }
 
   testWidgets('HR Home says how many things need HR, first as a big card', (
@@ -137,6 +150,7 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     await tap(tester, find.text('Check').first);
+    await drawn(tester);
     expect(lock.asked, 2);
   });
 
@@ -229,11 +243,107 @@ void main() {
     expect(find.text('Document accepted'), findsNothing);
   });
 
-  testWidgets('a PDF is not drawn and says so', (tester) async {
+  testWidgets('a PDF is not drawn, says so, and cannot be decided here', (
+    tester,
+  ) async {
     server.contentType = 'application/pdf';
     await openFirst(tester);
     expect(key('hr-pdf'), findsOneWidget);
     expect(key('hr-id-photo'), findsNothing);
+    expect(key('hr-accept'), findsNothing);
+    expect(key('hr-ask-new'), findsNothing);
+  });
+
+  testWidgets('a picture that will not draw says so and cannot be decided', (
+    tester,
+  ) async {
+    server.storageBody = Uint8List.fromList([1, 2, 3, 4]);
+    await openFirst(tester);
+    expect(find.text('This picture could not be shown.'), findsOneWidget);
+    expect(find.text('This file is a PDF. Open it on the web to see it.'),
+        findsNothing);
+    expect(key('hr-accept'), findsNothing);
+    expect(key('hr-ask-new'), findsNothing);
+    expect(server.calls.where((c) => c.startsWith('PATCH')), isEmpty);
+  });
+
+  testWidgets('no decision buttons before the picture is drawn', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.text('Check').first);
+    // The file is in, the picture is not drawn yet.
+    await tester.pump();
+    await tester.pump();
+    expect(key('hr-accept'), findsNothing);
+    await drawn(tester);
+    expect(key('hr-accept'), findsOneWidget);
+  });
+
+  testWidgets('the picture leaves memory when the panel closes', (
+    tester,
+  ) async {
+    await openFirst(tester);
+    expect(imageCache.currentSizeBytes, greaterThan(0));
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(key('hr-id-photo'), findsNothing);
+    expect(imageCache.currentSizeBytes, 0);
+  });
+
+  testWidgets('the picture leaves memory on sign-out', (tester) async {
+    await openFirst(tester);
+    expect(imageCache.currentSizeBytes, greaterThan(0));
+    await auth.signOut();
+    await tester.pumpAndSettle();
+    expect(imageCache.currentSizeBytes, 0);
+  });
+
+  testWidgets('could not compare is neutral, a real difference is a cross', (
+    tester,
+  ) async {
+    server.comparisons = [
+      {'field': 'SURNAME', 'result': 'AGREES'},
+      {'field': 'ID_NUMBER', 'result': 'NOT_ON_RECORD'},
+      {'field': 'ACCOUNT_HOLDER', 'result': 'NOT_READ'},
+    ];
+    await openFirst(tester);
+    await tester.pumpAndSettle(const Duration(seconds: 3));
+    expect(find.byIcon(AppIcons.check), findsOneWidget);
+    expect(find.byIcon(AppIcons.info), findsNWidgets(2));
+    expect(find.byIcon(AppIcons.close), findsNothing);
+  });
+
+  testWidgets('coming back to the app shows what arrived meanwhile', (
+    tester,
+  ) async {
+    await start(tester);
+    expect(find.text('2 things need you'), findsOneWidget);
+    server.waiting.add({
+      'document_id': 'doc-3',
+      'employee_id': 'emp-3',
+      'employee_name': 'Lerato Nkosi',
+      'document_type': 'NATIONAL_ID',
+      'check': 'MATCHES',
+    });
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('3 things need you'), findsOneWidget);
+  });
+
+  testWidgets('a decision pressed again keeps its request number', (
+    tester,
+  ) async {
+    await openFirst(tester);
+    await tap(tester, key('hr-accept'));
+    server.fails['/v1/verifications/doc-1/review'] = (500, 'x');
+    await tap(tester, key('hr-accept-sure'));
+    server.fails.clear();
+    await tap(tester, key('hr-accept-sure'));
+    expect(server.keys.length, 2);
+    expect(server.keys[0], server.keys[1]);
+    await toastGoes(tester);
   });
 
   testWidgets('the panel is covered while the app is not in use', (

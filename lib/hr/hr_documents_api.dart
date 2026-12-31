@@ -55,6 +55,10 @@ class Comparison {
 
   bool get agrees => result == 'AGREES';
 
+  /// Could not be told either way: not read, or nothing on the record. The web
+  /// shows these as unsure, not wrong.
+  bool get unsure => result == 'NOT_READ' || result == 'NOT_ON_RECORD';
+
   /// The web's own words for it.
   String get words => _comparisonWords[field]?[result] ?? '';
 }
@@ -82,11 +86,14 @@ const _comparisonWords = <String, Map<String, String>>{
 
 /// The file itself, held in memory only.
 class OpenedFile {
-  const OpenedFile({required this.bytes, required this.pdf, required this.name});
+  OpenedFile({required this.bytes, required this.pdf, required this.name});
 
-  final Uint8List bytes;
+  Uint8List bytes;
   final bool pdf;
   final String name;
+
+  /// Lets go of the picture. Called when the panel closes.
+  void forget() => bytes = Uint8List(0);
 }
 
 /// HR's document routes, on the second server address (NH-526). The same
@@ -163,6 +170,7 @@ class HrDocumentsApi {
     WaitingDocument doc, {
     required bool accept,
     String reason = '',
+    String? key,
   }) async {
     if (!accept && reason.trim().isEmpty) {
       throw ArgumentError('A new copy is never asked for without a reason.');
@@ -175,7 +183,7 @@ class HrDocumentsApi {
           'notes': accept ? '' : reason.trim(),
           'employee_id': doc.employeeId,
         },
-        headers: {'Idempotency-Key': _key()},
+        headers: {'Idempotency-Key': key ?? newKey()},
       ),
     );
   }
@@ -210,7 +218,9 @@ class HrDocumentsApi {
     return const NotReached();
   }
 
-  static String _key() {
+  /// A new request number. The same decision pressed again, after a lost
+  /// answer, keeps its number so the server knows it is the same try.
+  static String newKey() {
     final random = Random.secure();
     return List.generate(
       16,
