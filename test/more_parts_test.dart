@@ -106,11 +106,15 @@ void main() {
 
   testWidgets('iPhone: a swipe from the left edge goes back', (tester) async {
     await tester.pumpWidget(_app(const PartsGallery()));
+    // The page keeps moving (hopping dots), so it never settles.
     await tester.tap(find.text('Messages'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byType(MessageBox), findsOneWidget);
     await tester.flingFrom(const Offset(5, 300), const Offset(500, 0), 1500);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byType(MessageBox), findsNothing);
   });
 

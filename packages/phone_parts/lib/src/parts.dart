@@ -682,6 +682,7 @@ class AppListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.4;
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 62),
       child: Padding(
@@ -700,12 +701,17 @@ class AppListItem extends StatelessWidget {
                   Text(title, style: AppText.strong(context)),
                   if (subtitle != null)
                     Text(subtitle!, style: AppText.small(context)),
+                  // Very large text: under the words, where there is room.
+                  if (trailing != null && large)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: trailing,
+                    ),
                 ],
               ),
             ),
             if (trailing != null) ...[
-              const SizedBox(width: 10),
-              trailing!,
+              if (!large) ...[const SizedBox(width: 10), trailing!],
             ] else if (onTap != null)
               Icon(AppIcons.chevronRight, size: 18, color: c.subtle),
           ],
