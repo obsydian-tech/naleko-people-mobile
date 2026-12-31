@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'auth/auth_controller.dart';
@@ -7,10 +8,13 @@ import 'auth/cognito_gateway.dart';
 import 'auth/session_store.dart';
 import 'config/app_config.dart';
 import 'device/camera.dart';
-import 'onboarding/onboarding_api.dart';
 import 'device/lock.dart';
+import 'onboarding/onboarding_api.dart';
 import 'screens/home_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'ui/brand.dart';
+import 'ui/look.dart';
+import 'ui/motion.dart';
 import 'ui/theme.dart';
 
 void main() {
@@ -18,6 +22,7 @@ void main() {
   runApp(
     NalekoPeopleApp(
       config: config,
+      look: LookController(const FlutterSecureStorage()),
       auth: config.isComplete
           ? AuthController(
               gateway: SrpCognitoGateway(
@@ -32,7 +37,7 @@ void main() {
   );
 }
 
-class NalekoPeopleApp extends StatelessWidget {
+class NalekoPeopleApp extends StatefulWidget {
   const NalekoPeopleApp({
     super.key,
     required this.config,
@@ -40,9 +45,13 @@ class NalekoPeopleApp extends StatelessWidget {
     this.platform,
     this.onboardingApi,
     this.camera,
+    this.look,
   });
 
   final AppConfig config;
+
+  /// Light or dark. Null (tests): follows the phone, and nothing is kept.
+  final LookController? look;
 
   /// Null only when the build has no test system addresses.
   final AuthController? auth;
@@ -57,36 +66,54 @@ class NalekoPeopleApp extends StatelessWidget {
   static const name = 'Naleko People';
 
   @override
-  Widget build(BuildContext context) {
+  State<NalekoPeopleApp> createState() => _NalekoPeopleAppState();
+}
+
+class _NalekoPeopleAppState extends State<NalekoPeopleApp> {
+  late final _look = widget.look ?? LookController();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _look,
+    builder: (context, mode, _) => _app(mode),
+  );
+
+  Widget _app(ThemeMode mode) {
+    final platform = widget.platform;
+    final auth = widget.auth;
     return MaterialApp(
-      title: name,
+      title: NalekoPeopleApp.name,
+      themeMode: mode,
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(brightness: Brightness.light, platform: platform),
       darkTheme: buildAppTheme(brightness: Brightness.dark, platform: platform),
       home: auth == null
-          ? MissingConfigScreen(missing: config.missing)
+          ? MissingConfigScreen(missing: widget.config.missing)
           : AuthGate(
-              auth: auth!,
-              config: config,
-              api: onboardingApi,
-              camera: camera,
+              auth: auth,
+              look: _look,
+              config: widget.config,
+              api: widget.onboardingApi,
+              camera: widget.camera,
             ),
     );
   }
 }
 
-/// Chooses between the starting wait, sign-in and the home for the role.
+/// Chooses between the opening, sign-in and the home for the role.
 class AuthGate extends StatefulWidget {
   const AuthGate({
     super.key,
     required this.auth,
     required this.config,
+    required this.look,
     this.api,
     this.camera,
   });
 
   final AuthController auth;
   final AppConfig config;
+  final LookController look;
   final OnboardingApi? api;
   final Camera? camera;
 
@@ -95,6 +122,9 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
+  /// The opening is seen once in full, however quick the phone is.
+  bool _played = false;
+
   @override
   void initState() {
     super.initState();
@@ -105,18 +135,32 @@ class _AuthGateState extends State<AuthGate> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: widget.auth,
-      builder: (context, _) => switch (widget.auth.status) {
-        AuthStatus.starting => const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        ),
-        AuthStatus.signedOut => SignInScreen(auth: widget.auth),
-        AuthStatus.signedIn => HomeScreen(
-          auth: widget.auth,
-          config: widget.config,
-          api: widget.api,
-          camera: widget.camera,
-        ),
-      },
+      builder: (context, _) => AnimatedSwitcher(
+        duration: Motion.of(context, const Duration(milliseconds: 250)),
+        child: _screen(),
+      ),
+    );
+  }
+
+  Widget _screen() {
+    if (!_played || widget.auth.status == AuthStatus.starting) {
+      return SplashScreen(
+        key: const ValueKey('opening'),
+        onPlayed: () => setState(() => _played = true),
+      );
+    }
+    if (widget.auth.status == AuthStatus.signedOut) {
+      return SignInScreen(key: const ValueKey('sign-in'), auth: widget.auth);
+    }
+    final user = widget.auth.user!;
+    return HomeScreen(
+      key: ValueKey(('home', user.email)),
+      auth: widget.auth,
+      user: user,
+      look: widget.look,
+      config: widget.config,
+      api: widget.api,
+      camera: widget.camera,
     );
   }
 }

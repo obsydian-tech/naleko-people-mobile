@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_controller.dart';
 import '../device/camera.dart';
+import '../ui/icons.dart';
 import '../ui/parts.dart';
 import '../ui/theme.dart';
 import 'onboarding_api.dart';
@@ -163,7 +164,7 @@ class _IdPhotoSheetState extends State<IdPhotoSheet>
           const SizedBox(height: 14),
         ],
         if (busy) ...[
-          const Center(child: CircularProgressIndicator()),
+          const Center(child: AppSpinner()),
           if (_step == _Step.sending) ...[
             const SizedBox(height: 8),
             Text(
@@ -177,7 +178,7 @@ class _IdPhotoSheetState extends State<IdPhotoSheet>
           BigButton(
             key: const Key('take-id'),
             label: onboardingWords.takePhoto,
-            icon: Icons.photo_camera_outlined,
+            icon: AppIcons.camera,
             onPressed: () => _get(widget.camera.takePhoto),
           ),
           const SizedBox(height: 10),
@@ -212,7 +213,7 @@ class _IdPhotoSheetState extends State<IdPhotoSheet>
           ),
         ],
         if (_step == _Step.sent) ...[
-          StatusChip(onboardingWords.withHr, icon: Icons.check),
+          StatusChip(onboardingWords.withHr, icon: AppIcons.check),
           const SizedBox(height: 18),
           BigButton(
             key: const Key('close'),

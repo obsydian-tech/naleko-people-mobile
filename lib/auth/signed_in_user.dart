@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'package:characters/characters.dart';
-
 /// Which home a signed-in person lands on.
 enum AppRole { employee, hr }
 
@@ -69,7 +67,7 @@ class SignedInUser {
     final from = fullName.isEmpty ? [email] : [firstName, lastName];
     return [
       for (final w in from)
-        if (w.isNotEmpty) w.characters.first.toUpperCase(),
+        if (w.isNotEmpty) String.fromCharCode(w.runes.first).toUpperCase(),
     ].join();
   }
 

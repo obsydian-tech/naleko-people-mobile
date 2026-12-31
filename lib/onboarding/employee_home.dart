@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_controller.dart';
+import '../auth/auth_words.dart';
 import '../device/camera.dart';
+import '../ui/icons.dart';
 import '../ui/parts.dart';
-import '../ui/shell.dart';
 import '../ui/theme.dart';
 import 'consent_sheet.dart';
 import 'id_photo_sheet.dart';
@@ -109,7 +110,7 @@ class _EmployeeHomeState extends State<EmployeeHome> {
     if (_loading) {
       return const Padding(
         padding: EdgeInsets.all(32),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: AppSpinner()),
       );
     }
     final failed = _failed;
@@ -136,7 +137,7 @@ class _EmployeeHomeState extends State<EmployeeHome> {
       return NowCard(
         title: mine.notice.title,
         buttonLabel: onboardingWords.readNotice,
-        icon: Icons.verified_user_outlined,
+        icon: AppIcons.shieldCheck,
         onPressed: () => _openNotice(mine.notice),
       );
     }
@@ -149,18 +150,15 @@ class _EmployeeHomeState extends State<EmployeeHome> {
             alignment: Alignment.centerLeft,
             child: StatusChip(
               onboardingWords.needsNewCopy,
-              icon: Icons.error_outline,
+              icon: AppIcons.alert,
             ),
           ),
           const SizedBox(height: 10),
           _upload(onboardingWords.uploadNewId),
         ],
       ),
-      IdState.withHr => _IdStatus(onboardingWords.withHr, Icons.info_outline),
-      IdState.accepted => _IdStatus(
-        onboardingWords.accepted,
-        Icons.check_circle_outline,
-      ),
+      IdState.withHr => _IdStatus(onboardingWords.withHr, AppIcons.info),
+      IdState.accepted => _IdStatus(onboardingWords.accepted, AppIcons.check),
       IdState.notNeeded => const NothingToDo(),
     };
   }
@@ -169,7 +167,7 @@ class _EmployeeHomeState extends State<EmployeeHome> {
     key: const Key('upload-id'),
     title: onboardingWords.idLine,
     buttonLabel: button,
-    icon: Icons.badge_outlined,
+    icon: AppIcons.idCard,
     onPressed: _openPhoto,
   );
 }
@@ -213,5 +211,18 @@ class _Message extends StatelessWidget {
         ],
       ],
     ),
+  );
+}
+
+/// Home when nothing is due.
+class NothingToDo extends StatelessWidget {
+  const NothingToDo({super.key});
+
+  @override
+  Widget build(BuildContext context) => NowCard(
+    title: appWords.allSet,
+    buttonLabel: appWords.askHr,
+    buttonIcon: AppIcons.send,
+    onPressed: () => showComingSoon(context, appWords.askHr),
   );
 }

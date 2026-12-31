@@ -1,49 +1,90 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'brand.dart';
+import 'icons.dart';
 import 'motion.dart';
 import 'theme.dart';
 
-/// Anything tappable: presses in on touch, small tap feedback, no movement
-/// when reduced motion is on. Min tap size 44.
+/// Anything tappable. It shrinks and darkens a little while it is held, and on
+/// Android a ripple spreads from the finger. Nothing moves with reduced motion.
+/// Min tap size 44.
 class Pressable extends StatefulWidget {
   const Pressable({
     super.key,
     required this.child,
     required this.onTap,
     this.semanticLabel,
+    this.selected,
     this.haptic = true,
+    this.radius = 0,
+    this.ink,
   });
 
   final Widget child;
   final VoidCallback? onTap;
+
+  /// Read out instead of the words inside.
   final String? semanticLabel;
+
+  /// For tabs and choices: read out as chosen or not.
+  final bool? selected;
   final bool haptic;
+
+  /// Corners of the part, so the darkening and the ripple stay inside it.
+  final double radius;
+
+  /// Ripple colour. Null: the ink colour.
+  final Color? ink;
 
   @override
   State<Pressable> createState() => _PressableState();
 }
 
-class _PressableState extends State<Pressable> {
+class _PressableState extends State<Pressable>
+    with SingleTickerProviderStateMixin {
+  late final _ripple = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 550),
+  );
   bool _down = false;
+  Offset _at = Offset.zero;
+
+  @override
+  void dispose() {
+    _ripple.dispose();
+    super.dispose();
+  }
 
   void _set(bool v) {
-    if (widget.onTap == null) return;
+    if (widget.onTap == null || !mounted) return;
     setState(() => _down = v);
+  }
+
+  void _press(TapDownDetails d) {
+    _set(true);
+    if (context.isCupertinoLook || Motion.reduced(context)) return;
+    _at = d.localPosition;
+    _ripple.forward(from: 0);
   }
 
   @override
   Widget build(BuildContext context) {
     final scale = (_down && !Motion.reduced(context)) ? 0.95 : 1.0;
     return Semantics(
+      container: true,
       button: true,
       enabled: widget.onTap != null,
+      selected: widget.selected,
       label: widget.semanticLabel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _set(true),
+        onTapDown: widget.onTap == null ? null : _press,
         onTapCancel: () => _set(false),
         onTapUp: (_) => _set(false),
         onTap: widget.onTap == null
@@ -59,11 +100,251 @@ class _PressableState extends State<Pressable> {
             Duration(milliseconds: _down ? 80 : 250),
           ),
           curve: Motion.spring,
-          child: widget.child,
+          child: CustomPaint(
+            foregroundPainter: _PressPainter(
+              down: _down,
+              ripple: _ripple,
+              at: _at,
+              radius: widget.radius,
+              ink: widget.ink ?? context.colors.ink,
+            ),
+            child: ExcludeSemantics(
+              excluding: widget.semanticLabel != null,
+              child: widget.child,
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+class _PressPainter extends CustomPainter {
+  _PressPainter({
+    required this.down,
+    required this.ripple,
+    required this.at,
+    required this.radius,
+    required this.ink,
+  }) : super(repaint: ripple);
+
+  final bool down;
+  final Animation<double> ripple;
+  final Offset at;
+  final double radius;
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!down && !ripple.isAnimating) return;
+    canvas.save();
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
+    );
+    if (down) {
+      canvas.drawColor(const Color(0x0F000000), BlendMode.srcOver);
+    }
+    if (ripple.isAnimating) {
+      final t = Curves.easeOut.transform(ripple.value);
+      canvas.drawCircle(
+        at,
+        size.longestSide * 1.1 * t,
+        Paint()..color = ink.withValues(alpha: 0.18 * (1 - t)),
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool? hitTest(Offset position) => false;
+
+  @override
+  bool shouldRepaint(_PressPainter old) =>
+      old.down != down ||
+      old.at != at ||
+      old.radius != radius ||
+      old.ink != ink;
+}
+
+/// Blocks on a screen rise in one after another when the screen opens.
+class RiseIn extends StatefulWidget {
+  const RiseIn({super.key, required this.child, this.order = 0});
+
+  final Widget child;
+
+  /// Its place on the screen: each block starts a little after the one above.
+  final int order;
+
+  @override
+  State<RiseIn> createState() => _RiseInState();
+}
+
+class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
+  late final int _wait = 60 * widget.order.clamp(0, 5);
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: 500 + _wait),
+  );
+  late final _rise = CurvedAnimation(
+    parent: _controller,
+    curve: Interval(_wait / (500 + _wait), 1, curve: Motion.ease),
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    Motion.reduced(context) ? _controller.value = 1 : _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _rise.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _rise,
+    child: AnimatedBuilder(
+      animation: _rise,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, 18 * (1 - _rise.value)),
+        child: child,
+      ),
+      child: widget.child,
+    ),
+  );
+}
+
+/// An icon that swells now and then to draw the eye: three times, then still.
+class _PulsingIcon extends StatefulWidget {
+  const _PulsingIcon(this.icon);
+
+  final Widget icon;
+
+  @override
+  State<_PulsingIcon> createState() => _PulsingIconState();
+}
+
+class _PulsingIconState extends State<_PulsingIcon>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 6600),
+  );
+  static final _scale = TweenSequence<double>([
+    TweenSequenceItem(tween: ConstantTween(1), weight: 70),
+    TweenSequenceItem(tween: Tween(begin: 1, end: 1.22), weight: 10),
+    TweenSequenceItem(tween: Tween(begin: 1.22, end: 0.96), weight: 10),
+    TweenSequenceItem(tween: Tween(begin: 0.96, end: 1), weight: 10),
+  ]);
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started || Motion.reduced(context)) return;
+    _started = true;
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, child) => Transform.scale(
+      scale: _scale.transform(
+        _controller.isCompleted ? 0 : (_controller.value * 3) % 1,
+      ),
+      child: child,
+    ),
+    child: widget.icon,
+  );
+}
+
+/// The turning ring for a wait. Still with reduced motion.
+class AppSpinner extends StatefulWidget {
+  const AppSpinner({super.key, this.size = 32, this.color, this.track});
+
+  final double size;
+  final Color? color;
+  final Color? track;
+
+  @override
+  State<AppSpinner> createState() => _AppSpinnerState();
+}
+
+class _AppSpinnerState extends State<AppSpinner>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (Motion.reduced(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(
+    turns: _controller,
+    child: CustomPaint(
+      size: Size.square(widget.size),
+      painter: _RingPainter(
+        widget.color ?? context.colors.accentInk,
+        widget.track ?? context.colors.fill,
+      ),
+    ),
+  );
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter(this.color, this.track);
+
+  final Color color;
+  final Color track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final width = size.width * 7 / 96;
+    final rect = (Offset.zero & size).deflate(width / 2);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width;
+    canvas.drawArc(rect, 0, math.pi * 2, false, paint..color = track);
+    canvas.drawArc(
+      rect,
+      -math.pi * 3 / 4,
+      math.pi / 2,
+      false,
+      paint..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.color != color || old.track != track;
 }
 
 enum BigButtonStyle { primary, quiet, onAccent }
@@ -77,11 +358,19 @@ class BigButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.style = BigButtonStyle.primary,
+    this.pulse = false,
+    this.busy = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+
+  /// The icon swells a few times to draw the eye.
+  final bool pulse;
+
+  /// Shows a turning ring in place of the words, and cannot be tapped.
+  final bool busy;
   final BigButtonStyle style;
 
   @override
@@ -97,9 +386,12 @@ class BigButton extends StatelessWidget {
     };
     final radius = context.isCupertinoLook ? 16.0 : 28.0;
     return Opacity(
-      opacity: onPressed == null ? 0.4 : 1,
+      opacity: onPressed == null && !busy ? 0.4 : 1,
       child: Pressable(
-        onTap: onPressed,
+        onTap: busy ? null : onPressed,
+        semanticLabel: busy ? label : null,
+        radius: radius,
+        ink: fg,
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -108,22 +400,31 @@ class BigButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(radius),
           ),
           alignment: Alignment.center,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, color: fg, size: 22),
-                const SizedBox(width: 10),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: AppText.label(context).copyWith(color: fg),
+          child: busy
+              ? AppSpinner(
+                  size: 24,
+                  color: fg,
+                  track: fg.withValues(alpha: 0.3),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      if (pulse)
+                        _PulsingIcon(Icon(icon, color: fg, size: 22))
+                      else
+                        Icon(icon, color: fg, size: 22),
+                      const SizedBox(width: 10),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: AppText.label(context).copyWith(color: fg),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -157,13 +458,29 @@ class NowCard extends StatelessWidget {
     required this.title,
     required this.buttonLabel,
     required this.onPressed,
-    this.icon = Icons.check_circle_outline,
+    this.icon = AppIcons.check,
+    this.detail,
+    this.chip,
+    this.chipIcon,
+    this.buttonIcon,
+    this.pulse = false,
   });
 
   final String title;
   final String buttonLabel;
   final VoidCallback? onPressed;
   final IconData icon;
+
+  /// One line under the title: the reason, or what happens next.
+  final String? detail;
+
+  /// Top right: when it is due, or which part of the app it comes from.
+  final String? chip;
+  final IconData? chipIcon;
+  final IconData? buttonIcon;
+
+  /// The button's icon swells a few times: something waits for the person.
+  final bool pulse;
 
   @override
   Widget build(BuildContext context) {
@@ -180,14 +497,6 @@ class NowCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: AppText.heading(context)
-                      .copyWith(fontSize: 28, height: 1.12, color: c.onAccent),
-                ),
-              ),
-              const SizedBox(width: 12),
               Container(
                 width: 64,
                 height: 64,
@@ -197,11 +506,48 @@ class NowCard extends StatelessWidget {
                 ),
                 child: Icon(icon, size: 34, color: c.onAccent),
               ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: chip == null
+                    ? const SizedBox.shrink()
+                    : Align(
+                        alignment: Alignment.topRight,
+                        child: StatusChip(
+                          chip!,
+                          icon: chipIcon,
+                          color: c.onAccent,
+                          fill: c.onAccent.withValues(alpha: 0.2),
+                        ),
+                      ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: AppText.heading(context).copyWith(
+                fontSize: 28,
+                height: 1.12,
+                letterSpacing: -0.56,
+                color: c.onAccent,
+              ),
+            ),
+          ),
+          if (detail != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              detail!,
+              style: AppText.body(context)
+                  .copyWith(fontSize: 16, color: c.onAccent),
+            ),
+          ],
+          const SizedBox(height: 14),
           BigButton(
             label: buttonLabel,
+            icon: buttonIcon,
+            pulse: pulse,
             onPressed: onPressed,
             style: BigButtonStyle.onAccent,
           ),
@@ -230,6 +576,7 @@ class IconTile extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       semanticLabel: label,
+      radius: 22,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -257,10 +604,14 @@ class IconTile extends StatelessWidget {
 
 /// A small rounded status label.
 class StatusChip extends StatelessWidget {
-  const StatusChip(this.label, {super.key, this.icon});
+  const StatusChip(this.label, {super.key, this.icon, this.color, this.fill});
 
   final String label;
   final IconData? icon;
+
+  /// Words and icon. Null: the ink colour.
+  final Color? color;
+  final Color? fill;
 
   @override
   Widget build(BuildContext context) {
@@ -268,20 +619,22 @@ class StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: c.fill,
+        color: fill ?? c.fill,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 14, color: c.ink),
+            Icon(icon, size: 14, color: color ?? c.ink),
             const SizedBox(width: 6),
           ],
-          Text(
-            label,
-            style: AppText.small(context)
-                .copyWith(color: c.ink, fontWeight: FontWeight.w600),
+          Flexible(
+            child: Text(
+              label,
+              style: AppText.small(context)
+                  .copyWith(color: color ?? c.ink, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -297,6 +650,7 @@ class AppListItem extends StatelessWidget {
     this.subtitle,
     this.icon,
     this.onTap,
+    this.trailing,
   });
 
   final String title;
@@ -304,47 +658,52 @@ class AppListItem extends StatelessWidget {
   final IconData? icon;
   final VoidCallback? onTap;
 
+  /// Instead of the arrow, such as a [StatusChip].
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Pressable(
-      onTap: onTap,
-      haptic: false,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 62),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              if (icon != null) ...[
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: c.fill,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(icon, size: 19, color: c.accentInk),
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 62),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            if (icon != null) ...[
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: c.fill,
+                  borderRadius: BorderRadius.circular(11),
                 ),
-                const SizedBox(width: 14),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: AppText.label(context)),
-                    if (subtitle != null)
-                      Text(subtitle!, style: AppText.small(context)),
-                  ],
-                ),
+                child: Icon(icon, size: 19, color: c.accentInk),
               ),
-              if (onTap != null)
-                Icon(Icons.chevron_right, size: 18, color: c.subtle),
+              const SizedBox(width: 14),
             ],
-          ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: AppText.label(context)),
+                  if (subtitle != null)
+                    Text(subtitle!, style: AppText.small(context)),
+                ],
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 10),
+              trailing!,
+            ] else if (onTap != null)
+              Icon(AppIcons.chevronRight, size: 18, color: c.subtle),
+          ],
         ),
       ),
     );
+    // A row that opens nothing is words, not a button that does not work.
+    if (onTap == null) return MergeSemantics(child: row);
+    return Pressable(onTap: onTap, haptic: false, child: row);
   }
 }
 
@@ -372,44 +731,431 @@ class AppList extends StatelessWidget {
   }
 }
 
-/// A screen with a large title that scrolls with the content.
+/// The person's initials in the company colour.
+class Avatar extends StatelessWidget {
+  const Avatar(this.initials, {super.key, this.size = 44});
+
+  final String initials;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
+      child: Text(
+        initials,
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          fontSize: size / 3,
+          fontWeight: FontWeight.w600,
+          color: c.onAccent,
+        ),
+      ),
+    );
+  }
+}
+
+/// A screen. The top row stays: the mark on the left (Home only) and the
+/// person's initials on the right. Under it, blocks that scroll and rise in.
 /// Leaves room at the bottom for the tab bar.
 class AppPage extends StatelessWidget {
-  const AppPage({super.key, required this.title, required this.children});
+  const AppPage({
+    super.key,
+    this.title,
+    required this.children,
+    this.mark = false,
+    this.initials,
+    this.accountLabel = 'Account',
+    this.onAccount,
+  });
 
-  final String title;
+  /// The large title. Null when the first block says who or what this is.
+  final String? title;
   final List<Widget> children;
+  final bool mark;
+
+  /// Null: no badge.
+  final String? initials;
+  final String accountLabel;
+  final VoidCallback? onAccount;
 
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final blocks = [
+      if (title != null)
+        Semantics(
+          header: true,
+          child: Text(title!, style: AppText.title(context)),
+        ),
+      ...children,
+    ];
     return SafeArea(
       bottom: false,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(18, 14, 18, bottom + 110),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text(title, style: AppText.title(context)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
+                children: [
+                  if (mark) const BrandMark(size: 0.42),
+                  const Spacer(),
+                  if (initials != null)
+                    Pressable(
+                      key: const Key('account'),
+                      semanticLabel: accountLabel,
+                      radius: 22,
+                      ink: context.colors.onAccent,
+                      onTap: onAccount,
+                      child: Avatar(initials!),
+                    ),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 14),
-          for (final w in children) ...[w, const SizedBox(height: 14)],
+          Expanded(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(18, 6, 18, bottom + 110),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < blocks.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 14),
+                    RiseIn(order: i, child: blocks[i]),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
+/// A filled, rounded field. The name of the field stands inside it until
+/// something is typed; it is always read out.
+class AppField extends StatefulWidget {
+  const AppField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.fieldKey,
+    this.enabled = true,
+    this.obscure = false,
+    this.keyboardType,
+    this.action,
+    this.autofillHints,
+    this.onSubmitted,
+  });
+
+  final String label;
+  final TextEditingController controller;
+
+  /// For tests: the key of the text field itself.
+  final Key? fieldKey;
+  final bool enabled;
+  final bool obscure;
+  final TextInputType? keyboardType;
+  final TextInputAction? action;
+  final Iterable<String>? autofillHints;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  State<AppField> createState() => _AppFieldState();
+}
+
+class _AppFieldState extends State<AppField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final style = AppText.body(context);
+    return MergeSemantics(
+      child: Semantics(
+        label: widget.label,
+        child: ListenableBuilder(
+          listenable: _focus,
+          builder: (context, field) => DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: _focus.hasFocus
+                  ? Border.all(color: c.accentInk, width: 2)
+                  : null,
+            ),
+            child: field,
+          ),
+          child: TextField(
+            key: widget.fieldKey,
+            controller: widget.controller,
+            focusNode: _focus,
+            enabled: widget.enabled,
+            obscureText: widget.obscure,
+            keyboardType: widget.keyboardType,
+            textInputAction: widget.action,
+            autofillHints: widget.autofillHints,
+            onSubmitted: widget.onSubmitted,
+            autocorrect: false,
+            enableSuggestions: false,
+            cursorColor: c.accentInk,
+            style: style,
+            decoration: InputDecoration(
+              hint: ExcludeSemantics(
+                child: Text(
+                  widget.label,
+                  style: style.copyWith(color: c.subtle),
+                ),
+              ),
+              filled: true,
+              fillColor: c.card,
+              constraints: const BoxConstraints(minHeight: 54),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 15.5,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A quiet line of words that can be tapped, such as "Forgot password?".
+class QuietLink extends StatelessWidget {
+  const QuietLink({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+    onTap: onTap,
+    radius: 16,
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      alignment: Alignment.center,
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: AppText.body(context)
+            .copyWith(fontSize: 16, color: context.colors.subtle),
+      ),
+    ),
+  );
+}
+
+/// A tick box with its words. The whole row can be tapped.
+class AppCheckbox extends StatelessWidget {
+  const AppCheckbox({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    void toggle() => onChanged!(!value);
+    return Semantics(
+      container: true,
+      checked: value,
+      enabled: onChanged != null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onChanged == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                toggle();
+              },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Row(
+            children: [
+              AnimatedContainer(
+                duration: Motion.of(context, const Duration(milliseconds: 150)),
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: value ? c.accent : c.card,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: value ? c.accent : c.subtle,
+                    width: 2,
+                  ),
+                ),
+                child: value
+                    ? Icon(AppIcons.check, size: 18, color: c.onAccent)
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppText.label(context).copyWith(fontSize: 16),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Two or three choices side by side, one chosen.
+class AppSegments<T> extends StatelessWidget {
+  const AppSegments({
+    super.key,
+    required this.choices,
+    required this.chosen,
+    required this.onChanged,
+  });
+
+  final Map<T, String> choices;
+  final T chosen;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: c.fill,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          for (final MapEntry(:key, :value) in choices.entries)
+            Expanded(
+              child: Pressable(
+                onTap: () => onChanged(key),
+                selected: key == chosen,
+                radius: 10,
+                child: AnimatedContainer(
+                  duration: Motion.of(
+                    context,
+                    const Duration(milliseconds: 200),
+                  ),
+                  constraints: const BoxConstraints(minHeight: 44),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    // Dark cards are darker than the track, so lift it.
+                    color: key != chosen
+                        ? c.card.withValues(alpha: 0)
+                        : Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF636366)
+                        : c.card,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      if (key == chosen)
+                        const BoxShadow(
+                          color: Color(0x26000000),
+                          blurRadius: 4,
+                          offset: Offset(0, 1),
+                        ),
+                    ],
+                  ),
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.center,
+                    style: AppText.label(context).copyWith(fontSize: 14),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A short notice above the tabs, gone after 2.6 seconds.
+void showAppToast(BuildContext context, String text) {
+  final overlay = Overlay.of(context);
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (context) {
+      final c = context.colors;
+      return Positioned(
+        left: 18,
+        right: 18,
+        bottom: MediaQuery.paddingOf(context).bottom + 92,
+        child: RiseIn(
+          child: Semantics(
+            liveRegion: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: c.ink,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Icon(AppIcons.check, size: 22, color: c.background),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: AppText.label(context)
+                          .copyWith(fontSize: 16, color: c.background),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+  overlay.insert(entry);
+  Timer(const Duration(milliseconds: 2600), () {
+    if (entry.mounted) entry.remove();
+    entry.dispose();
+  });
+}
+
 /// The bottom panel: slides up over the screen, dims what is behind it.
-/// Detail opens here, not on a new page (PH-01).
+/// Detail opens here, not on a new page (PH-01). While [locked] is true it
+/// cannot be closed by the person, such as while something is being sent.
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
+  ValueListenable<bool>? locked,
 }) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    // The built-in drag closes the panel without asking; the handle asks.
+    enableDrag: locked == null,
     backgroundColor: context.colors.background,
     barrierColor: const Color(0x61000000),
     shape: RoundedRectangleBorder(
@@ -423,34 +1169,80 @@ Future<T?> showAppSheet<T>(
             duration: Duration(milliseconds: 450),
             curve: Motion.ease,
           ),
-    builder: (ctx) => Padding(
-      padding: EdgeInsets.fromLTRB(
-        18,
-        8,
-        18,
-        MediaQuery.paddingOf(ctx).bottom + 18,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 38,
-              height: 5,
-              margin: const EdgeInsets.only(bottom: 14),
-              decoration: BoxDecoration(
-                color: ctx.colors.line,
-                borderRadius: BorderRadius.circular(9),
+    builder: (ctx) {
+      final media = MediaQuery.of(ctx);
+      final panel = Padding(
+        padding: EdgeInsets.fromLTRB(
+          18,
+          8,
+          18,
+          // Above the keyboard when it is open.
+          math.max(media.padding.bottom, media.viewInsets.bottom) + 18,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragEnd: locked == null
+                  ? null
+                  : (d) {
+                      if ((d.primaryVelocity ?? 0) > 300) {
+                        Navigator.of(ctx).maybePop();
+                      }
+                    },
+              child: Center(
+                child: Container(
+                  width: 38,
+                  height: 5,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: ctx.colors.line,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                ),
               ),
             ),
-          ),
-          Flexible(child: SingleChildScrollView(child: builder(ctx))),
-        ],
-      ),
-    ),
+            Flexible(child: SingleChildScrollView(child: builder(ctx))),
+          ],
+        ),
+      );
+      if (locked == null) return panel;
+      return ValueListenableBuilder(
+        valueListenable: locked,
+        builder: (context, held, child) =>
+            PopScope(canPop: !held, child: child!),
+        child: panel,
+      );
+    },
   );
 }
+
+/// A plain panel for a part of the app that is not built yet.
+Future<void> showComingSoon(BuildContext context, String title) =>
+    showAppSheet<void>(
+      context,
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(title, style: AppText.heading(ctx)),
+          ),
+          const SizedBox(height: 14),
+          Text(comingSoon, style: AppText.body(ctx)),
+          const SizedBox(height: 14),
+          BigButton(
+            label: 'Close',
+            style: BigButtonStyle.quiet,
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+        ],
+      ),
+    );
+
+const comingSoon = 'This is coming soon.';
 
 /// Frosted background used by the floating iPhone tab bar.
 class Glass extends StatelessWidget {

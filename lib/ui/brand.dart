@@ -39,9 +39,7 @@ class _MarkPainter extends CustomPainter {
       grow = 1.25 * Motion.spring.transform(progress / _together);
       split = 0;
     } else {
-      split = Motion.spring.transform(
-        (progress - _together) / (1 - _together),
-      );
+      split = Motion.spring.transform((progress - _together) / (1 - _together));
       grow = 1.25 - 0.25 * split;
     }
     void circle(Offset end, Color color) => canvas.drawCircle(

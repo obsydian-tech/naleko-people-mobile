@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,15 +12,14 @@ import 'theme.dart';
 const tabLabelMaxScale = 1.3;
 
 class AppTab {
-  const AppTab({required this.label, required this.icon, this.activeIcon});
+  const AppTab({required this.label, required this.icon});
 
   final String label;
   final IconData icon;
-  final IconData? activeIcon;
 }
 
 /// The bottom menu. Floating frosted pill on iPhone, full-width bar with a
-/// pill behind the active icon on Android. Three tabs, no hamburger menu.
+/// pill behind the active icon on Android. Three or four tabs, no hamburger menu.
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
     super.key,
@@ -56,12 +57,17 @@ class _FloatingBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onChanged;
 
-  static const _itemWidth = 92.0;
+  static const _gap = 4.0;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final bottom = MediaQuery.paddingOf(context).bottom;
+    // Narrow phones: the tabs share what there is.
+    final room =
+        (MediaQuery.sizeOf(context).width - 30 - _gap * (tabs.length - 1)) /
+        tabs.length;
+    final width = math.min(tabs.length > 3 ? 80.0 : 92.0, room);
     return Padding(
       padding: EdgeInsets.only(bottom: bottom + 10),
       child: Align(
@@ -78,10 +84,10 @@ class _FloatingBar extends StatelessWidget {
                     const Duration(milliseconds: 450),
                   ),
                   curve: Motion.spring,
-                  left: index * _itemWidth,
+                  left: index * (width + _gap),
                   top: 0,
                   bottom: 0,
-                  width: _itemWidth,
+                  width: width,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: c.fill,
@@ -91,17 +97,20 @@ class _FloatingBar extends StatelessWidget {
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
+                  spacing: _gap,
                   children: [
                     for (var i = 0; i < tabs.length; i++)
                       ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: _itemWidth,
-                          maxWidth: _itemWidth,
+                        constraints: BoxConstraints(
+                          minWidth: width,
+                          maxWidth: width,
                           minHeight: 54,
                         ),
                         child: Pressable(
                           haptic: false,
                           semanticLabel: tabs[i].label,
+                          selected: i == index,
+                          radius: 99,
                           onTap: () => _select(i, index, onChanged),
                           child: _Item(tab: tabs[i], active: i == index),
                         ),
@@ -133,10 +142,9 @@ class _Item extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            active ? (tab.activeIcon ?? tab.icon) : tab.icon,
-            color: color,
-            size: 24,
+          _Hop(
+            active: active,
+            child: Icon(tab.icon, color: color, size: 22),
           ),
           const SizedBox(height: 2),
           Text(
@@ -151,6 +159,55 @@ class _Item extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The chosen tab's icon hops once.
+class _Hop extends StatefulWidget {
+  const _Hop({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_Hop> createState() => _HopState();
+}
+
+class _HopState extends State<_Hop> with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 500),
+  );
+
+  @override
+  void didUpdateWidget(_Hop old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active && !Motion.reduced(context)) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, child) {
+      final t = _controller.value;
+      // Up for the first 40%, then back.
+      final up = t < 0.4
+          ? Motion.spring.transform(t / 0.4)
+          : 1 - Motion.spring.transform((t - 0.4) / 0.6);
+      return Transform.translate(
+        offset: Offset(0, -4 * up),
+        child: Transform.scale(scale: 1 + 0.15 * up, child: child),
+      );
+    },
+    child: widget.child,
+  );
 }
 
 class _AndroidBar extends StatelessWidget {
@@ -182,6 +239,8 @@ class _AndroidBar extends StatelessWidget {
                   child: Pressable(
                     haptic: false,
                     semanticLabel: tabs[i].label,
+                    selected: i == index,
+                    radius: 26,
                     onTap: () => _select(i, index, onChanged),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 52),
@@ -203,10 +262,8 @@ class _AndroidBar extends StatelessWidget {
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Icon(
-                              i == index
-                                  ? (tabs[i].activeIcon ?? tabs[i].icon)
-                                  : tabs[i].icon,
-                              size: 24,
+                              tabs[i].icon,
+                              size: 22,
                               color: i == index ? c.ink : c.subtle,
                             ),
                           ),
