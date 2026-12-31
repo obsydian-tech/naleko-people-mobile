@@ -13,6 +13,13 @@ import 'package:people_mobile/onboarding/onboarding_api.dart';
 class FakeServer {
   bool consented = false;
   String idState = 'NOT_UPLOADED';
+  final idFiles = <Map<String, dynamic>>[];
+
+  /// The server lists a sent file a little later, once it starts reading it.
+  void catchUp([String state = 'WITH_HR']) {
+    idState = state;
+    idFiles.add({'state': state});
+  }
   String version = '2026-11-1';
 
   /// Path to a status and error words to answer with instead.
@@ -79,12 +86,16 @@ class FakeServer {
       case '/v1/me/documents':
         return _json(200, {
           'documents': [
-            {'type': 'NATIONAL_ID', 'required': true, 'state': idState, 'files': []},
+            {
+              'type': 'NATIONAL_ID',
+              'required': true,
+              'state': idState,
+              'files': idFiles,
+            },
           ],
         });
       case '/v1/me/documents/upload-url':
         linkAsked = jsonDecode(request.body) as Map<String, dynamic>;
-        idState = 'WITH_HR';
         return _json(200, {
           'url': 'https://storage.test/put',
           'headers': {'Content-Type': 'image/jpeg'},

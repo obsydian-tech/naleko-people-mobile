@@ -30,6 +30,7 @@ class PhoneCamera implements Camera {
   Future<Uint8List?> choosePhoto() => _pick(ImageSource.gallery);
 
   Future<Uint8List?> _pick(ImageSource source) async {
+    String? picked;
     try {
       final photo = await ImagePicker().pickImage(
         source: source,
@@ -40,12 +41,23 @@ class PhoneCamera implements Camera {
         // The place and camera details are not needed.
         requestFullMetadata: false,
       );
+      picked = photo?.path;
       return await photo?.readAsBytes();
     } on PlatformException catch (e) {
       if (e.code == 'camera_access_denied') throw CameraRefused();
       rethrow;
     } finally {
+      await _delete(picked);
       await sweep();
+    }
+  }
+
+  Future<void> _delete(String? path) async {
+    if (kIsWeb || path == null) return;
+    try {
+      await File(path).delete();
+    } catch (_) {
+      // Already gone.
     }
   }
 
@@ -64,18 +76,31 @@ class PhoneCamera implements Camera {
   }
 }
 
-final _picture = RegExp(r'\.(jpe?g|png|heic|heif|webp)$', caseSensitive: false);
+/// Every kind of picture the picker can write: a chosen file keeps its own
+/// type on Android.
+final _picture = RegExp(
+  r'\.(jpe?g|png|gif|bmp|webp|heic|heif|avif|dng|tiff?|jxl)$',
+  caseSensitive: false,
+);
 
-/// Deletes every picture file in [folder] and the folders under it.
+/// Android's picker copies a chosen file into a folder of its own with a
+/// random name, whatever the file is called.
+final _pickerFolder = RegExp(
+  r'[/\\][0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+  caseSensitive: false,
+);
+
+/// Deletes every picture file in [folder] and the folders under it, and the
+/// picker's own folders with whatever is in them.
 Future<void> deletePictures(Directory folder) async {
   if (!await folder.exists()) return;
-  final found = await folder
-      .list(recursive: true, followLinks: false)
-      .where((f) => f is File && _picture.hasMatch(f.path))
-      .toList();
-  for (final file in found) {
+  final found = await folder.list(recursive: true, followLinks: false).toList();
+  for (final entry in found) {
+    final picture = entry is File && _picture.hasMatch(entry.path);
+    final picked = entry is Directory && _pickerFolder.hasMatch(entry.path);
+    if (!picture && !picked) continue;
     try {
-      await file.delete();
+      await entry.delete(recursive: picked);
     } on FileSystemException {
       // Already gone.
     }

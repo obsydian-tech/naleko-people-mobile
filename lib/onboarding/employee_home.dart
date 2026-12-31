@@ -32,6 +32,12 @@ class EmployeeHome extends StatefulWidget {
   State<EmployeeHome> createState() => _EmployeeHomeState();
 }
 
+/// A sent ID the server does not list yet, per signed-in person: the number of
+/// ID files it listed before. Kept outside the screen, which is rebuilt when
+/// the person changes tabs. As on the web, it shows as With HR at once, so
+/// nobody is asked to send it twice.
+final _justSent = Expando<Map<String, int>>();
+
 class _EmployeeHomeState extends State<EmployeeHome> {
   MyOnboarding? _mine;
   Exception? _failed;
@@ -66,9 +72,24 @@ class _EmployeeHomeState extends State<EmployeeHome> {
     if (!mounted || ask != _asked) return;
     setState(() {
       _loading = false;
-      _mine = mine ?? _mine;
+      _mine = mine == null ? _mine : _withSent(mine);
       _failed = failed;
     });
+  }
+
+  Map<String, int> get _sent => _justSent[widget.auth] ??= {};
+
+  String get _person => widget.auth.user?.email ?? '';
+
+  /// The server's answer, with a just sent ID shown until the server has it.
+  MyOnboarding _withSent(MyOnboarding mine) {
+    final before = _sent[_person];
+    if (before == null || !mine.consented) return mine;
+    if (mine.idFiles > before) {
+      _sent.remove(_person);
+      return mine;
+    }
+    return mine.withId(IdState.withHr);
   }
 
   Future<void> _openNotice(Notice notice) async {
@@ -85,6 +106,9 @@ class _EmployeeHomeState extends State<EmployeeHome> {
   }
 
   Future<void> _openPhoto() async {
+    final before = _mine!.idFiles;
+    final sent = _sent;
+    final person = _person;
     await showAppSheet<void>(
       context,
       builder: (_) => IdPhotoSheet(
@@ -94,6 +118,7 @@ class _EmployeeHomeState extends State<EmployeeHome> {
         onPaused: _nowPaused,
         // Also when the panel was closed while the photo was still going.
         onSent: () {
+          sent[person] = before;
           if (mounted) _load();
         },
       ),

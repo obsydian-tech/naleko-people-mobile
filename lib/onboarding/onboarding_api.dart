@@ -44,6 +44,7 @@ class MyOnboarding {
     required this.notice,
     required this.consented,
     required this.id,
+    this.idFiles = 0,
   });
 
   final Notice notice;
@@ -52,6 +53,17 @@ class MyOnboarding {
   /// Only known once the notice is accepted: nothing about documents is asked
   /// before that (as on the web).
   final IdState? id;
+
+  /// How many ID files the server lists. It lists a new one only once it has
+  /// started reading it, a little after it arrived.
+  final int idFiles;
+
+  MyOnboarding withId(IdState id) => MyOnboarding(
+    notice: notice,
+    consented: consented,
+    id: id,
+    idFiles: idFiles,
+  );
 }
 
 /// The server said no, in words meant for the person.
@@ -101,10 +113,12 @@ class OnboardingApi {
       return MyOnboarding(notice: notice, consented: false, id: null);
     }
     final documents = await _call(() => client.getJson('/v1/me/documents'));
+    final list = documents['documents'] as List;
     return MyOnboarding(
       notice: notice,
       consented: true,
-      id: _idState(documents['documents'] as List),
+      id: _idState(list),
+      idFiles: _idFiles(list),
     );
   }
 
@@ -170,6 +184,13 @@ class OnboardingApi {
     final words = e.words;
     if (e.statusCode == 403 && words == 'Company paused') return const Paused();
     return words == null ? const NotReached() : Refused(words);
+  }
+
+  static int _idFiles(List documents) {
+    for (final d in documents) {
+      if (d['type'] == 'NATIONAL_ID') return (d['files'] as List?)?.length ?? 0;
+    }
+    return 0;
   }
 
   static IdState _idState(List documents) {
