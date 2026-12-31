@@ -211,7 +211,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Forgot password?'));
     await tester.pumpAndSettle();
-    expect(find.text('This is coming soon.'), findsOneWidget);
+    // The reset panel opens (NH-538); it must fit too.
+    expect(find.text('Reset password'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

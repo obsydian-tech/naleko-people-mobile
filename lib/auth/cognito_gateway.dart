@@ -32,6 +32,17 @@ abstract class CognitoGateway {
   /// Asks for fresh tokens. Throws [SignInFailure] when the refresh token no
   /// longer works (the session ran out) or there is no connection.
   Future<AuthTokens> refresh(String username, String refreshToken);
+
+  /// Asks for a 6-digit code by email. Null when the service took the request;
+  /// otherwise a problem name. The service's own message never leaves here.
+  Future<ResetProblem?> requestReset(String email);
+
+  /// Sets a new password with the emailed code. Null when it worked.
+  Future<ResetProblem?> confirmReset(
+    String email,
+    String code,
+    String newPassword,
+  );
 }
 
 class SrpCognitoGateway implements CognitoGateway {
@@ -83,6 +94,34 @@ class SrpCognitoGateway implements CognitoGateway {
     }
   }
 
+  @override
+  Future<ResetProblem?> requestReset(String email) async {
+    try {
+      await CognitoUser(email.trim(), _pool).forgotPassword();
+      return null;
+    } on CognitoClientException catch (e) {
+      return resetProblemForCode(e.code);
+    } catch (_) {
+      return ResetProblem.other;
+    }
+  }
+
+  @override
+  Future<ResetProblem?> confirmReset(
+    String email,
+    String code,
+    String newPassword,
+  ) async {
+    try {
+      await CognitoUser(email.trim(), _pool).confirmPassword(code, newPassword);
+      return null;
+    } on CognitoClientException catch (e) {
+      return resetProblemForCode(e.code);
+    } catch (_) {
+      return ResetProblem.other;
+    }
+  }
+
   AuthTokens _tokens(
     String username,
     CognitoUserSession? session, {
@@ -123,5 +162,27 @@ SignInProblem problemForCode(String? code, String? message) {
       return SignInProblem.setPassword;
     default:
       return SignInProblem.unknown;
+  }
+}
+
+/// Turns a service error code into a reset problem. An unknown email looks
+/// like a wrong code, so the answer never tells who has an account.
+ResetProblem resetProblemForCode(String? code) {
+  switch (code) {
+    case 'NetworkError':
+    case 'Unknown error':
+      return ResetProblem.offline;
+    case 'TooManyRequestsException':
+    case 'LimitExceededException':
+      return ResetProblem.tooMany;
+    case 'CodeMismatchException':
+    case 'UserNotFoundException':
+      return ResetProblem.wrongCode;
+    case 'ExpiredCodeException':
+      return ResetProblem.expired;
+    case 'InvalidPasswordException':
+      return ResetProblem.badPassword;
+    default:
+      return ResetProblem.other;
   }
 }

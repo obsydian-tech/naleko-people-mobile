@@ -136,6 +136,16 @@ class _Made implements CognitoGateway {
   }
 
   @override
+  Future<ResetProblem?> requestReset(String email) async => null;
+
+  @override
+  Future<ResetProblem?> confirmReset(
+    String email,
+    String code,
+    String newPassword,
+  ) async => null;
+
+  @override
   Future<AuthTokens> signIn(String email, String password) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (password == 'wrong') throw const SignInFailure(SignInProblem.wrong);
