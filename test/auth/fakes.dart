@@ -52,9 +52,15 @@ class FakeLock implements DeviceLock {
   bool opens;
   int asked = 0;
 
+  /// Set to hold the check open.
+  Future<bool>? answer;
+
+  @override
+  bool get isOn => true;
+
   @override
   Future<bool> unlock() async {
     asked++;
-    return opens;
+    return answer ?? opens;
   }
 }

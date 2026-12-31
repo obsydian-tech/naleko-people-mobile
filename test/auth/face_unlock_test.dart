@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:people_mobile/auth/auth_controller.dart';
@@ -38,11 +40,53 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> tapUnlock(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('face or fingerprint opens a kept session', (tester) async {
     keepSession();
     await open(tester);
+    expect(find.text('Welcome'), findsOneWidget);
+    expect(lock.asked, 0);
+    expect(gateway.refreshes, 0);
+    await tapUnlock(tester);
     expect(lock.asked, 1);
     expect(find.text('Nothing to do now'), findsOneWidget);
+  });
+
+  testWidgets('each phone names its own unlock', (tester) async {
+    keepSession();
+    for (final (platform, label) in [
+      (TargetPlatform.iOS, 'Face ID'),
+      (TargetPlatform.android, 'Fingerprint'),
+    ]) {
+      final auth = AuthController(gateway: gateway, store: store, lock: lock);
+      await tester.pumpWidget(
+        NalekoPeopleApp(
+          key: ValueKey(platform),
+          config: _config,
+          auth: auth,
+          platform: platform,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+    }
+  });
+
+  testWidgets('a panel says it is checking', (tester) async {
+    keepSession();
+    final answer = Completer<bool>();
+    lock.answer = answer.future;
+    await open(tester);
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pump();
+    expect(find.text("Checking it's you"), findsOneWidget);
+    answer.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text("Checking it's you"), findsNothing);
   });
 
   testWidgets('if it fails the password screen shows and nothing is renewed', (
@@ -51,8 +95,20 @@ void main() {
     keepSession();
     lock.opens = false;
     await open(tester);
+    await tapUnlock(tester);
     expect(find.byKey(const Key('password')), findsOneWidget);
     expect(find.byKey(const Key('problem')), findsNothing);
+    expect(gateway.refreshes, 0);
+    expect(store.saved, isNotNull);
+  });
+
+  testWidgets('"Use password" shows the password screen', (tester) async {
+    keepSession();
+    await open(tester);
+    await tester.tap(find.text('Use password'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('password')), findsOneWidget);
+    expect(lock.asked, 0);
     expect(gateway.refreshes, 0);
     expect(store.saved, isNotNull);
   });
@@ -61,6 +117,7 @@ void main() {
     keepSession();
     lock.opens = false;
     await open(tester);
+    await tapUnlock(tester);
     await tester.enterText(find.byKey(const Key('email')), 'test@example.com');
     await tester.enterText(find.byKey(const Key('password')), 'pw');
     await tester.tap(find.byKey(const Key('sign-in')));

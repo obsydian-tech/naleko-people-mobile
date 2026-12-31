@@ -5,6 +5,7 @@ import 'package:people_mobile/auth/auth_controller.dart';
 import 'package:people_mobile/auth/auth_words.dart';
 import 'package:people_mobile/auth/cognito_gateway.dart';
 import 'package:people_mobile/auth/session_store.dart';
+import 'package:people_mobile/device/lock.dart';
 import 'package:people_mobile/auth/signed_in_user.dart';
 
 import 'fakes.dart';
@@ -18,8 +19,12 @@ void main() {
     Duration life = const Duration(hours: 1),
   }) => fakeIdToken(groups: groups, tenantId: tenant, expires: now.add(life));
 
-  AuthController make(FakeGateway g, MemorySessionStore s) =>
-      AuthController(gateway: g, store: s, clock: () => now);
+  AuthController make(FakeGateway g, MemorySessionStore s) => AuthController(
+    gateway: g,
+    store: s,
+    clock: () => now,
+    lock: const NoLock(),
+  );
 
   test('an employee signs in and lands as employee; only the refresh token is kept', () async {
     final store = MemorySessionStore();
@@ -200,6 +205,7 @@ void raceTests() {
       gateway: FakeGateway(tok(const Duration(hours: 1))),
       store: _ThrowingStore(),
       clock: () => now,
+      lock: const NoLock(),
     );
     await auth.restore();
     expect(auth.status, AuthStatus.signedOut);
@@ -210,6 +216,7 @@ void raceTests() {
       gateway: FakeGateway(tok(const Duration(hours: 1))),
       store: _ThrowingStore(),
       clock: () => now,
+      lock: const NoLock(),
     );
     await auth.signIn('a@b.co', 'pw');
     expect(auth.status, AuthStatus.signedOut);
@@ -223,7 +230,12 @@ void raceTests() {
     test('renewal answered with $p keeps the person signed in', () async {
       final g = FakeGateway(tok(const Duration(seconds: 30)));
       final store = MemorySessionStore();
-      final auth = AuthController(gateway: g, store: store, clock: () => now);
+      final auth = AuthController(
+        gateway: g,
+        store: store,
+        clock: () => now,
+        lock: const NoLock(),
+      );
       await auth.signIn('a@b.co', 'pw');
       g.refreshFails = p;
       await auth.idToken();
@@ -237,7 +249,12 @@ void raceTests() {
       final store = MemorySessionStore()
         ..saved = const SavedSession(username: 'u', refreshToken: 'r0');
       final g = FakeGateway(tok(const Duration(hours: 1)))..refreshFails = p;
-      final auth = AuthController(gateway: g, store: store, clock: () => now);
+      final auth = AuthController(
+        gateway: g,
+        store: store,
+        clock: () => now,
+        lock: const NoLock(),
+      );
       await auth.restore();
       expect(auth.status, AuthStatus.signedOut);
       expect(store.saved, isNotNull);
@@ -247,7 +264,12 @@ void raceTests() {
   test('signing out while a renewal runs is not undone', () async {
     final g = _SlowGateway(tok(const Duration(seconds: 30)));
     final store = MemorySessionStore();
-    final auth = AuthController(gateway: g, store: store, clock: () => now);
+    final auth = AuthController(
+      gateway: g,
+      store: store,
+      clock: () => now,
+      lock: const NoLock(),
+    );
     await auth.signIn('a@b.co', 'pw');
     final pending = auth.idToken();
     await Future<void>.delayed(Duration.zero);
@@ -263,7 +285,12 @@ void raceTests() {
     () async {
       final g = _SlowGateway(tok(const Duration(seconds: 30)));
       final store = MemorySessionStore();
-      final auth = AuthController(gateway: g, store: store, clock: () => now);
+      final auth = AuthController(
+        gateway: g,
+        store: store,
+        clock: () => now,
+        lock: const NoLock(),
+      );
       await auth.signIn('a@b.co', 'pw');
       final pending = auth.idToken();
       await Future<void>.delayed(Duration.zero);

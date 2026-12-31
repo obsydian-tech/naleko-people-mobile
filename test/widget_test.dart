@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:people_mobile/auth/auth_controller.dart';
 import 'package:people_mobile/auth/auth_words.dart';
 import 'package:people_mobile/auth/session_store.dart';
+import 'package:people_mobile/device/lock.dart';
 import 'package:people_mobile/config/app_config.dart';
 import 'package:people_mobile/main.dart';
 
@@ -23,7 +24,11 @@ void main() {
     List<String> groups = const ['employee'],
   }) async {
     final g = FakeGateway(fakeIdToken(groups: groups, expires: expires));
-    final auth = AuthController(gateway: g, store: MemorySessionStore());
+    final auth = AuthController(
+      gateway: g,
+      store: MemorySessionStore(),
+      lock: const NoLock(),
+    );
     await tester.pumpWidget(NalekoPeopleApp(config: _config, auth: auth));
     await tester.pumpAndSettle();
     return (auth, g);

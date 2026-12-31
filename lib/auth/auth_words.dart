@@ -38,5 +38,10 @@ const appWords = (
   email: 'Email',
   password: 'Password',
   signOut: 'Sign out',
+  welcome: 'Welcome',
+  faceId: 'Face ID',
+  fingerprint: 'Fingerprint',
+  usePassword: 'Use password',
+  checking: "Checking it's you",
   missingConfig: 'This build has no test system address yet.',
 );

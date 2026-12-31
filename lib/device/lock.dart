@@ -3,6 +3,9 @@ import 'package:local_auth/local_auth.dart';
 /// The lock on this phone in front of a kept session (NH-523). It only guards
 /// the app on the phone; the server still checks every request.
 abstract class DeviceLock {
+  /// False when there is nothing to ask (the web build).
+  bool get isOn;
+
   /// True when the kept session may be opened. Never throws.
   Future<bool> unlock();
 }
@@ -10,6 +13,9 @@ abstract class DeviceLock {
 /// No lock: the web build (used for development) and tests.
 class NoLock implements DeviceLock {
   const NoLock();
+
+  @override
+  bool get isOn => false;
 
   @override
   Future<bool> unlock() async => true;
@@ -24,6 +30,9 @@ class BiometricLock implements DeviceLock {
   final LocalAuthentication _auth;
 
   static const reason = 'Open Naleko People';
+
+  @override
+  bool get isOn => true;
 
   @override
   Future<bool> unlock() async {

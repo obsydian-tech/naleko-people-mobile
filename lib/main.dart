@@ -9,6 +9,7 @@ import 'config/app_config.dart';
 import 'device/lock.dart';
 import 'screens/home_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'screens/unlock_screen.dart';
 import 'ui/theme.dart';
 
 void main() {
@@ -87,6 +88,7 @@ class _AuthGateState extends State<AuthGate> {
         AuthStatus.starting => const Scaffold(
           body: Center(child: CircularProgressIndicator()),
         ),
+        AuthStatus.locked => UnlockScreen(auth: widget.auth),
         AuthStatus.signedOut => SignInScreen(auth: widget.auth),
         AuthStatus.signedIn => HomeScreen(auth: widget.auth),
       },
