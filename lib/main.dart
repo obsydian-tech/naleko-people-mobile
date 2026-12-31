@@ -7,6 +7,7 @@ import 'auth/session_store.dart';
 import 'config/app_config.dart';
 import 'screens/home_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'ui/theme.dart';
 
 void main() {
   final config = AppConfig.fromEnvironment();
@@ -27,12 +28,20 @@ void main() {
 }
 
 class NalekoPeopleApp extends StatelessWidget {
-  const NalekoPeopleApp({super.key, required this.config, this.auth});
+  const NalekoPeopleApp({
+    super.key,
+    required this.config,
+    this.auth,
+    this.platform,
+  });
 
   final AppConfig config;
 
   /// Null only when the build has no test system addresses.
   final AuthController? auth;
+
+  /// Only tests set this, to see the other phone's look.
+  final TargetPlatform? platform;
 
   static const name = 'Naleko People';
 
@@ -41,8 +50,8 @@ class NalekoPeopleApp extends StatelessWidget {
     return MaterialApp(
       title: name,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(),
-      darkTheme: ThemeData(brightness: Brightness.dark),
+      theme: buildAppTheme(brightness: Brightness.light, platform: platform),
+      darkTheme: buildAppTheme(brightness: Brightness.dark, platform: platform),
       home: auth == null
           ? MissingConfigScreen(missing: config.missing)
           : AuthGate(auth: auth!),

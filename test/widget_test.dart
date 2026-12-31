@@ -62,7 +62,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'pw');
     await tester.tap(find.byKey(const Key('sign-in')));
     await tester.pumpAndSettle();
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Nothing to do now'), findsOneWidget);
+    await tester.tap(find.text('Me').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sign-out')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sign-in')), findsOneWidget);
@@ -74,7 +76,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'pw');
     await tester.tap(find.byKey(const Key('sign-in')));
     await tester.pumpAndSettle();
-    expect(find.text('HR'), findsOneWidget);
+    expect(find.text('HR'), findsWidgets);
   });
 
   testWidgets('a wrong password shows the web words', (tester) async {

@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_words.dart';
 import '../auth/signed_in_user.dart';
+import '../ui/shell.dart';
 
-/// Placeholder home, one per role. Later cards fill them in.
+/// The signed-in frame, one per role: the bottom tabs, opening on Home.
+/// Later cards fill the tabs.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.auth});
 
@@ -13,21 +15,11 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = auth.user!;
-    final isHr = user.role == AppRole.hr;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isHr ? 'HR' : 'Home', key: const Key('home-title')),
-        actions: [
-          TextButton(
-            key: const Key('sign-out'),
-            onPressed: auth.signOut,
-            child: Text(appWords.signOut),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(child: Text(user.email, key: const Key('home-email'))),
-      ),
+    return AppShell(
+      homeTitle: user.role == AppRole.hr ? 'HR' : 'Home',
+      email: user.email,
+      onSignOut: auth.signOut,
+      signOutLabel: appWords.signOut,
     );
   }
 }
