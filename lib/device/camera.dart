@@ -47,17 +47,8 @@ class PhoneCamera implements Camera {
       if (e.code == 'camera_access_denied') throw CameraRefused();
       rethrow;
     } finally {
-      await _delete(picked);
+      await deleteFile(picked);
       await sweep();
-    }
-  }
-
-  Future<void> _delete(String? path) async {
-    if (kIsWeb || path == null) return;
-    try {
-      await File(path).delete();
-    } catch (_) {
-      // Already gone.
     }
   }
 
@@ -73,6 +64,16 @@ class PhoneCamera implements Camera {
     } catch (_) {
       // Tidying up must never stop the person.
     }
+  }
+}
+
+/// Deletes one copy the phone made for the app.
+Future<void> deleteFile(String? path) async {
+  if (kIsWeb || path == null || path.isEmpty) return;
+  try {
+    await File(path).delete();
+  } catch (_) {
+    // Already gone.
   }
 }
 

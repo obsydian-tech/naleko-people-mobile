@@ -42,6 +42,9 @@ dependencies:
   image: ^4.15.1
   path_provider: ^2.1.7
   local_auth: ^3.0.4
+  camera: ^0.12.2
+  file_selector: ^1.1.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
