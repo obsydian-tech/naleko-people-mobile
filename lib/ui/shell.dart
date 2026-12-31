@@ -14,7 +14,21 @@ const appTabs = [
 /// The frame every signed-in screen sits in: the screen, and the bottom tabs.
 /// Opens on an empty Home. Later cards fill the tabs.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({
+    super.key,
+    this.homeTitle = 'Home',
+    this.email,
+    this.onSignOut,
+    this.signOutLabel = 'Sign out',
+  });
+
+  /// Title of the first tab ("HR" for HR staff).
+  final String homeTitle;
+
+  /// Shown on the Me tab, with the sign-out row under it.
+  final String? email;
+  final VoidCallback? onSignOut;
+  final String signOutLabel;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -27,10 +41,31 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final cupertino = context.isCupertinoLook;
     final pages = <Widget>[
-      const _HomeTab(),
-      const AppPage(
+      _HomeTab(title: widget.homeTitle),
+      AppPage(
         title: 'Me',
-        children: [_Empty('Your details will be here.')],
+        children: [
+          if (widget.email != null)
+            Text(
+              widget.email!,
+              key: const Key('home-email'),
+              style: AppText.body(context),
+            ),
+          const _Empty('Your details will be here.'),
+          if (widget.onSignOut != null)
+            AppList(
+              children: [
+                KeyedSubtree(
+                  key: const Key('sign-out'),
+                  child: AppListItem(
+                    title: widget.signOutLabel,
+                    icon: Icons.logout,
+                    onTap: widget.onSignOut,
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
       const AppPage(
         title: 'Help',
@@ -63,12 +98,14 @@ class _AppShellState extends State<AppShell> {
 }
 
 class _HomeTab extends StatelessWidget {
-  const _HomeTab();
+  const _HomeTab({required this.title});
+
+  final String title;
 
   @override
   Widget build(BuildContext context) {
     return AppPage(
-      title: 'Home',
+      title: title,
       children: [
         NowCard(
           title: 'Nothing to do now',

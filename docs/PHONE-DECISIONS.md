@@ -6,5 +6,11 @@ Newest at the bottom. Iggie can change any of them.
 | Date | Card | Decision | Why |
 |---|---|---|---|
 | 2026-12-31 | NH-531 | Skeleton uses `--dart-define` for addresses and a single `ApiClient`; sign-in library chosen: SRP via `amazon_cognito_identity_dart_2` (added in NH-522). | See docs/CHOICES.md. |
+| 2026-12-31 | NH-522 | Sign-in words are the web's own, copied exactly (lib/auth/auth_words.dart). | Matches the web; Iggie approved them there. |
+| 2026-12-31 | NH-522 | New words: "You were signed out. Sign in again." (session ran out); button "Sign in"; "Sign out"; fields "Email", "Password". | Short, plain. |
+| 2026-12-31 | NH-522 | Forgot password is out of NH-522. | Keeps the card medium; a later card can add it. |
+| 2026-12-31 | NH-522 | A person in two companies, or in none, is refused with "This account can't use Naleko People yet. Ask your HR team." | The server leaves tenant_id out for them; no way to choose yet. |
+| 2026-12-31 | NH-522 | admin-only and manager logins are refused for now. | Only HR staff and employees have a home in milestone 1. |
+| 2026-12-31 | NH-522 | Both network failure codes the library gives (NetworkError, Unknown error) show the no-connection words. | The library names every network failure one of the two. |
 | 2026-12-31 | NH-521 | Home words kept from the approved prototype: "Nothing to do now", button "Ask HR", tabs "Home", "Me", "Help". Placeholder lines on Me and Help are draft. | Prototype wording; Iggie can change it. |
 | 2026-12-31 | NH-521 | Tab names stop growing at 1.3 times text size so three tabs always fit; all other text follows the phone's size. | Tabs overflowed at the largest size in a test. |
