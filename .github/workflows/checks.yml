@@ -38,8 +38,31 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  changes:
+    name: Did iPhone files change?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- ios pubspec.yaml pubspec.lock .github/workflows/checks.yml 2>/dev/null; then
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          fi
+
   iphone:
     name: iPhone build (unsigned)
+    needs: changes
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.ios == 'true'
     runs-on: macos-26
     timeout-minutes: 30
     steps:
