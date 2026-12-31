@@ -6,7 +6,9 @@ import 'package:phone_parts/phone_parts.dart';
 import 'auth/auth_controller.dart';
 import 'auth/auth_words.dart';
 import 'auth/cognito_gateway.dart';
+import 'api/api_client.dart';
 import 'auth/session_store.dart';
+import 'company_colour.dart';
 import 'config/app_config.dart';
 import 'device/camera.dart';
 import 'device/files.dart';
@@ -51,9 +53,13 @@ class NalekoPeopleApp extends StatefulWidget {
     this.viewfinder,
     this.files,
     this.look,
+    this.companyColour,
   });
 
   final AppConfig config;
+
+  /// Only tests set this: what the server says about the company's colour.
+  final ColourFetch? companyColour;
 
   /// Light or dark. Null (tests): follows the phone, and nothing is kept.
   final LookController? look;
@@ -83,6 +89,7 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
   late final _look = widget.look ?? LookController();
   final _routes = _Routes();
   var _wasSignedIn = false;
+  CompanyColour? _colour;
 
   AuthController? get auth => widget.auth;
 
@@ -92,13 +99,26 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
     // Registered before MaterialApp's own observer, so the back button can be
     // swallowed while locked.
     WidgetsBinding.instance.addObserver(this);
+    final auth = this.auth;
     auth?.addListener(_onAuth);
+    if (auth != null) {
+      _colour = CompanyColour(
+        auth: auth,
+        store: auth.store,
+        fetch:
+            widget.companyColour ??
+            fetchCompanyColour(
+              ApiClient(config: widget.config, tokenProvider: auth.idToken),
+            ),
+      );
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     auth?.removeListener(_onAuth);
+    _colour?.dispose();
     super.dispose();
   }
 
@@ -124,6 +144,7 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
         state == AppLifecycleState.resumed) {
       auth?.appReturned();
     }
+    if (state == AppLifecycleState.resumed) _colour?.appReturned();
   }
 
   @override
@@ -153,12 +174,20 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _look,
-    builder: (context, mode, _) => _app(mode),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_look, ?_colour]),
+    builder: (context, _) => _app(_look.value),
   );
 
   Widget _app(ThemeMode mode) {
+    final accent = _colour?.colour ?? AppColors.defaultAccent;
+    final features =
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures;
+    // The change fades like any theme change; nothing moves when the phone
+    // asks for less movement.
+    final fade = features.disableAnimations || features.reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
     final platform = widget.platform;
     final auth = this.auth;
     return MaterialApp(
@@ -168,14 +197,24 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
       title: NalekoPeopleApp.name,
       themeMode: mode,
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(brightness: Brightness.light, platform: platform),
-      darkTheme: buildAppTheme(brightness: Brightness.dark, platform: platform),
+      themeAnimationDuration: fade,
+      theme: buildAppTheme(
+        brightness: Brightness.light,
+        accent: accent,
+        platform: platform,
+      ),
+      darkTheme: buildAppTheme(
+        brightness: Brightness.dark,
+        accent: accent,
+        platform: platform,
+      ),
       home: auth == null
           ? MissingConfigScreen(missing: widget.config.missing)
           : AuthGate(
               auth: auth,
               look: _look,
               config: widget.config,
+              onOpened: _colour?.opened,
               api: widget.onboardingApi,
               hrApi: widget.hrApi,
               camera: widget.camera,
@@ -221,6 +260,7 @@ class AuthGate extends StatefulWidget {
     required this.auth,
     required this.config,
     required this.look,
+    this.onOpened,
     this.api,
     this.hrApi,
     this.camera,
@@ -231,6 +271,9 @@ class AuthGate extends StatefulWidget {
   final AuthController auth;
   final AppConfig config;
   final LookController look;
+
+  /// Called once the opening circles have finished their movement.
+  final VoidCallback? onOpened;
   final OnboardingApi? api;
   final HrDocumentsApi? hrApi;
   final Camera? camera;
@@ -266,7 +309,10 @@ class _AuthGateState extends State<AuthGate> {
     if (!_played || widget.auth.status == AuthStatus.starting) {
       return SplashScreen(
         key: const ValueKey('opening'),
-        onPlayed: () => setState(() => _played = true),
+        onPlayed: () {
+          setState(() => _played = true);
+          widget.onOpened?.call();
+        },
       );
     }
     if (widget.auth.status == AuthStatus.locked) {

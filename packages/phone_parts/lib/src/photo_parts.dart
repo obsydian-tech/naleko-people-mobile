@@ -555,7 +555,7 @@ class SendingView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 18,
         children: [
-          AppSpinner(size: 96, color: context.colors.accent),
+          AppSpinner(size: 96, color: context.colors.accentInk),
           Text(label, style: AppText.heading(context)),
         ],
       ),
@@ -572,8 +572,7 @@ class BigTick extends StatefulWidget {
   State<BigTick> createState() => _BigTickState();
 }
 
-class _BigTickState extends State<BigTick>
-    with SingleTickerProviderStateMixin {
+class _BigTickState extends State<BigTick> with SingleTickerProviderStateMixin {
   late final _pop = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 600),
