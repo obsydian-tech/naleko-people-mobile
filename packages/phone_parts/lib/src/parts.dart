@@ -1035,10 +1035,29 @@ class AppField extends StatefulWidget {
     this.action,
     this.autofillHints,
     this.onSubmitted,
+    this.error,
+    this.inputFormatters,
+    this.onToggleObscure,
+    this.revealLabel,
+    this.hideLabel,
+    this.help,
   });
 
   final String label;
   final TextEditingController controller;
+
+  /// Stands under the field in the warning colour and is read out.
+  final String? error;
+
+  /// A line of help under the field, above any error.
+  final String? help;
+  final List<TextInputFormatter>? inputFormatters;
+
+  /// When set, an eye button shows at the end of the field. [obscure] says
+  /// whether the words are hidden now; the one who owns it changes it.
+  final VoidCallback? onToggleObscure;
+  final String? revealLabel;
+  final String? hideLabel;
 
   /// For tests: the key of the text field itself.
   final Key? fieldKey;
@@ -1066,7 +1085,8 @@ class _AppFieldState extends State<AppField> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final style = AppText.body(context);
-    return MergeSemantics(
+    final toggle = widget.onToggleObscure;
+    final field = MergeSemantics(
       child: Semantics(
         label: widget.label,
         child: ListenableBuilder(
@@ -1090,6 +1110,7 @@ class _AppFieldState extends State<AppField> {
             keyboardType: widget.keyboardType,
             textInputAction: widget.action,
             autofillHints: widget.autofillHints,
+            inputFormatters: widget.inputFormatters,
             onSubmitted: widget.onSubmitted,
             autocorrect: false,
             enableSuggestions: false,
@@ -1106,9 +1127,11 @@ class _AppFieldState extends State<AppField> {
               fillColor: c.card,
               hoverColor: c.card,
               constraints: const BoxConstraints(minHeight: 54),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 15.5,
+              contentPadding: EdgeInsets.only(
+                left: 16,
+                right: toggle == null ? 16 : 52,
+                top: 15.5,
+                bottom: 15.5,
               ),
               border: OutlineInputBorder(
                 gapPadding: 0,
@@ -1119,6 +1142,52 @@ class _AppFieldState extends State<AppField> {
           ),
         ),
       ),
+    );
+    final help = widget.help;
+    final error = widget.error;
+    if (toggle == null && help == null && error == null) return field;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [
+        if (toggle == null)
+          field
+        else
+          Stack(
+            alignment: Alignment.centerRight,
+            children: [
+              field,
+              Pressable(
+                onTap: toggle,
+                radius: 16,
+                semanticLabel: widget.obscure
+                    ? (widget.revealLabel ?? 'Show')
+                    : (widget.hideLabel ?? 'Hide'),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Icon(
+                    widget.obscure ? AppIcons.eye : AppIcons.eyeOff,
+                    size: 22,
+                    color: c.subtle,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        if (help != null)
+          Text(help, style: AppText.small(context).copyWith(color: c.subtle)),
+        if (error != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              error,
+              style: AppText.body(context)
+                  .copyWith(fontSize: 15, color: c.warn),
+            ),
+          ),
+      ],
     );
   }
 }
