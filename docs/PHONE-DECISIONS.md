@@ -50,3 +50,8 @@ Newest at the bottom. Iggie can change any of them.
 | 2026-12-31 | NH-526 | Face or fingerprint is asked every time Check is tapped. A phone with none set up cannot open an ID. | Iggie, 31 December. |
 | 2026-12-31 | NH-526 | The document address is `DOCUMENT_API_BASE_URL`. A build without it still starts; only HR's Home says it cannot open documents. | Employees never use it. |
 | 2026-12-31 | NH-526 | New words: "This picture could not be shown." HR cannot decide on a PDF or a picture that will not draw. | HR never accepts a document they have not seen. |
+| 2026-12-31 | NH-538 | Step 2 of forgot password uses the web's words, because the prototype draws step 1 only. | Prototype has none. |
+| 2026-12-31 | NH-538 | The new password is typed once, with an eye button, as on the web. | Web does the same. |
+| 2026-12-31 | NH-538 | After the change the person signs in themselves. The session saved on this phone is removed. | As the web; an old session must not come back by Face ID. |
+| 2026-12-31 | NH-538 | "Too many attempts" is shown, as on the web. | Hiding it leaves a real person waiting for an email that never comes. |
+| 2026-12-31 | NH-538 | New words for the screen reader only: "Show password", "Hide password" on the eye button. | The web's eye has no words to copy. Rule 7a; Iggie can change them. |

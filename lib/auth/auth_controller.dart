@@ -152,9 +152,50 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// The phone's clock, so a screen counts time the same way the tests do.
+  DateTime get now => _clock();
+
+  /// How long a call to the sign-in service may take before the person is
+  /// told there is no connection. The library has no limit of its own.
+  static const resetTimeout = Duration(seconds: 20);
+
+  /// Asks for a code. Null means "step 2 may open": every answer but no
+  /// connection and too many tries looks the same, so no one learns who has
+  /// an account (NH-538).
+  Future<ResetProblem?> requestReset(String email) async {
+    final ResetProblem? problem;
+    try {
+      problem = await gateway
+          .requestReset(email)
+          .timeout(resetTimeout, onTimeout: () => ResetProblem.offline);
+    } catch (_) {
+      return ResetProblem.offline;
+    }
+    if (problem == ResetProblem.offline || problem == ResetProblem.tooMany) {
+      return problem;
+    }
+    return null;
+  }
+
+  /// Sets the new password. On success the session kept on this phone is
+  /// removed, even when the answer comes after the screen gave up waiting.
+  Future<ResetProblem?> confirmReset(
+    String email,
+    String code,
+    String newPassword,
+  ) {
+    final done = gateway.confirmReset(email, code, newPassword).then((p) async {
+      if (p == null && _tokens == null) await _clearQuietly();
+      return p;
+    });
+    return done
+        .timeout(resetTimeout, onTimeout: () => ResetProblem.offline)
+        .catchError((_) => ResetProblem.other);
+  }
+
   Future<void> signIn(String email, String password) async {
     if (_busy) return;
-    if (!_looksLikeEmail(email)) {
+    if (!looksLikeEmail(email)) {
       _fail(SignInProblem.badEmail);
       return;
     }
@@ -280,6 +321,6 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  static bool _looksLikeEmail(String value) =>
+  static bool looksLikeEmail(String value) =>
       RegExp(r'^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$').hasMatch(value.trim());
 }

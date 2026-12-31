@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:people_mobile/auth/auth_words.dart';
@@ -27,6 +28,41 @@ class FakeGateway implements CognitoGateway {
   int signIns = 0;
   int refreshes = 0;
   String? lastPassword;
+
+  // Password reset (NH-538).
+  ResetProblem? requestFails;
+  ResetProblem? confirmFails;
+  int requests = 0;
+  int confirms = 0;
+  String? lastResetEmail;
+  String? lastCode;
+  String? lastNewPassword;
+
+  /// Set to make a call wait; completing it answers the call.
+  Completer<ResetProblem?>? requestHold;
+  Completer<ResetProblem?>? confirmHold;
+
+  @override
+  Future<ResetProblem?> requestReset(String email) async {
+    requests++;
+    lastResetEmail = email;
+    if (requestHold != null) return requestHold!.future;
+    return requestFails;
+  }
+
+  @override
+  Future<ResetProblem?> confirmReset(
+    String email,
+    String code,
+    String newPassword,
+  ) async {
+    confirms++;
+    lastResetEmail = email;
+    lastCode = code;
+    lastNewPassword = newPassword;
+    if (confirmHold != null) return confirmHold!.future;
+    return confirmFails;
+  }
 
   @override
   Future<AuthTokens> signIn(String email, String password) async {

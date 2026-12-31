@@ -3,6 +3,7 @@ import 'package:phone_parts/phone_parts.dart';
 
 import '../auth/auth_controller.dart';
 import '../auth/auth_words.dart';
+import 'forgot_password_panel.dart';
 import 'welcome_layout.dart';
 
 /// Email, password and Sign in.
@@ -18,15 +19,62 @@ class SignInScreen extends StatefulWidget {
 class _SignInScreenState extends State<SignInScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _reset = ResetMemory();
+  final _resetBusy = ValueNotifier<bool>(false);
+
+  /// "Your password is changed..." until the person types or signs in.
+  bool _changed = false;
+  String _changedEmail = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _email.addListener(_typed);
+    _password.addListener(_typed);
+  }
+
+  void _typed() {
+    if (!_changed) return;
+    if (_password.text.isNotEmpty || _email.text != _changedEmail) {
+      setState(() => _changed = false);
+    }
+  }
+
+  Future<void> _forgot() async {
+    final typed = _email.text.trim();
+    final codeStep = _reset.opensCodeStep(typed, widget.auth.now);
+    final email = await showAppSheet<String>(
+      context,
+      locked: _resetBusy,
+      builder: (_) => ForgotPasswordPanel(
+        auth: widget.auth,
+        memory: _reset,
+        email: typed,
+        codeStep: codeStep,
+        locked: _resetBusy,
+      ),
+    );
+    if (email == null || !mounted) return;
+    _password.clear();
+    _email.text = email;
+    setState(() {
+      _changed = true;
+      _changedEmail = email;
+    });
+  }
 
   @override
   void dispose() {
+    _resetBusy.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
   }
 
-  void _submit() => widget.auth.signIn(_email.text, _password.text);
+  void _submit() {
+    if (_changed) setState(() => _changed = false);
+    widget.auth.signIn(_email.text, _password.text);
+  }
 
   @override
   Widget build(BuildContext context) => WelcomeLayout(
@@ -64,6 +112,16 @@ class _SignInScreenState extends State<SignInScreen> {
             autofillHints: const [AutofillHints.password],
             onSubmitted: (_) => _submit(),
           ),
+          if (_changed && problem == null)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                resetWords.changed,
+                key: const Key('password-changed'),
+                style: AppText.body(context)
+                    .copyWith(fontSize: 15, color: context.colors.subtle),
+              ),
+            ),
           if (problem != null)
             Semantics(
               liveRegion: true,
@@ -89,10 +147,7 @@ class _SignInScreenState extends State<SignInScreen> {
             busy: busy,
             onPressed: _submit,
           ),
-          QuietLink(
-            label: appWords.forgotPassword,
-            onTap: () => showComingSoon(context, appWords.resetPassword),
-          ),
+          QuietLink(label: appWords.forgotPassword, onTap: _forgot),
         ],
       ),
     );
