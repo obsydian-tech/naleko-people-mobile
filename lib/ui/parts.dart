@@ -689,7 +689,7 @@ class AppListItem extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: AppText.label(context)),
+                  Text(title, style: AppText.strong(context)),
                   if (subtitle != null)
                     Text(subtitle!, style: AppText.small(context)),
                 ],
@@ -933,6 +933,7 @@ class _AppFieldState extends State<AppField> {
                 vertical: 15.5,
               ),
               border: OutlineInputBorder(
+                gapPadding: 0,
                 borderRadius: BorderRadius.circular(16),
                 borderSide: BorderSide.none,
               ),
@@ -1071,12 +1072,7 @@ class AppSegments<T> extends StatelessWidget {
                   constraints: const BoxConstraints(minHeight: 44),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    // Dark cards are darker than the track, so lift it.
-                    color: key != chosen
-                        ? c.card.withValues(alpha: 0)
-                        : Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF636366)
-                        : c.card,
+                    color: key == chosen ? c.card : c.card.withValues(alpha: 0),
                     borderRadius: BorderRadius.circular(10),
                     boxShadow: [
                       if (key == chosen)
@@ -1090,7 +1086,7 @@ class AppSegments<T> extends StatelessWidget {
                   child: Text(
                     value,
                     textAlign: TextAlign.center,
-                    style: AppText.label(context).copyWith(fontSize: 14),
+                    style: AppText.strong(context).copyWith(fontSize: 14),
                   ),
                 ),
               ),

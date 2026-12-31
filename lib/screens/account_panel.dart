@@ -48,7 +48,7 @@ class _AccountPanelState extends State<AccountPanel>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (user.fullName.isNotEmpty)
-                      Text(user.fullName, style: AppText.label(context)),
+                      Text(user.fullName, style: AppText.strong(context)),
                     Text(
                       user.email,
                       key: const Key('home-email'),
