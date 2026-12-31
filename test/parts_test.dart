@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:people_mobile/ui/parts.dart';
-import 'package:people_mobile/ui/photo_parts.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 import 'ui_test.dart' show open, shell;
 

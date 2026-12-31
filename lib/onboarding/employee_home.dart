@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 import '../auth/auth_controller.dart';
 import '../auth/auth_words.dart';
@@ -6,9 +7,6 @@ import '../device/camera.dart';
 import '../device/files.dart';
 import '../device/viewfinder.dart';
 import '../screens/camera_screen.dart';
-import '../ui/icons.dart';
-import '../ui/parts.dart';
-import '../ui/theme.dart';
 import 'consent_screen.dart';
 import 'id_check_screen.dart';
 import 'onboarding_api.dart';

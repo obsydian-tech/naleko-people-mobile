@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 import '../api/api_client.dart';
 import '../auth/auth_controller.dart';
@@ -13,21 +14,17 @@ import '../config/app_config.dart';
 import '../device/lock.dart';
 import '../main.dart';
 import '../onboarding/onboarding_api.dart';
-import '../ui/brand.dart';
-import '../ui/icons.dart';
-import '../ui/look.dart';
-import '../ui/parts.dart';
-import '../ui/photo_parts.dart';
-import '../ui/theme.dart';
+import 'parts_gallery.dart';
+import '../look.dart';
 
 /// For looking at the app next to the prototype. Its own start file, so none of
 /// it is in the real app:
 ///
 ///   flutter run -d chrome -t lib/dev/gallery.dart
 ///
-/// In the address: ?show=app|parts|camera|check|sending|sent, os=ios|android,
-/// look=light|dark, role=employee|hr,
-/// kept=yes for the Face ID screen. Everything here is made up.
+/// In the address: ?show=app or a page in parts_gallery.dart, os=ios|android,
+/// look=light|dark, role=employee|hr, kept=yes for the Face ID screen.
+/// Everything here is made up.
 void main() {
   final q = Uri.base.queryParameters;
   final platform = q['os'] == 'android'
@@ -73,7 +70,7 @@ void main() {
       themeMode: mode,
       theme: buildAppTheme(brightness: Brightness.light, platform: platform),
       darkTheme: buildAppTheme(brightness: Brightness.dark, platform: platform),
-      home: Scaffold(body: _Show(show)),
+      home: PartsPage(show),
     ),
   );
 }
@@ -145,119 +142,4 @@ class _Made implements CognitoGateway {
   @override
   Future<AuthTokens> refresh(String username, String refreshToken) async =>
       _tokens;
-}
-
-class _Show extends StatelessWidget {
-  const _Show(this.what);
-
-  final String what;
-
-  @override
-  Widget build(BuildContext context) => switch (what) {
-    'camera' => CameraLayout(
-      title: 'ID card',
-      hint: 'Fit all four corners',
-      chooseLabel: 'Choose a file',
-      shutterLabel: 'Take photo',
-      closeLabel: 'Close',
-      onClose: () {},
-      onChoose: () {},
-      onShoot: () {},
-    ),
-    'check' => const AppPage(
-      title: null,
-      children: [
-        CheckList(
-          rows: [
-            CheckRow('Light enough', ok: true),
-            CheckRow('Blurred', ok: false),
-          ],
-        ),
-      ],
-    ),
-    'sending' => const SendingView(label: 'Sending'),
-    'sent' => SentView(
-      title: 'Sent',
-      line: 'HR will check it.',
-      buttonLabel: 'Done',
-      onDone: () {},
-    ),
-    _ => const _Parts(),
-  };
-}
-
-class _Parts extends StatefulWidget {
-  const _Parts();
-
-  @override
-  State<_Parts> createState() => _PartsState();
-}
-
-class _PartsState extends State<_Parts> {
-  final _field = TextEditingController();
-  bool _ticked = true;
-  int _choice = 0;
-
-  @override
-  void dispose() {
-    _field.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AppPage(
-    title: 'Parts',
-    mark: true,
-    initials: 'ZN',
-    onAccount: () => showComingSoon(context, 'Panel'),
-    children: [
-      NowCard(
-        title: 'New ID photo needed',
-        detail: 'The last one was too dark.',
-        icon: AppIcons.idCard,
-        chip: 'Due in 22 days',
-        chipIcon: AppIcons.clock,
-        buttonLabel: 'Take photo',
-        buttonIcon: AppIcons.camera,
-        pulse: true,
-        onPressed: () {},
-      ),
-      AppList(
-        children: [
-          AppListItem(
-            title: 'Bank',
-            subtitle: '•••• 4417',
-            icon: AppIcons.landmark,
-            onTap: () {},
-          ),
-          const AppListItem(
-            title: 'Bank letter',
-            icon: AppIcons.fileText,
-            trailing: StatusChip('With HR'),
-          ),
-        ],
-      ),
-      AppField(label: 'Email', controller: _field),
-      AppCheckbox(
-        label: 'I have read and agree',
-        value: _ticked,
-        onChanged: (v) => setState(() => _ticked = v),
-      ),
-      AppSegments(
-        choices: const {0: 'Auto', 1: 'Light', 2: 'Dark'},
-        chosen: _choice,
-        onChanged: (v) => setState(() => _choice = v),
-      ),
-      BigButton(
-        label: 'Main button',
-        onPressed: () => showAppToast(context, 'Reply sent'),
-      ),
-      BigButton(
-        label: 'Second choice',
-        style: BigButtonStyle.quiet,
-        onPressed: () {},
-      ),
-      const Center(child: BrandMark()),
-    ],
-  );
 }

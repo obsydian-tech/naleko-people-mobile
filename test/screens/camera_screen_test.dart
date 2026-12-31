@@ -7,7 +7,7 @@ import 'package:people_mobile/device/camera.dart';
 import 'package:people_mobile/device/files.dart';
 import 'package:people_mobile/device/viewfinder.dart';
 import 'package:people_mobile/screens/camera_screen.dart';
-import 'package:people_mobile/ui/theme.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 // A 1 by 1 picture.
 final picture = base64Decode(

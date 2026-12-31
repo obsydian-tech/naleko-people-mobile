@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 import 'auth/auth_controller.dart';
 import 'auth/auth_words.dart';
@@ -15,10 +16,7 @@ import 'onboarding/onboarding_api.dart';
 import 'screens/home_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'screens/unlock_screen.dart';
-import 'ui/brand.dart';
-import 'ui/look.dart';
-import 'ui/motion.dart';
-import 'ui/theme.dart';
+import 'look.dart';
 
 void main() {
   final config = AppConfig.fromEnvironment();

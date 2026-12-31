@@ -1,9 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_parts/phone_parts.dart';
 
-import '../ui/brand.dart';
-import '../ui/icons.dart';
-import '../ui/parts.dart';
-import '../ui/theme.dart';
 import 'words.dart';
 
 /// A full screen on the way to sending a document: what scrolls, and the
@@ -48,20 +45,11 @@ class FlowPage extends StatelessWidget {
                       child: Center(child: BrandMark(size: 0.42)),
                     )
                   else
-                    Pressable(
+                    RoundButton(
                       key: const Key('back'),
+                      icon: AppIcons.chevronLeft,
+                      label: onboardingWords.back,
                       onTap: onBack,
-                      semanticLabel: onboardingWords.back,
-                      radius: 22,
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: c.fill,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(AppIcons.chevronLeft, color: c.ink),
-                      ),
                     ),
                   Expanded(
                     child: Text(

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 import '../api/api_client.dart';
 import '../auth/auth_controller.dart';
@@ -11,12 +12,7 @@ import '../device/viewfinder.dart';
 import '../device/push.dart';
 import '../onboarding/employee_home.dart';
 import '../onboarding/onboarding_api.dart';
-import '../ui/icons.dart';
-import '../ui/look.dart';
-import '../ui/parts.dart';
-import '../ui/shell.dart';
-import '../ui/tab_bar.dart';
-import '../ui/theme.dart';
+import '../look.dart';
 import 'account_panel.dart';
 import 'phone_test.dart';
 

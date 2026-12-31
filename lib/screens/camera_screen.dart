@@ -2,14 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 import '../device/camera.dart';
 import '../device/files.dart';
 import '../device/privacy_cover.dart';
 import '../device/viewfinder.dart';
-import '../ui/icons.dart';
-import '../ui/parts.dart';
-import '../ui/photo_parts.dart';
 
 /// Opens the camera inside the app, as the agreed prototype draws it. Answers
 /// with the photo or file the person gave, or null when they close it.

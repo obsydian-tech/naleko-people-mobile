@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-
-import '../ui/brand.dart';
-import '../ui/theme.dart';
+import 'package:phone_parts/phone_parts.dart';
 
 /// Hides a screen that shows a document as soon as the app is no longer the
 /// one in use, so the phone's app switcher keeps no picture of it (NH-524).

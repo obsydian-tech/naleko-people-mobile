@@ -360,6 +360,7 @@ class BigButton extends StatelessWidget {
     this.style = BigButtonStyle.primary,
     this.pulse = false,
     this.busy = false,
+    this.small = false,
   });
 
   final String label;
@@ -371,6 +372,9 @@ class BigButton extends StatelessWidget {
 
   /// Shows a turning ring in place of the words, and cannot be tapped.
   final bool busy;
+
+  /// Lower, for inside a card.
+  final bool small;
   final BigButtonStyle style;
 
   @override
@@ -393,8 +397,11 @@ class BigButton extends StatelessWidget {
         radius: radius,
         ink: fg,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          constraints: BoxConstraints(minHeight: small ? 46 : 56),
+          padding: EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: small ? 8 : 12,
+          ),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(radius),
@@ -420,7 +427,8 @@ class BigButton extends StatelessWidget {
                       child: Text(
                         label,
                         textAlign: TextAlign.center,
-                        style: AppText.label(context).copyWith(color: fg),
+                        style: AppText.label(context)
+                            .copyWith(color: fg, fontSize: small ? 15 : 17),
                       ),
                     ),
                   ],
@@ -651,38 +659,39 @@ class AppListItem extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.icon,
+    this.leading,
     this.onTap,
     this.trailing,
+    this.tall = false,
   });
 
   final String title;
   final String? subtitle;
   final IconData? icon;
+
+  /// Instead of the icon square, such as a ring.
+  final Widget? leading;
   final VoidCallback? onTap;
 
   /// Instead of the arrow, such as a [StatusChip].
   final Widget? trailing;
 
+  /// More room above and below.
+  final bool tall;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.4;
     final row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 62),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: tall ? 16 : 10),
         child: Row(
           children: [
-            if (icon != null) ...[
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.fill,
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, size: 19, color: c.accentInk),
-              ),
+            if (leading ?? (icon == null ? null : LeadIcon(icon!))
+                case final first?) ...[
+              first,
               const SizedBox(width: 14),
             ],
             Expanded(
@@ -692,12 +701,17 @@ class AppListItem extends StatelessWidget {
                   Text(title, style: AppText.strong(context)),
                   if (subtitle != null)
                     Text(subtitle!, style: AppText.small(context)),
+                  // Very large text: under the words, where there is room.
+                  if (trailing != null && large)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: trailing,
+                    ),
                 ],
               ),
             ),
             if (trailing != null) ...[
-              const SizedBox(width: 10),
-              trailing!,
+              if (!large) ...[const SizedBox(width: 10), trailing!],
             ] else if (onTap != null)
               Icon(AppIcons.chevronRight, size: 18, color: c.subtle),
           ],
@@ -708,6 +722,165 @@ class AppListItem extends StatelessWidget {
     if (onTap == null) return MergeSemantics(child: row);
     return Pressable(onTap: onTap, haptic: false, child: row);
   }
+}
+
+/// The small square with an icon at the start of a row.
+class LeadIcon extends StatelessWidget {
+  const LeadIcon(this.icon, {super.key});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 36,
+    height: 36,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: context.colors.fill,
+      borderRadius: BorderRadius.circular(11),
+    ),
+    child: Icon(icon, size: 19, color: context.colors.accentInk),
+  );
+}
+
+/// A round button with only an icon, such as back, add or send.
+class RoundButton extends StatelessWidget {
+  const RoundButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.size = 44,
+    this.accent = false,
+    this.clear = false,
+  });
+
+  final IconData icon;
+
+  /// Read out.
+  final String label;
+  final VoidCallback? onTap;
+  final double size;
+
+  /// In the company colour.
+  final bool accent;
+
+  /// No circle behind it.
+  final bool clear;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final fg = accent ? c.onAccent : c.ink;
+    return Opacity(
+      opacity: onTap == null ? 0.4 : 1,
+      child: Pressable(
+        onTap: onTap,
+        semanticLabel: label,
+        radius: size / 2,
+        ink: fg,
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: accent ? c.accent : (clear ? null : c.card),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 22, color: fg),
+        ),
+      ),
+    );
+  }
+}
+
+/// The top row of a screen opened from another: back, its name, and room for
+/// one button. Push such a screen with [openScreen].
+class BackBar extends StatelessWidget {
+  const BackBar({
+    super.key,
+    required this.title,
+    required this.backLabel,
+    this.trailing,
+  });
+
+  final String title;
+  final String backLabel;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+    child: Row(
+      spacing: 8,
+      children: [
+        RoundButton(
+          icon: AppIcons.chevronLeft,
+          label: backLabel,
+          onTap: () => Navigator.of(context).maybePop(),
+        ),
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: AppText.body(context)
+                  .copyWith(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+        trailing ?? const SizedBox(width: 44),
+      ],
+    ),
+  );
+}
+
+/// Opens a screen over this one. On iPhone it comes from the right and a swipe
+/// from the left edge goes back; on Android the phone's own back does.
+Future<T?> openScreen<T>(BuildContext context, WidgetBuilder builder) =>
+    Navigator.of(context).push<T>(
+      context.isCupertinoLook
+          ? _SideRoute<T>(builder: builder, still: Motion.reduced(context))
+          : _RisingRoute<T>(builder),
+    );
+
+/// The iPhone's own way of opening a screen, with its swipe back.
+class _SideRoute<T> extends MaterialPageRoute<T> {
+  _SideRoute({required super.builder, required this.still});
+
+  final bool still;
+
+  @override
+  Duration get transitionDuration =>
+      still ? Duration.zero : const Duration(milliseconds: 420);
+
+  @override
+  Duration get reverseTransitionDuration => transitionDuration;
+}
+
+class _RisingRoute<T> extends PageRouteBuilder<T> {
+  _RisingRoute(WidgetBuilder builder)
+    : super(
+        transitionDuration: const Duration(milliseconds: 350),
+        reverseTransitionDuration: const Duration(milliseconds: 200),
+        pageBuilder: (context, _, _) => builder(context),
+        transitionsBuilder: (context, animation, _, child) {
+          if (Motion.reduced(context)) return child;
+          final t = CurvedAnimation(parent: animation, curve: Motion.ease);
+          return FadeTransition(
+            opacity: t,
+            child: AnimatedBuilder(
+              animation: t,
+              builder: (context, child) => Transform.translate(
+                offset: Offset(0, 18 * (1 - t.value)),
+                child: child,
+              ),
+              child: child,
+            ),
+          );
+        },
+      );
 }
 
 /// Rows grouped in one rounded block with thin lines between them.
@@ -1111,24 +1284,27 @@ void showAppToast(BuildContext context, String text) {
         child: RiseIn(
           child: Semantics(
             liveRegion: true,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: c.ink,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                children: [
-                  Icon(AppIcons.check, size: 22, color: c.background),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      text,
-                      style: AppText.label(context)
-                          .copyWith(fontSize: 16, color: c.background),
+            child: Material(
+              color: c.ink,
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    Icon(AppIcons.check, size: 22, color: c.background),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        text,
+                        style: AppText.label(context)
+                            .copyWith(fontSize: 16, color: c.background),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
