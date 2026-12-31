@@ -193,6 +193,13 @@ class AuthController extends ChangeNotifier {
         .catchError((_) => ResetProblem.other);
   }
 
+  /// Forgets an old sign-in problem, such as after a password was reset.
+  void clearProblem() {
+    if (_problem == null) return;
+    _problem = null;
+    notifyListeners();
+  }
+
   Future<void> signIn(String email, String password) async {
     if (_busy) return;
     if (!looksLikeEmail(email)) {

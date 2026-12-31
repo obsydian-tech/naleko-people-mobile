@@ -40,6 +40,10 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
+  /// A code went to [email]: the sign-in screen shows it too, so reopening
+  /// the panel finds the same email and goes straight to the code step.
+  void _codeSentTo(String email) => _email.text = email;
+
   Future<void> _forgot() async {
     final typed = _email.text.trim();
     final codeStep = _reset.opensCodeStep(typed, widget.auth.now);
@@ -52,11 +56,13 @@ class _SignInScreenState extends State<SignInScreen> {
         email: typed,
         codeStep: codeStep,
         locked: _resetBusy,
+        onSent: _codeSentTo,
       ),
     );
     if (email == null || !mounted) return;
     _password.clear();
     _email.text = email;
+    widget.auth.clearProblem();
     setState(() {
       _changed = true;
       _changedEmail = email;

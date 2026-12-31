@@ -49,6 +49,7 @@ class ForgotPasswordPanel extends StatefulWidget {
     required this.email,
     required this.codeStep,
     required this.locked,
+    this.onSent,
   });
 
   final AuthController auth;
@@ -62,6 +63,9 @@ class ForgotPasswordPanel extends StatefulWidget {
 
   /// True while a call runs, so the panel cannot be closed.
   final ValueNotifier<bool> locked;
+
+  /// Called with the email when a code was sent to it.
+  final ValueChanged<String>? onSent;
 
   @override
   State<ForgotPasswordPanel> createState() => _ForgotPasswordPanelState();
@@ -160,6 +164,7 @@ class _ForgotPasswordPanelState extends State<ForgotPasswordPanel>
       return;
     }
     widget.memory.sent(email, widget.auth.now);
+    widget.onSent?.call(email);
     setState(() {
       _sentTo = email;
       _codeStep = true;
@@ -275,7 +280,10 @@ class _ForgotPasswordPanelState extends State<ForgotPasswordPanel>
         header: true,
         child: Text(resetWords.heading, style: AppText.heading(context)),
       ),
-      Text(resetWords.lead, style: AppText.body(context)),
+      Text(
+        resetWords.lead,
+        style: AppText.body(context).copyWith(color: context.colors.subtle),
+      ),
       AppField(
         label: appWords.email,
         fieldKey: const Key('reset-email'),
@@ -313,7 +321,10 @@ class _ForgotPasswordPanelState extends State<ForgotPasswordPanel>
               style: AppText.heading(context),
             ),
           ),
-          Text(resetLead(_sentTo), style: AppText.body(context)),
+          Text(
+            resetLead(_sentTo),
+            style: AppText.body(context).copyWith(color: context.colors.subtle),
+          ),
           AppField(
             label: resetWords.code,
             fieldKey: const Key('reset-code'),

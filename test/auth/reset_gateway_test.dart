@@ -106,6 +106,23 @@ void main() {
     );
   });
 
+  test('the library\'s "Unknown error" code means no connection', () async {
+    final g = SrpCognitoGateway(
+      userPoolId: 'eu-west-1_x',
+      clientId: 'c',
+      pool: CognitoUserPool(
+        'eu-west-1_x',
+        'c',
+        customClient: Client(
+          region: 'eu-west-1',
+          client: MockClient((_) async => throw Exception('socket closed')),
+        ),
+      ),
+    );
+    expect(await g.requestReset('a@b.co'), ResetProblem.offline);
+    expect(resetProblemForCode('Unknown error'), ResetProblem.offline);
+  });
+
   test('the service words are not in any answer', () async {
     final g = gateway(
       (_) => fails(

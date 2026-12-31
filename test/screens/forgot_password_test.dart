@@ -529,6 +529,90 @@ void main() {
     });
   });
 
+  group('review fixes', () {
+    testWidgets(
+      'a wrong password, then a reset: the changed line shows and the old error is gone',
+      (tester) async {
+        g.signInFails = SignInProblem.wrong;
+        await tester.pumpWidget(NalekoPeopleApp(config: _config, auth: auth));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('email')),
+          'zodwa@example.com',
+        );
+        await tester.enterText(find.byKey(const Key('password')), 'nope');
+        await tapKey(tester, 'sign-in');
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('problem')), findsOneWidget);
+        await forgot(tester);
+        await tapKey(tester, 'reset-send');
+        await tester.pumpAndSettle();
+        await fillAndChange(tester);
+        await tester.pumpAndSettle();
+        expect(find.text(resetWords.changed), findsOneWidget);
+        expect(find.byKey(const Key('problem')), findsNothing);
+      },
+    );
+
+    testWidgets('an email typed only in the panel: reopening gives step 2', (
+      tester,
+    ) async {
+      await open(tester);
+      await sendCode(tester, 'zodwa@example.com');
+      expect(find.text('Enter the code'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await forgot(tester);
+      expect(find.text('Enter the code'), findsOneWidget);
+      // Changing the email on the sign-in screen starts again at step 1.
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('email')),
+        'other@example.com',
+      );
+      await forgot(tester);
+      expect(find.text('Reset password'), findsOneWidget);
+    });
+
+    testWidgets(
+      'the line under the heading is in the quiet colour on both steps',
+      (tester) async {
+        await open(tester);
+        Color? colour(String text) =>
+            tester.widget<Text>(find.text(text)).style?.color;
+        final quiet = Theme.of(
+          tester.element(find.text("We'll email you a 6-digit code.")),
+        ).brightness;
+        expect(quiet, isNotNull);
+        final step1 = colour("We'll email you a 6-digit code.");
+        await sendCode(tester, 'zodwa@example.com');
+        final step2 = colour(resetLead('zodwa@example.com'));
+        expect(step1, isNotNull);
+        expect(step2, step1);
+        // Not the near-black of the body words.
+        expect(
+          step1,
+          isNot(tester.widget<Text>(find.text('Enter the code')).style?.color),
+        );
+      },
+    );
+
+    testWidgets(
+      'a late "changed" answer does not remove the session of someone who signed in since',
+      (tester) async {
+        g.confirmHold = Completer();
+        final late = auth.confirmReset('zodwa@example.com', '123456', _good);
+        await auth.signIn('zodwa@example.com', 'pw');
+        expect(store.saved, isNotNull);
+        g.confirmHold!.complete(null);
+        await late;
+        expect(store.saved, isNotNull);
+        expect(auth.status, AuthStatus.signedIn);
+      },
+    );
+  });
+
   group('AC-9 the saved session', () {
     testWidgets('gone after a change, kept after a failed or abandoned reset', (
       tester,
