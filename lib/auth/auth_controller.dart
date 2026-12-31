@@ -1,0 +1,152 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'auth_words.dart';
+import 'cognito_gateway.dart';
+import 'session_store.dart';
+import 'signed_in_user.dart';
+
+enum AuthStatus { starting, signedOut, signedIn }
+
+/// Who is signed in, and the one place that renews the session.
+class AuthController extends ChangeNotifier {
+  AuthController({
+    required this.gateway,
+    required this.store,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  final CognitoGateway gateway;
+  final SessionStore store;
+  final DateTime Function() _clock;
+
+  static const _renewMargin = Duration(minutes: 1);
+
+  AuthStatus _status = AuthStatus.starting;
+  SignedInUser? _user;
+  SignInProblem? _problem;
+  bool _busy = false;
+  AuthTokens? _tokens;
+  Future<AuthTokens?>? _renewing;
+
+  AuthStatus get status => _status;
+  SignedInUser? get user => _user;
+  SignInProblem? get problem => _problem;
+  bool get busy => _busy;
+
+  /// Picks up a session kept from an earlier start of the app.
+  Future<void> restore() async {
+    final saved = await store.read();
+    if (saved == null) {
+      _set(AuthStatus.signedOut, null, null);
+      return;
+    }
+    try {
+      final tokens = await gateway.refresh(saved.username, saved.refreshToken);
+      await _accept(tokens);
+    } on SignInFailure catch (e) {
+      // No connection keeps the saved session so a retry can use it.
+      await _end(e.problem, keepSaved: e.problem == SignInProblem.offline);
+    }
+  }
+
+  Future<void> signIn(String email, String password) async {
+    if (_busy) return;
+    if (!_looksLikeEmail(email)) {
+      _fail(SignInProblem.badEmail);
+      return;
+    }
+    if (password.isEmpty) {
+      _fail(SignInProblem.noPassword);
+      return;
+    }
+    _busy = true;
+    _problem = null;
+    notifyListeners();
+    try {
+      final tokens = await gateway.signIn(email, password);
+      await _accept(tokens);
+    } on SignInFailure catch (e) {
+      await _end(e.problem, keepSaved: true);
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Ends the session here. The saved token is removed from the phone.
+  Future<void> signOut() => _end(null);
+
+  /// The ID token for the server, renewed first when it is about to run out.
+  /// Null when nobody is signed in or the session ran out (the person is then
+  /// signed out with [SignInProblem.sessionEnded]).
+  Future<String?> idToken() async {
+    final tokens = _tokens;
+    final user = _user;
+    if (tokens == null || user == null) return null;
+    if (!user.expiresWithin(_renewMargin, _clock())) return tokens.idToken;
+    final renewed = await (_renewing ??= _renew(tokens).whenComplete(() {
+      _renewing = null;
+    }));
+    return renewed?.idToken;
+  }
+
+  Future<AuthTokens?> _renew(AuthTokens old) async {
+    try {
+      final fresh = await gateway.refresh(old.username, old.refreshToken);
+      await _accept(fresh);
+      return fresh;
+    } on SignInFailure catch (e) {
+      // No connection: stay signed in, the next request tries again.
+      if (e.problem == SignInProblem.offline) return null;
+      await _end(SignInProblem.sessionEnded);
+      return null;
+    }
+  }
+
+  Future<void> _accept(AuthTokens tokens) async {
+    final SignedInUser user;
+    try {
+      user = SignedInUser.fromIdToken(tokens.idToken);
+    } on TokenException {
+      await _end(SignInProblem.unknown);
+      return;
+    }
+    // The server names one company in the token. No company (none, or more
+    // than one) or no home for this role yet: refuse, keep nothing.
+    if (user.tenantId == null || user.role == null) {
+      await _end(SignInProblem.noAccess);
+      return;
+    }
+    await store.write(
+      SavedSession(
+        username: tokens.username,
+        refreshToken: tokens.refreshToken,
+      ),
+    );
+    _tokens = tokens;
+    _set(AuthStatus.signedIn, user, null);
+  }
+
+  Future<void> _end(SignInProblem? problem, {bool keepSaved = false}) async {
+    _tokens = null;
+    if (!keepSaved) await store.clear();
+    _set(AuthStatus.signedOut, null, problem);
+  }
+
+  void _fail(SignInProblem problem) {
+    _problem = problem;
+    notifyListeners();
+  }
+
+  void _set(AuthStatus status, SignedInUser? user, SignInProblem? problem) {
+    _status = status;
+    _user = user;
+    _problem = problem;
+    notifyListeners();
+  }
+
+  static bool _looksLikeEmail(String value) =>
+      RegExp(r'^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$').hasMatch(value.trim());
+}

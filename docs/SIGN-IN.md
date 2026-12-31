@@ -1,0 +1,17 @@
+# Sign-in (NH-522)
+
+Numbered so the reviewer can tick each line.
+
+1. Sign-in uses the secure remote password method (`amazon_cognito_identity_dart_2`, default flow). The password is never sent as plain text and never stored.
+2. The test system addresses come from `--dart-define` (see `docs/CHOICES.md`). With none, the app shows which are missing. No password, key or login is in the repository.
+3. A person in group `hr_staff` lands on the HR home; a person in `employee` on the employee home. Both homes are placeholders for later cards. Other roles (`admin`, `manager`, `guest` only) are told "This account can't use Naleko People yet. Ask your HR team." and nothing is kept.
+4. The company is never typed or sent. It is read from the `tenant_id` claim the server puts in the token. A person with no `tenant_id` claim is refused with the same words as (3). **Two companies:** the server's token step leaves out `tenant_id` when a person is in more than one company, so the app refuses them. A company picker is out of scope until the server offers one.
+5. Messages (the web's own sign-in words, exactly): wrong password and unknown email read the same; too many attempts; no connection; "Use the link in your invite email to set your password." for a new-password-required or unconfirmed account; second sign-in step not offered; anything else. New short words for the phone: "You were signed out. Sign in again." when the session ran out.
+6. **Forgot password: out** for this card. The web has it; a later card can add it. A new-password-required person is sent to their invite email.
+7. Only the sign-in name and the refresh token are kept, in the phone's secure store (Keychain / Keystore) via `flutter_secure_storage`. The ID token lives in memory. Sign out removes both.
+8. On start, a saved session is renewed with the refresh token. No connection keeps the saved session for a retry; a refused refresh token clears it and says the person was signed out.
+9. The server gets the ID token (the same token the web sends) as `Authorization: Bearer`. `AuthController.idToken()` renews it a minute before it runs out, once even when several requests ask at once. If renewal is refused the person is signed out with the message in (5); with no connection they stay signed in.
+
+## Not proven here
+- A real sign-in against the test system. Tests use a fake sign-in service. Someone needs to sign in on a phone or in Chrome with a test login (not the web's employee login, which the nightly web run wipes).
+- `flutter_secure_storage` on a real iPhone or Android phone (no entitlement change is expected; Keychain works without one).
