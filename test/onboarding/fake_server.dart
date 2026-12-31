@@ -1,0 +1,157 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:image/image.dart' as img;
+import 'package:people_mobile/api/api_client.dart';
+import 'package:people_mobile/config/app_config.dart';
+import 'package:people_mobile/device/camera.dart';
+import 'package:people_mobile/onboarding/onboarding_api.dart';
+
+/// The new-starter routes, answered in memory. Nothing leaves the test.
+class FakeServer {
+  bool consented = false;
+  String idState = 'NOT_UPLOADED';
+  final idFiles = <Map<String, dynamic>>[];
+
+  /// The server lists a sent file a little later, once it starts reading it.
+  void catchUp([String state = 'WITH_HR']) {
+    idState = state;
+    idFiles.add({'state': state});
+  }
+  String version = '2026-11-1';
+
+  /// Path to a status and error words to answer with instead.
+  final fails = <String, (int, String)>{};
+  bool offline = false;
+  bool storageFails = false;
+
+  final calls = <String>[];
+  Map<String, dynamic>? linkAsked;
+  Uint8List? stored;
+  Map<String, String>? storedHeaders;
+
+  late final OnboardingApi api = OnboardingApi(
+    client: ApiClient(
+      config: const AppConfig(
+        apiBaseUrl: 'https://api.test',
+        cognitoRegion: 'r',
+        cognitoUserPoolId: 'p',
+        cognitoClientId: 'c',
+      ),
+      tokenProvider: () async => 'token',
+      httpClient: MockClient(_answer),
+    ),
+    storage: MockClient(_store),
+  );
+
+  Future<http.Response> _store(http.Request request) async {
+    calls.add('PUT storage');
+    if (offline || storageFails) return http.Response('no', 403);
+    stored = request.bodyBytes;
+    storedHeaders = request.headers;
+    return http.Response('', 200);
+  }
+
+  Future<http.Response> _answer(http.Request request) async {
+    final path = request.url.path;
+    calls.add('${request.method} $path');
+    if (offline) throw http.ClientException('offline');
+    final fail = fails[path];
+    if (fail != null) return _json(fail.$1, {'error': fail.$2});
+    switch (path) {
+      case '/v1/me':
+        return _json(200, {
+          'firstName': 'Thandi',
+          'notice': {
+            'version': version,
+            'title': 'Declaration and consent',
+            'intro': 'Before you upload your documents, read and accept the following.',
+            'terms': [
+              {'icon': 'x', 'term': 'Your documents', 'text': 'Everything you upload is real and belongs to you.'},
+            ],
+            'full': [
+              {'heading': 'Who is responsible', 'text': 'Sunbird Bakery is responsible.'},
+            ],
+          },
+          'consent': consented ? {'version': version} : null,
+        });
+      case '/v1/me/consent':
+        if (jsonDecode(request.body)['version'] != version) {
+          return _json(409, {'error': 'The notice has changed. Read it again.'});
+        }
+        consented = true;
+        return _json(201, {'version': version});
+      case '/v1/me/documents':
+        return _json(200, {
+          'documents': [
+            {
+              'type': 'NATIONAL_ID',
+              'required': true,
+              'state': idState,
+              'files': idFiles,
+            },
+          ],
+        });
+      case '/v1/me/documents/upload-url':
+        linkAsked = jsonDecode(request.body) as Map<String, dynamic>;
+        return _json(200, {
+          'url': 'https://storage.test/put',
+          'headers': {'Content-Type': 'image/jpeg'},
+        });
+    }
+    return _json(404, {'error': 'Not found'});
+  }
+
+  static http.Response _json(int status, Map<String, dynamic> body) =>
+      http.Response.bytes(utf8.encode(jsonEncode(body)), status);
+}
+
+/// A made-up card with lines of "writing": sharp unless blurred or dimmed.
+Uint8List testPhoto({int blur = 0, double light = 1, int width = 1200}) {
+  final height = width * 3 ~/ 4;
+  var p = img.Image(width: width, height: height);
+  img.fill(p, color: img.ColorRgb8(120, 100, 80));
+  img.fillRect(
+    p,
+    x1: width ~/ 6,
+    y1: height ~/ 5,
+    x2: width * 5 ~/ 6,
+    y2: height * 4 ~/ 5,
+    color: img.ColorRgb8(235, 235, 228),
+  );
+  for (var y = height ~/ 4; y < height * 3 ~/ 4; y += 28) {
+    for (var x = width ~/ 5; x < width * 4 ~/ 5; x += 14) {
+      img.fillRect(p, x1: x, y1: y, x2: x + 5, y2: y + 12, color: img.ColorRgb8(30, 30, 40));
+    }
+  }
+  if (blur > 0) p = img.gaussianBlur(p, radius: blur);
+  if (light != 1) {
+    for (final px in p) {
+      px
+        ..r = px.r * light
+        ..g = px.g * light
+        ..b = px.b * light;
+    }
+  }
+  return img.encodeJpg(p, quality: 92);
+}
+
+class FakePhotos implements Camera {
+  Uint8List? next;
+  bool refused = false;
+  int swept = 0;
+
+  @override
+  Future<Uint8List?> takePhoto() async {
+    if (refused) throw CameraRefused();
+    return next;
+  }
+
+  @override
+  Future<Uint8List?> choosePhoto() async => next;
+
+  @override
+  Future<void> sweep() async => swept++;
+}

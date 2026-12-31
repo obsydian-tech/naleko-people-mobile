@@ -21,6 +21,7 @@ class AppShell extends StatefulWidget {
     this.onSignOut,
     this.signOutLabel = 'Sign out',
     this.meExtras = const [],
+    this.homeContent,
   });
 
   /// Title of the first tab ("HR" for HR staff).
@@ -34,6 +35,9 @@ class AppShell extends StatefulWidget {
   /// More blocks for the Me tab, above the sign-out row.
   final List<Widget> meExtras;
 
+  /// What the first tab shows under its title. Null: nothing to do.
+  final Widget? homeContent;
+
   @override
   State<AppShell> createState() => _AppShellState();
 }
@@ -45,7 +49,10 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final cupertino = context.isCupertinoLook;
     final pages = <Widget>[
-      _HomeTab(title: widget.homeTitle),
+      AppPage(
+        title: widget.homeTitle,
+        children: [widget.homeContent ?? const NothingToDo()],
+      ),
       AppPage(
         title: 'Me',
         children: [
@@ -102,40 +109,34 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-class _HomeTab extends StatelessWidget {
-  const _HomeTab({required this.title});
-
-  final String title;
+/// Home when nothing is due.
+class NothingToDo extends StatelessWidget {
+  const NothingToDo({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return AppPage(
-      title: title,
-      children: [
-        NowCard(
-          title: 'Nothing to do now',
-          buttonLabel: 'Ask HR',
-          icon: Icons.check_circle_outline,
-          onPressed: () => showAppSheet<void>(
-            context,
-            builder: (ctx) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Ask HR', style: AppText.heading(ctx)),
-                const SizedBox(height: 8),
-                Text('This is coming soon.', style: AppText.body(ctx)),
-                const SizedBox(height: 18),
-                BigButton(
-                  label: 'Close',
-                  style: BigButtonStyle.quiet,
-                  onPressed: () => Navigator.of(ctx).pop(),
-                ),
-              ],
+    return NowCard(
+      title: 'Nothing to do now',
+      buttonLabel: 'Ask HR',
+      icon: Icons.check_circle_outline,
+      onPressed: () => showAppSheet<void>(
+        context,
+        builder: (ctx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Ask HR', style: AppText.heading(ctx)),
+            const SizedBox(height: 8),
+            Text('This is coming soon.', style: AppText.body(ctx)),
+            const SizedBox(height: 18),
+            BigButton(
+              label: 'Close',
+              style: BigButtonStyle.quiet,
+              onPressed: () => Navigator.of(ctx).pop(),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
