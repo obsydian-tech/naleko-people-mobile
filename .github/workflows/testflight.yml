@@ -15,7 +15,7 @@ jobs:
   upload:
     name: Build the iPhone app and upload it
     if: github.ref == 'refs/heads/main'
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
