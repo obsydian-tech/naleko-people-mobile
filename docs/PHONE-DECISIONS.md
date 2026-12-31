@@ -23,7 +23,7 @@ Newest at the bottom. Iggie can change any of them.
 | 2026-12-31 | NH-523 | Face ID words: "Naleko People uses Face ID to open the app without your password." Prompt words: "Open Naleko People" (Android adds its own standard title above). | Says why, in plain words. |
 | 2026-12-31 | NH-523 | A phone with no face or fingerprint set up shows the password screen at each fresh start. The phone's passcode does not count. | The card names face or fingerprint, with the password as the fallback. |
 | 2026-12-31 | NH-523 | Unlock screen words are the approved prototype's: "Welcome", "Face ID", "Fingerprint", "Use password", "Checking it's you". The check starts when the button is tapped. | The card now says to match the prototype. |
-| 2026-12-31 | NH-523 | The lock is asked when the app starts after being closed, not on every return to it. | The card says "after closing the app"; the camera and photo picker also leave the app briefly. |
+| 2026-12-31 | NH-523 | The lock is asked when the app starts after being closed, and again after 5 minutes away (Iggie's answer on a decision card). Shorter trips, such as the camera or photo picker, do not ask. | Iggie's choice. |
 | 2026-12-31 | NH-532 | The app icon is the Naleko mark on its white tile, the design system's `pepla-app-icon.svg`. | Iggie asked for the logo as the app icon; the logo is never redrawn or recoloured. |
 | 2026-12-31 | NH-536 | Opening, sign-in and unlock follow the prototype: the three circles, "Welcome", filled fields and the button at the bottom, no product name. | Iggie: the prototype is what was agreed. |
 | 2026-12-31 | NH-536 | "Forgot password?" is shown and says "This is coming soon." until NH-538. | In the prototype, but nothing behind it yet. |

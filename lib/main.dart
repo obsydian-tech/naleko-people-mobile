@@ -70,8 +70,68 @@ class NalekoPeopleApp extends StatefulWidget {
   State<NalekoPeopleApp> createState() => _NalekoPeopleAppState();
 }
 
-class _NalekoPeopleAppState extends State<NalekoPeopleApp> {
+class _NalekoPeopleAppState extends State<NalekoPeopleApp>
+    with WidgetsBindingObserver {
+  final _navigator = GlobalKey<NavigatorState>();
   late final _look = widget.look ?? LookController();
+  var _wasSignedIn = false;
+
+  AuthController? get auth => widget.auth;
+
+  @override
+  void initState() {
+    super.initState();
+    // Registered before MaterialApp's own observer, so the back button can be
+    // swallowed while locked.
+    WidgetsBinding.instance.addObserver(this);
+    auth?.addListener(_onAuth);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    auth?.removeListener(_onAuth);
+    super.dispose();
+  }
+
+  /// However the session ends, no screen opened inside it stays on top.
+  void _onAuth() {
+    final signedIn = auth!.status == AuthStatus.signedIn;
+    if (_wasSignedIn && !signedIn) {
+      _navigator.currentState?.popUntil((route) => route.isFirst);
+    }
+    if (auth!.relocked) FocusManager.instance.primaryFocus?.unfocus();
+    _wasSignedIn = signedIn;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // "inactive" alone (a system sheet, the face prompt) is not leaving.
+    if (state == AppLifecycleState.hidden) auth?.appHidden();
+    if (state == AppLifecycleState.resumed) auth?.appResumed();
+  }
+
+  @override
+  Future<bool> didPopRoute() async => auth?.relocked ?? false;
+
+  /// The unlock screen covers every screen, panel and dialog after a long time
+  /// away, without closing them.
+  Widget _cover(BuildContext context, Widget? child) {
+    final auth = this.auth;
+    if (auth == null) return child!;
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (context, _) => Stack(
+        children: [
+          Offstage(
+            offstage: auth.relocked,
+            child: TickerMode(enabled: !auth.relocked, child: child!),
+          ),
+          if (auth.relocked) UnlockScreen(auth: auth),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -81,8 +141,10 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp> {
 
   Widget _app(ThemeMode mode) {
     final platform = widget.platform;
-    final auth = widget.auth;
+    final auth = this.auth;
     return MaterialApp(
+      navigatorKey: _navigator,
+      builder: _cover,
       title: NalekoPeopleApp.name,
       themeMode: mode,
       debugShowCheckedModeBanner: false,

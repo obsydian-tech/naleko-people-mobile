@@ -33,6 +33,11 @@ class AuthController extends ChangeNotifier {
   bool _busy = false;
   SavedSession? _locked;
   bool _checking = false;
+  bool _relocked = false;
+  DateTime? _leftAt;
+
+  /// Time away from the app after which the check is asked again.
+  static const relockAfter = Duration(minutes: 5);
   AuthTokens? _tokens;
   Future<AuthTokens?>? _renewing;
 
@@ -47,6 +52,30 @@ class AuthController extends ChangeNotifier {
 
   /// True while face or fingerprint is being checked and the session opens.
   bool get checking => _checking;
+
+  /// True when a signed-in person was away too long and must pass the check
+  /// again. They stay where they were underneath.
+  bool get relocked => _relocked;
+
+  /// The app went out of sight.
+  void appHidden() {
+    if (_status == AuthStatus.signedIn && !_relocked && lock.isOn) {
+      _leftAt ??= _clock();
+    }
+  }
+
+  /// The app is in front again.
+  void appResumed() {
+    final left = _leftAt;
+    _leftAt = null;
+    if (left == null || _status != AuthStatus.signedIn) return;
+    final away = _clock().difference(left);
+    // A negative time means the phone's clock was moved back: ask.
+    if (away >= relockAfter || away.isNegative) {
+      _relocked = true;
+      notifyListeners();
+    }
+  }
 
   /// Picks up a session kept from an earlier start of the app.
   Future<void> restore() async {
@@ -75,7 +104,7 @@ class AuthController extends ChangeNotifier {
   /// shows the password screen; the session stays for the next start.
   Future<void> unlock() async {
     final saved = _locked;
-    if (saved == null || _checking) return;
+    if ((saved == null && !_relocked) || _checking) return;
     _checking = true;
     notifyListeners();
     final epoch = _epoch;
@@ -86,7 +115,11 @@ class AuthController extends ChangeNotifier {
         await _end(null, keepSaved: true);
         return;
       }
-      await _resume(saved);
+      if (_relocked) {
+        _relocked = false;
+        return;
+      }
+      await _resume(saved!);
     } finally {
       _checking = false;
       notifyListeners();
@@ -95,7 +128,7 @@ class AuthController extends ChangeNotifier {
 
   /// "Use password" on the locked screen.
   Future<void> usePassword() async {
-    if (_locked == null || _checking) return;
+    if ((_locked == null && !_relocked) || _checking) return;
     await _end(null, keepSaved: true);
   }
 
@@ -217,6 +250,8 @@ class AuthController extends ChangeNotifier {
     _epoch++;
     _tokens = null;
     _locked = null;
+    _relocked = false;
+    _leftAt = null;
     if (!keepSaved) await _clearQuietly();
     _set(AuthStatus.signedOut, null, problem);
   }
