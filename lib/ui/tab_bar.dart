@@ -126,7 +126,7 @@ class _Item extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final color = active ? c.accent : c.subtle;
+    final color = active ? c.accentInk : c.subtle;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: tabLabelMaxScale,
       child: Column(

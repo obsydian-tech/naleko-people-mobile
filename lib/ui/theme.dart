@@ -61,10 +61,34 @@ class AppColors extends ThemeExtension<AppColors> {
     glass: const Color(0xC7222226),
   );
 
-  static Color _readableOn(Color c) =>
-      ThemeData.estimateBrightnessForColor(c) == Brightness.dark
-      ? const Color(0xFFFFFFFF)
-      : const Color(0xFF16132B);
+  /// White or dark ink, whichever reads better on [c] (at least 4.5 to 1
+  /// where either can reach it).
+  static Color _readableOn(Color c) {
+    const white = Color(0xFFFFFFFF);
+    const ink = Color(0xFF16132B);
+    return _contrast(c, white) >= _contrast(c, ink) ? white : ink;
+  }
+
+  static double _contrast(Color a, Color b) {
+    final la = a.computeLuminance();
+    final lb = b.computeLuminance();
+    final hi = la > lb ? la : lb;
+    final lo = la > lb ? lb : la;
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  /// The accent when it is used as text or an icon on this look's cards and
+  /// bar: nudged lighter or darker until it reads (3 to 1 or better).
+  Color get accentInk {
+    var c = accent;
+    final towards = background.computeLuminance() < 0.5
+        ? const Color(0xFFFFFFFF)
+        : const Color(0xFF000000);
+    for (var i = 0; i < 10 && _contrast(c, card) < 3; i++) {
+      c = Color.lerp(c, towards, 0.15)!;
+    }
+    return c;
+  }
 
   @override
   AppColors copyWith({Color? accent}) => accent == null

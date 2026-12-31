@@ -150,7 +150,7 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// The "one thing to do now" block on Home. [accentColour] fills it.
+/// The "one thing to do now" block on Home. The company accent colour fills it.
 class NowCard extends StatelessWidget {
   const NowCard({
     super.key,
@@ -240,7 +240,7 @@ class IconTile extends StatelessWidget {
               color: c.card,
               borderRadius: BorderRadius.circular(22),
             ),
-            child: Icon(icon, size: 26, color: c.accent),
+            child: Icon(icon, size: 26, color: c.accentInk),
           ),
           const SizedBox(height: 7),
           Text(
@@ -324,7 +324,7 @@ class AppListItem extends StatelessWidget {
                     color: c.fill,
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Icon(icon, size: 19, color: c.accent),
+                  child: Icon(icon, size: 19, color: c.accentInk),
                 ),
                 const SizedBox(width: 14),
               ],
@@ -445,7 +445,7 @@ Future<T?> showAppSheet<T>(
               ),
             ),
           ),
-          Flexible(child: builder(ctx)),
+          Flexible(child: SingleChildScrollView(child: builder(ctx))),
         ],
       ),
     ),

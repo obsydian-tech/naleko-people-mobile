@@ -25,6 +25,11 @@ Future<void> open(
   await tester.pumpAndSettle();
 }
 
+double contrast(Color a, Color b) {
+  final la = a.computeLuminance(), lb = b.computeLuminance();
+  return (la > lb ? la + 0.05 : lb + 0.05) / (la > lb ? lb + 0.05 : la + 0.05);
+}
+
 void main() {
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
     group('on ${platform.name}', () {
@@ -93,4 +98,54 @@ void main() {
     );
     expect(theme.extension<AppColors>()!.accent, const Color(0xFF2BB3A3));
   });
+
+  test('text on any company colour reads, in light and dark', () {
+    for (final accent in const [
+      Color(0xFF5B4BD6),
+      Color(0xFF2BB3A3),
+      Color(0xFFE49831),
+      Color(0xFF1A0A54),
+      Color(0xFFFFE9D1),
+      Color(0xFF8C8DAF),
+    ]) {
+      for (final look in [AppColors.light(accent), AppColors.dark(accent)]) {
+        expect(
+          contrast(look.accent, look.onAccent),
+          greaterThanOrEqualTo(4.5),
+          reason: 'text on $accent',
+        );
+        expect(
+          contrast(look.accentInk, look.card),
+          greaterThanOrEqualTo(2.9),
+          reason: 'icon $accent',
+        );
+      }
+    }
+  });
+
+  testWidgets(
+    'Me, Help and the panel hold at 2.5 times text, dark, short screen',
+    (tester) async {
+      await open(
+        tester,
+        platform: TargetPlatform.android,
+        textScale: 2.5,
+        brightness: Brightness.dark,
+      );
+      tester.view.physicalSize = const Size(390, 360);
+      await tester.pumpAndSettle();
+      for (final t in ['Me', 'Help']) {
+        await tester.tap(find.text(t).last);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Ask HR'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ask HR'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
