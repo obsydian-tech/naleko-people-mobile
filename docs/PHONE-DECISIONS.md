@@ -59,8 +59,16 @@ Newest at the bottom. Iggie can change any of them.
 | 2027-01-01 | NH-552 | The same company colour in light and dark, as in the prototype. The web lightens it in dark. | Prototype is the spec. |
 | 2027-01-01 | NH-552 | Purple until someone is known: the opening, sign-in and forgot password stay Naleko's. | Nobody is known yet. |
 | 2027-01-01 | NH-552 | The Home card chip and, in dark, the chosen iPhone tab change slightly for everyone. | They were too faint to read well. |
+| 2027-01-01 | NH-525 | Home under the greeting: the one card, then "n of N required" with "Before your first day" (the required documents sent or accepted), the four tiles, and a "Bank change" row with "With HR" only while a bank change is waiting. | The approved prototype's Home. |
+| 2027-01-01 | NH-525 | The Documents panel opens from the ring and the Documents tile. It lists ID, Bank letter, Matric certificate, Other qualifications, each as "With HR", "Accepted", "Add" or "Sent back". A file still being read shows as sent ("With HR"). | The card. |
+| 2027-01-01 | NH-525 | "Sent back" shows HR's reason, then "From <name>". HR's reason is shown as written; only a name that is an email address is left out. New words: "Sent back", "From", "Add" (the prototype has "Add"). | The server gives HR's name, never the email; the card says never an email. |
+| 2027-01-01 | NH-525 | Only the ID can be sent from the panel today. "Add" on the other three says "This is coming soon." The Ask HR tile says it too. | Their screens are not built (NH-524 covers the ID only). |
+| 2027-01-01 | NH-525 | The Bank tile and the Bank change row open the same Bank panel that Me's Bank row opens. The Documents row on Me opens the same Documents panel as Home: it follows a refresh, sends nothing while the company is paused, the ID goes to the camera, and with no answer it says so with Try again. | One panel, one set of rules, wherever it opens. |
+| 2027-01-01 | NH-525 | The ID row shows "With HR" once, as the chip. The prototype shows it twice (words and chip). | One say is enough. |
+| 2027-01-01 | NH-525 | Pulling Home down, or coming back to the app, asks the server again. | The card. |
+| 2027-01-01 | NH-525 | "Accepted" in the panel is green (the design rules' `ok`), not the company colour. | Phone design rules: passed or accepted, with words and an icon. |
 | 2027-01-01 | NH-542 | A number is shown only after face or fingerprint, every time, one number per check. No face or fingerprint set up: it stays hidden, and the password is not offered. | Iggie's rule for HR opening an ID (D-542.3). |
 | 2027-01-01 | NH-542 | A shown number hides as soon as the app goes out of sight, after 2 minutes, on closing the panel and on sign-out. | D-542.4; the web hides after 2 minutes. |
 | 2027-01-01 | NH-542 | Emergency contact can be looked at, not changed, on the phone. Personal email, salary, legal name and date of birth stay on the web. | D-542.1, D-542.2. |
 | 2027-01-01 | NH-542 | New words: "The number stays hidden until your face or fingerprint is checked." and the phone's own prompt "Show your number". | No prototype or web words exist for them. Rule 7a; Iggie can change them. |
-| 2027-01-01 | NH-542 | The Documents row opens "This is coming soon." with no second line until NH-525's Documents panel is in. | NH-525 is not in main. |
+| 2027-01-01 | NH-542 | The Documents row opens the Documents panel (NH-525), the same one as on Home, with the same rules. It has no second line yet. | The panel is in main with NH-525. |

@@ -958,7 +958,11 @@ class AppPage extends StatelessWidget {
     this.initials,
     this.accountLabel = 'Account',
     this.onAccount,
+    this.onRefresh,
   });
+
+  /// Pulling the page down runs this; null: the page does not refresh.
+  final Future<void> Function()? onRefresh;
 
   /// The large title. Null when the first block says who or what this is.
   final String? title;
@@ -1008,18 +1012,26 @@ class AppPage extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(18, 6, 18, bottom + 110),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < blocks.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 14),
-                    RiseIn(order: i, child: blocks[i]),
+            child: () {
+              final scroll = SingleChildScrollView(
+                physics: onRefresh == null
+                    ? null
+                    : const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(18, 6, 18, bottom + 110),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < blocks.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 14),
+                      RiseIn(order: i, child: blocks[i]),
+                    ],
                   ],
-                ],
-              ),
-            ),
+                ),
+              );
+              return onRefresh == null
+                  ? scroll
+                  : RefreshIndicator(onRefresh: onRefresh!, child: scroll);
+            }(),
           ),
         ],
       ),
