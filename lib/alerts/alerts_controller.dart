@@ -280,8 +280,9 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The person pressed Sign out (4.3). Nothing here may make the sign-in
   /// screen wait: the phone is stopped at once and the server told behind it.
-  void _signingOut(SignOutCopy copy) {
-    if (!phone.supported) return;
+  /// The answer ends when the clean-up is over, after 10 seconds at most.
+  Future<void> _signingOut(SignOutCopy copy) {
+    if (!phone.supported) return Future.value();
     final token = _phoneToken?.token;
     taps.drop();
     _syncWaiting();
@@ -294,6 +295,7 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
     final done = Completer<void>();
     _cleaning = done;
     unawaited(_cleanUp(copy, token, done));
+    return done.future;
   }
 
   Future<void> _cleanUp(

@@ -43,4 +43,27 @@ void main() {
       throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 403)),
     );
   });
+
+  test('nothing is ever sent to an address that is not https', () async {
+    var sent = 0;
+    final client = ApiClient(
+      config: const AppConfig(
+        apiBaseUrl: 'http://api.example.test',
+        cognitoRegion: 'r',
+        cognitoUserPoolId: 'p',
+        cognitoClientId: 'c',
+      ),
+      tokenProvider: () async => 'token-1',
+      httpClient: MockClient((_) async {
+        sent++;
+        return http.Response('{}', 200);
+      }),
+    );
+    await expectLater(client.getJson('/v1/me'), throwsStateError);
+    await expectLater(client.postJson('/v1/me', {}), throwsStateError);
+    await expectLater(client.putJson('/v1/me', {}), throwsStateError);
+    await expectLater(client.patchJson('/v1/me', {}), throwsStateError);
+    await expectLater(client.deleteJson('/v1/me'), throwsStateError);
+    expect(sent, 0);
+  });
 }

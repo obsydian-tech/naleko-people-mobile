@@ -298,8 +298,11 @@ void main() {
       expect(remove.body, {'token': 'tok-1'});
       expect(remove.token, isNotNull);
       expect(await rig.store.read(), isNull);
-      // A remove that never answers is given up after 10 seconds.
+      expect(rig.gateway.revoked, isEmpty, reason: 'after the remove only');
+      // A remove that never answers is given up after 10 seconds, and then the
+      // sign-in is ended on the server too.
       await tester.pump(const Duration(seconds: 11));
+      expect(rig.gateway.revoked, ['r1']);
     });
 
     testWidgets(
@@ -366,6 +369,7 @@ void main() {
       await settle(tester);
       expect(rig.phone.stopped, 1);
       expect(rig.server.removes, isEmpty);
+      expect(rig.gateway.revoked, ['r1']);
     });
 
     testWidgets('signing in again during the clean-up: registered after the '

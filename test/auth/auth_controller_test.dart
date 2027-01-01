@@ -54,6 +54,48 @@ void main() {
     expect(await auth.idToken(), isNull);
   });
 
+  test('sign out ends the sign-in on the server, after the clean-up', () async {
+    final g = FakeGateway(token());
+    final auth = make(g, MemorySessionStore());
+    final cleanUp = Completer<void>();
+    auth.onSigningOut = (_) => cleanUp.future;
+    await auth.signIn('test@example.com', 'pw');
+    await auth.signOut();
+    expect(auth.status, AuthStatus.signedOut, reason: 'never waits');
+    await Future<void>.delayed(Duration.zero);
+    expect(g.revoked, isEmpty, reason: 'the clean-up may still renew it');
+    cleanUp.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(g.revoked, ['r1']);
+  });
+
+  test('a clean-up that fails does not stop the end on the server', () async {
+    final g = FakeGateway(token());
+    final auth = make(g, MemorySessionStore());
+    auth.onSigningOut = (_) => Future<void>.error(Exception('no'));
+    await auth.signIn('test@example.com', 'pw');
+    await auth.signOut();
+    await Future<void>.delayed(Duration.zero);
+    expect(g.revoked, ['r1']);
+  });
+
+  test('"Use password" keeps the sign-in: nothing is ended', () async {
+    final g = FakeGateway(token());
+    final store = MemorySessionStore()
+      ..saved = const SavedSession(username: 'u', refreshToken: 'r0');
+    final auth = AuthController(
+      gateway: g,
+      store: store,
+      clock: () => now,
+      lock: FakeLock(),
+    );
+    await auth.restore();
+    await auth.usePassword();
+    await Future<void>.delayed(Duration.zero);
+    expect(g.revoked, isEmpty);
+    expect(store.saved, isNotNull);
+  });
+
   for (final p in [
     SignInProblem.wrong,
     SignInProblem.setPassword,

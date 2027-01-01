@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'install_mark.dart';
 
 /// What is kept between app starts: only the person's sign-in name and the
 /// long-lived refresh token. The short-lived tokens stay in memory.
@@ -33,8 +36,9 @@ abstract class SessionStore {
 /// The phone's secure store (Keychain on iPhone, Keystore on Android). Never
 /// plain preferences (docs/CHOICES.md).
 class SecureSessionStore implements SessionStore {
-  SecureSessionStore([FlutterSecureStorage? storage])
-    : _storage =
+  SecureSessionStore({FlutterSecureStorage? storage, InstallMark? mark})
+    : _mark = mark ?? _markForThisPhone(),
+      _storage =
           storage ??
           const FlutterSecureStorage(
             aOptions: AndroidOptions(),
@@ -44,6 +48,16 @@ class SecureSessionStore implements SessionStore {
           );
 
   final FlutterSecureStorage _storage;
+
+  /// Only an iPhone needs it: its Keychain outlives the app. Android removes
+  /// everything with the app, and the web build is for development.
+  final InstallMark? _mark;
+
+  static InstallMark? _markForThisPhone() =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+      ? const FileInstallMark()
+      : null;
+
   static const _userKey = 'naleko.session.username';
   static const _tokenKey = 'naleko.session.refresh';
   static const _colourKey = 'naleko.company.colour';
@@ -51,6 +65,13 @@ class SecureSessionStore implements SessionStore {
 
   @override
   Future<SavedSession?> read() async {
+    final mark = _mark;
+    if (mark != null && !await mark.isSet()) {
+      // A new install: a session left by an app that was deleted is not opened.
+      await clear();
+      await mark.set();
+      return null;
+    }
     final user = await _storage.read(key: _userKey);
     final token = await _storage.read(key: _tokenKey);
     if (user == null || token == null) return null;

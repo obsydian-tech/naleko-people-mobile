@@ -7,4 +7,15 @@ void main() {
     expect(config.isComplete, false);
     expect(config.missing, contains('API_BASE_URL'));
   });
+
+  test('a server address that is not https counts as missing', () {
+    AppConfig config(String address) => AppConfig(
+      apiBaseUrl: address,
+      cognitoRegion: 'r',
+      cognitoUserPoolId: 'p',
+      cognitoClientId: 'c',
+    );
+    expect(config('http://api.test').missing, ['API_BASE_URL']);
+    expect(config('https://api.test').missing, isEmpty);
+  });
 }

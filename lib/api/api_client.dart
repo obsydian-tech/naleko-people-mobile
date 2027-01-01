@@ -115,7 +115,11 @@ class ApiClient {
 
   Uri _uri(String path) {
     final base = config.apiBaseUrl.replaceFirst(RegExp(r'/+$'), '');
-    return Uri.parse('$base$path');
+    final uri = Uri.parse('$base$path');
+    // Every call carries the person's sign-in. The phone's own rule against
+    // open http does not cover calls made by Flutter, so it is checked here.
+    if (!uri.isScheme('https')) throw StateError('The address is not https.');
+    return uri;
   }
 
   Future<Map<String, String>> _headers([
