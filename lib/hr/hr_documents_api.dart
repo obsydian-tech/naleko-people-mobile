@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../api/api_client.dart';
+import '../device/pdf_preview.dart';
 import '../onboarding/onboarding_api.dart';
 import 'hr_words.dart';
 
@@ -104,6 +105,7 @@ class HrDocumentsApi {
     http.Client? storage,
     this.timeout = const Duration(seconds: 30),
     this.fileTimeout = const Duration(minutes: 1),
+    this.pdf = const NoPdfPreview(),
   }) : _storage = storage ?? http.Client();
 
   final ApiClient client;
@@ -113,6 +115,9 @@ class HrDocumentsApi {
   final http.Client _storage;
   final Duration timeout;
   final Duration fileTimeout;
+
+  /// Draws a PDF inside the app, in memory (NH-566).
+  final PdfPreview pdf;
 
   /// Documents waiting for a decision, oldest first.
   Future<List<WaitingDocument>> waiting() async {
@@ -139,8 +144,8 @@ class HrDocumentsApi {
     ];
   }
 
-  /// Asks for the 15 minute link and fetches the file. Only called once the
-  /// phone has checked face or fingerprint. Nothing is written to the phone.
+  /// Asks for the 15 minute link and fetches the file. Nothing is written to
+  /// the phone. (No face check of its own: NH-566.)
   Future<OpenedFile> open(WaitingDocument doc) async {
     final link = await _call(
       () => client.getJson('/v1/documents/${Uri.encodeComponent(doc.id)}/url'),
@@ -205,7 +210,9 @@ class HrDocumentsApi {
     switch (e.statusCode) {
       // Already decided, or Batsi is still reading it: the server's words.
       case 409:
-        return Refused(words ?? 'This document was already decided or is still being read');
+        return Refused(
+          words ?? 'This document was already decided or is still being read',
+        );
       case 404:
         return Refused(hrWords.notThere);
       case 403:

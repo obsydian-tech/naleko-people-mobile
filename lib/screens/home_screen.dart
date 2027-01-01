@@ -19,6 +19,7 @@ import '../batsi/batsi_screen.dart';
 import '../config/app_config.dart';
 import '../device/camera.dart';
 import '../device/files.dart';
+import '../device/pdf_preview.dart';
 import '../device/viewfinder.dart';
 import '../device/links.dart';
 import '../help/compose_screen.dart';
@@ -176,7 +177,10 @@ class _HomeScreenState extends State<HomeScreen>
   /// HR's document client, made once and not on every redraw.
   late final HrDocumentsApi? _hrDocuments = config.documentApiBaseUrl.isEmpty
       ? null
-      : HrDocumentsApi(client: _client(config.forDocuments));
+      : HrDocumentsApi(
+          client: _client(config.forDocuments),
+          pdf: PhonePdfPreview.forThisPhone(),
+        );
 
   /// The list on a manager's, an admin's or an approver's Home.
   late final NeedsController? _needs = user.rights.hasNeedsList

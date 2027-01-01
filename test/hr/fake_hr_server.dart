@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:people_mobile/api/api_client.dart';
 import 'package:people_mobile/config/app_config.dart';
+import 'package:people_mobile/device/pdf_preview.dart';
 import 'package:people_mobile/hr/hr_documents_api.dart';
 
 import '../onboarding/fake_server.dart';
@@ -54,7 +55,11 @@ class FakeHrServer {
   /// What storage was asked, so a test can see no token went with it.
   final storageHeaders = <Map<String, String>>[];
 
+  /// Set before the first use of [api].
+  PdfPreview pdf = const NoPdfPreview();
+
   late final HrDocumentsApi api = HrDocumentsApi(
+    pdf: pdf,
     client: ApiClient(
       config: const AppConfig(
         apiBaseUrl: 'https://documents.test',
@@ -115,4 +120,62 @@ class FakeHrServer {
 
   static http.Response _json(int status, Map<String, dynamic> body) =>
       http.Response.bytes(utf8.encode(jsonEncode(body)), status);
+}
+
+/// A PDF drawn in memory, answered by the test. Counts what was asked so a
+/// test can see the document is let go when the panel closes.
+class FakePdfPreview implements PdfPreview {
+  FakePdfPreview({
+    this.pages = 2,
+    this.opens = true,
+    this.failPage,
+    this.gate,
+    this.garbage = false,
+  });
+
+  /// Page bytes that are not a picture, when set.
+  final bool garbage;
+
+  /// Pages wait for this, when set.
+  final Completer<void>? gate;
+
+  final int pages;
+  final bool opens;
+
+  /// The page (from 0) that cannot be drawn, when set.
+  final int? failPage;
+
+  final openedWith = <Uint8List>[];
+  int closed = 0;
+  final pagesAsked = <int>[];
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<PdfPages?> open(Uint8List bytes) async {
+    openedWith.add(Uint8List.fromList(bytes));
+    return opens ? _FakePages(this) : null;
+  }
+}
+
+class _FakePages implements PdfPages {
+  _FakePages(this.owner);
+
+  final FakePdfPreview owner;
+
+  @override
+  int get count => owner.pages;
+
+  @override
+  Future<Uint8List?> page(int index, {required int width}) async {
+    owner.pagesAsked.add(index);
+    await owner.gate?.future;
+    if (owner.failPage == index) return null;
+    if (owner.garbage) return Uint8List.fromList([1, 2, 3, 4, 5]);
+    return testPhoto(width: 300);
+  }
+
+  @override
+  Future<void> close() async => owner.closed++;
 }
