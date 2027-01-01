@@ -1213,9 +1213,9 @@ void main() {
       await start(tester);
       await tap(tester, key('row-id'));
       await tap(tester, key('secret-id_number'));
-      final saved = auth.store as MemorySessionStore;
+      final saved = (auth.store as MemorySessionStore).saved!;
       for (final m in marks) {
-        expect('${saved.saved}', isNot(contains(m)));
+        expect('${saved.username} ${saved.refreshToken}', isNot(contains(m)));
       }
     });
   });

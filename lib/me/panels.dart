@@ -333,7 +333,7 @@ class _EmergencyPanel extends StatelessWidget {
               children: [
                 for (final c in contacts)
                   AppListItem(
-                    icon: AppIcons.user,
+                    icon: AppIcons.phone,
                     title: c.name ?? meWords.missing,
                     subtitle: c.detailLine.isEmpty ? null : c.detailLine,
                     trailing: const SizedBox.shrink(),

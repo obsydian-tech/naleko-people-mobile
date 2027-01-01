@@ -33,8 +33,9 @@ fields are sent (trimmed), so someone with no address on record can still save a
 
 ## Side by side with the prototype (AC-17)
 
-To be done by someone other than the builder: Me and the four panels, light and dark, iPhone and Android look,
-against `/mnt/project-files/mobile/job3/app/src.html` (`me`, `secret`, `sheet`) with the differences below beside it.
+Done on 1 January 2027 by the separate reviewer: Me and the four panels, iPhone and Android look, light and
+dark, against the prototype. They match apart from the list below, and the Documents row, which has no second
+line until NH-525. Pictures: `phone-app/nh-542-pr20-review/` in the project files.
 
 | Prototype | App | Why |
 |---|---|---|
