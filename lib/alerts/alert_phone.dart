@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 
 /// What the iPhone says about alerts for this app.
 enum AlertPermission { notAsked, on, off }
@@ -70,6 +71,9 @@ abstract class AlertPhone {
 
 class ApplePhone implements AlertPhone {
   ApplePhone() {
+    // The phone's channel needs the app's engine link to exist first. Built
+    // before runApp, it threw and the app never opened (build 6 and 7).
+    WidgetsFlutterBinding.ensureInitialized();
     channel.setMethodCallHandler(_fromPhone);
   }
 
