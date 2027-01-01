@@ -474,8 +474,8 @@ class NowCard extends StatelessWidget {
   const NowCard({
     super.key,
     required this.title,
-    required this.buttonLabel,
-    required this.onPressed,
+    this.buttonLabel,
+    this.onPressed,
     this.icon = AppIcons.check,
     this.detail,
     this.chip,
@@ -485,7 +485,9 @@ class NowCard extends StatelessWidget {
   });
 
   final String title;
-  final String buttonLabel;
+
+  /// Null: no button (a card with nothing to tap).
+  final String? buttonLabel;
   final VoidCallback? onPressed;
   final IconData icon;
 
@@ -563,14 +565,16 @@ class NowCard extends StatelessWidget {
                   .copyWith(fontSize: 16, color: c.onAccent),
             ),
           ],
-          const SizedBox(height: 14),
-          BigButton(
-            label: buttonLabel,
-            icon: buttonIcon,
-            pulse: pulse,
-            onPressed: onPressed,
-            style: BigButtonStyle.onAccent,
-          ),
+          if (buttonLabel != null) ...[
+            const SizedBox(height: 14),
+            BigButton(
+              label: buttonLabel!,
+              icon: buttonIcon,
+              pulse: pulse,
+              onPressed: onPressed,
+              style: BigButtonStyle.onAccent,
+            ),
+          ],
         ],
       ),
     );

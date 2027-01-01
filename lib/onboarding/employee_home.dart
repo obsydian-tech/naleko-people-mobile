@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
 import '../auth/auth_words.dart';
+import '../help/help_scope.dart';
 import '../screens/home_screen.dart' show HomeRefresh;
 import 'documents_flow.dart';
 import 'onboarding_api.dart';
@@ -124,6 +125,8 @@ class _EmployeeHomeState extends State<EmployeeHome> {
   /// Everyday jobs, one tap from Home. A tile whose screen is not built yet
   /// says so.
   Widget _tiles() {
+    final door = HelpDoor.maybeOf(context);
+    final hasDoor = door != null;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
@@ -144,13 +147,15 @@ class _EmployeeHomeState extends State<EmployeeHome> {
             onTap: widget.openBank,
           ),
         ),
-        Expanded(
-          child: IconTile(
-            icon: AppIcons.send,
-            label: appWords.askHr,
-            onTap: () => showComingSoon(context, appWords.askHr),
+        // No Ask HR tile when the company has not opened Help.
+        if (!hasDoor || door.ask != null)
+          Expanded(
+            child: IconTile(
+              icon: AppIcons.send,
+              label: appWords.askHr,
+              onTap: door?.ask ?? () => showComingSoon(context, appWords.askHr),
+            ),
           ),
-        ),
         Expanded(
           child: IconTile(
             icon: AppIcons.phone,
@@ -241,11 +246,18 @@ class NothingToDo extends StatelessWidget {
   final String? detail;
 
   @override
-  Widget build(BuildContext context) => NowCard(
-    title: appWords.allSet,
-    detail: detail,
-    buttonLabel: appWords.askHr,
-    buttonIcon: AppIcons.send,
-    onPressed: () => showComingSoon(context, appWords.askHr),
-  );
+  Widget build(BuildContext context) {
+    final door = HelpDoor.maybeOf(context);
+    // No door (this screen on its own): the older "coming soon". A door with
+    // nothing behind it: Help is closed, so no button.
+    final hasDoor = door != null;
+    final ask = door?.ask;
+    return NowCard(
+      title: appWords.allSet,
+      detail: detail,
+      buttonLabel: hasDoor && ask == null ? null : appWords.askHr,
+      buttonIcon: AppIcons.send,
+      onPressed: ask ?? () => showComingSoon(context, appWords.askHr),
+    );
+  }
 }

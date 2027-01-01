@@ -251,8 +251,13 @@ class ChoicePills extends StatelessWidget {
     super.key,
     required this.choices,
     required this.onChosen,
+    this.onChosenAt,
     this.chosen,
   });
+
+  /// Gives the place in [choices] as well, for lists where two choices can
+  /// have the same words.
+  final ValueChanged<int>? onChosenAt;
 
   final List<String> choices;
   final String? chosen;
@@ -265,25 +270,28 @@ class ChoicePills extends StatelessWidget {
       spacing: 8,
       runSpacing: 8,
       children: [
-        for (final choice in choices)
+        for (var i = 0; i < choices.length; i++)
           Pressable(
-            onTap: () => onChosen(choice),
-            selected: chosen == null ? null : choice == chosen,
+            onTap: () {
+              onChosen(choices[i]);
+              onChosenAt?.call(i);
+            },
+            selected: chosen == null ? null : choices[i] == chosen,
             radius: 99,
-            ink: choice == chosen ? c.onAccent : null,
+            ink: choices[i] == chosen ? c.onAccent : null,
             child: Container(
               constraints: const BoxConstraints(minHeight: 44),
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
               decoration: BoxDecoration(
-                color: choice == chosen ? c.accent : c.card,
+                color: choices[i] == chosen ? c.accent : c.card,
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Text(
-                choice,
+                choices[i],
                 style: AppText.body(context).copyWith(
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
-                  color: choice == chosen ? c.onAccent : c.ink,
+                  color: choices[i] == chosen ? c.onAccent : c.ink,
                 ),
               ),
             ),

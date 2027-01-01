@@ -10,6 +10,11 @@ import '../device/camera.dart';
 import '../device/files.dart';
 import '../device/viewfinder.dart';
 import '../device/push.dart';
+import '../device/links.dart';
+import '../help/compose_screen.dart';
+import '../help/help_api.dart';
+import '../help/help_scope.dart';
+import '../help/help_tab.dart';
 import '../hr/hr_documents_api.dart';
 import '../hr/hr_home.dart';
 import '../onboarding/documents_flow.dart';
@@ -47,6 +52,8 @@ class HomeScreen extends StatefulWidget {
     this.viewfinder,
     this.files,
     this.detailsApi,
+    this.helpApi,
+    this.links,
   });
 
   final AuthController auth;
@@ -63,6 +70,8 @@ class HomeScreen extends StatefulWidget {
   final Viewfinder? viewfinder;
   final FileChooser? files;
   final MyDetailsApi? detailsApi;
+  final HelpApi? helpApi;
+  final LinkOpener? links;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -196,41 +205,72 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       );
     }
-    return AppShell(
-      tabs: [
-        ShellTab(
-          tab: AppTab(label: appWords.home, icon: AppIcons.house),
-          builder: (context, open) => page(
-            title: greeting,
-            mark: true,
-            onRefresh: () async => refresh.run?.call(),
-            children: [
-              EmployeeHome(
-                // A new person starts afresh.
-                key: ValueKey(user.email),
-                flow: _flow,
-                openMe: () => open(1),
-                openBank: () => showBankPanel(context, _scope),
-                refresh: refresh,
-              ),
-            ],
+    final links = widget.links ?? const PhoneLinks();
+    return HelpScope(
+      // A new person starts afresh.
+      key: ValueKey(('help', user.email)),
+      api:
+          widget.helpApi ??
+          HelpApi(
+            client: ApiClient(config: config, tokenProvider: auth.idToken),
           ),
-        ),
-        me,
-        ShellTab(
-          tab: AppTab(label: appWords.help, icon: AppIcons.messageCircle),
-          builder: (context, _) => page(
-            title: appWords.helpTitle,
-            children: [
-              BigButton(
-                label: appWords.askHrQuestion,
-                icon: AppIcons.send,
-                onPressed: () => showComingSoon(context, appWords.askHr),
+      builder: (context, help) {
+        // Help is there unless the company has said it is closed.
+        final helpOpen = help.open != false;
+        const helpPlace = 2;
+        return AppShell(
+          tabs: [
+            ShellTab(
+              tab: AppTab(label: appWords.home, icon: AppIcons.house),
+              builder: (context, open) {
+                void ask() => openCompose(
+                  context,
+                  store: help,
+                  links: links,
+                  afterSend: () => open(helpPlace),
+                );
+                return page(
+                  title: greeting,
+                  mark: true,
+                  onRefresh: () async {
+                    // Pulling down also asks whether Help is open (at most
+                    // once a minute after a "closed").
+                    help.checkOpen();
+                    await refresh.run?.call();
+                  },
+                  children: [
+                    HelpDoor(
+                      ask: helpOpen ? ask : null,
+                      child: EmployeeHome(
+                        // A new person starts afresh.
+                        key: ValueKey(user.email),
+                        flow: _flow,
+                        openMe: () => open(1),
+                        openBank: () => showBankPanel(context, _scope),
+                        refresh: refresh,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            me,
+            if (helpOpen)
+              ShellTab(
+                tab: AppTab(label: appWords.help, icon: AppIcons.messageCircle),
+                builder: (context, _) => HelpTab(
+                  store: help,
+                  links: links,
+                  page: (children, onRefresh) => page(
+                    title: appWords.helpTitle,
+                    onRefresh: onRefresh,
+                    children: children,
+                  ),
+                ),
               ),
-            ],
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }

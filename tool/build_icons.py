@@ -23,7 +23,7 @@ ICONS = {
     'plus': None, 'scan-face': None, 'fingerprint': None, 'inbox': None, 'calendar': None,
     'star': None, 'briefcase': None, 'history': None, 'square-pen': 'write',
     'paperclip': None, 'arrow-up': None, 'eye': None, 'eye-off': None, 'user-plus': None,
-    'square': 'stop',
+    'square': 'stop', 'life-buoy': None,
 }
 
 

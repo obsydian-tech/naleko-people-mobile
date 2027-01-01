@@ -14,6 +14,8 @@ import 'device/camera.dart';
 import 'device/files.dart';
 import 'device/viewfinder.dart';
 import 'device/lock.dart';
+import 'device/links.dart';
+import 'help/help_api.dart';
 import 'me/my_details.dart';
 import 'hr/hr_documents_api.dart';
 import 'onboarding/onboarding_api.dart';
@@ -51,6 +53,8 @@ class NalekoPeopleApp extends StatefulWidget {
     this.onboardingApi,
     this.hrApi,
     this.detailsApi,
+    this.helpApi,
+    this.links,
     this.camera,
     this.viewfinder,
     this.files,
@@ -76,6 +80,8 @@ class NalekoPeopleApp extends StatefulWidget {
   final OnboardingApi? onboardingApi;
   final HrDocumentsApi? hrApi;
   final MyDetailsApi? detailsApi;
+  final HelpApi? helpApi;
+  final LinkOpener? links;
   final Camera? camera;
   final Viewfinder? viewfinder;
   final FileChooser? files;
@@ -221,6 +227,8 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
               api: widget.onboardingApi,
               hrApi: widget.hrApi,
               detailsApi: widget.detailsApi,
+              helpApi: widget.helpApi,
+              links: widget.links,
               camera: widget.camera,
               viewfinder: widget.viewfinder,
               files: widget.files,
@@ -268,6 +276,8 @@ class AuthGate extends StatefulWidget {
     this.api,
     this.hrApi,
     this.detailsApi,
+    this.helpApi,
+    this.links,
     this.camera,
     this.viewfinder,
     this.files,
@@ -282,6 +292,8 @@ class AuthGate extends StatefulWidget {
   final OnboardingApi? api;
   final HrDocumentsApi? hrApi;
   final MyDetailsApi? detailsApi;
+  final HelpApi? helpApi;
+  final LinkOpener? links;
   final Camera? camera;
   final Viewfinder? viewfinder;
   final FileChooser? files;
@@ -337,6 +349,8 @@ class _AuthGateState extends State<AuthGate> {
       api: widget.api,
       hrApi: widget.hrApi,
       detailsApi: widget.detailsApi,
+      helpApi: widget.helpApi,
+      links: widget.links,
       camera: widget.camera,
       viewfinder: widget.viewfinder,
       files: widget.files,
