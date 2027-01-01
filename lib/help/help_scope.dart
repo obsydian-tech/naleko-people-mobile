@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../auth/auth_controller.dart';
 import 'help_api.dart';
 import 'help_store.dart';
 
@@ -8,9 +9,19 @@ import 'help_store.dart';
 /// the next person. It asks whether Help is open once, and again when the app
 /// comes to the front (after a "closed" at most once a minute).
 class HelpScope extends StatefulWidget {
-  const HelpScope({super.key, required this.api, required this.builder});
+  const HelpScope({
+    super.key,
+    required this.api,
+    required this.builder,
+    this.auth,
+  });
 
   final HelpApi api;
+
+  /// When given, everything kept is emptied at the moment the sign-in ends or
+  /// the person, company or rights change, not when the screen goes a moment
+  /// later (NH-554, A-19).
+  final AuthController? auth;
   final Widget Function(BuildContext context, HelpStore store) builder;
 
   @override
@@ -19,12 +30,23 @@ class HelpScope extends StatefulWidget {
 
 class _HelpScopeState extends State<HelpScope> with WidgetsBindingObserver {
   late final HelpStore _store = HelpStore(api: widget.api);
+  String? _identity;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _identity = widget.auth?.user?.identity;
+    widget.auth?.addListener(_authChanged);
     _store.checkOpen();
+  }
+
+  void _authChanged() {
+    final auth = widget.auth!;
+    if (auth.status != AuthStatus.signedIn ||
+        auth.user?.identity != _identity) {
+      _store.forget();
+    }
   }
 
   @override
@@ -35,6 +57,7 @@ class _HelpScopeState extends State<HelpScope> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.auth?.removeListener(_authChanged);
     _store.dispose();
     super.dispose();
   }

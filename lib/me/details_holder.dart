@@ -31,6 +31,19 @@ class MyDetailsHolder extends ChangeNotifier {
     _tell();
   }
 
+  bool? _tokenPaused;
+
+  /// A renewal brought a pause value (NH-554, A-19): used at once when it
+  /// changed from what the sign-in said before. The first value seen only
+  /// sets the mark; a pause found by a save stays until the token changes.
+  void followPause(bool tokenPaused) {
+    final before = _tokenPaused;
+    _tokenPaused = tokenPaused;
+    if (before == null || before == tokenPaused) return;
+    pausedFound = tokenPaused;
+    _tell();
+  }
+
   void markPaused() {
     pausedFound = true;
     _tell();

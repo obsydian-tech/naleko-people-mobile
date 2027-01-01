@@ -94,9 +94,9 @@ void main() {
     },
   );
 
-  test('a role this app has no home for yet is refused', () async {
+  test('a role this app has no home for is refused', () async {
     final auth = make(
-      FakeGateway(token(groups: ['manager'])),
+      FakeGateway(token(groups: ['guest'])),
       MemorySessionStore(),
     );
     await auth.signIn('m@example.com', 'pw');

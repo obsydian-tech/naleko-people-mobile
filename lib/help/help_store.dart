@@ -17,6 +17,9 @@ class HelpStore extends ChangeNotifier {
 
   bool _closed = false;
 
+  /// Counts every [forget], so an answer that comes after it is dropped.
+  int _epoch = 0;
+
   // ---- Is Help open to this person? -----------------------------------
 
   /// Null: not known yet, or the check failed. The tab stays.
@@ -36,9 +39,10 @@ class HelpStore extends ChangeNotifier {
     }
     _asking = true;
     _askedAt = now;
+    final epoch = _epoch;
     try {
       final result = await api.isOpen();
-      if (_closed) return;
+      if (_closed || epoch != _epoch) return;
       if (open != result) {
         open = result;
         notifyListeners();
@@ -173,6 +177,33 @@ class HelpStore extends ChangeNotifier {
   Contacts? contacts;
 
   bool get isClosed => _closed;
+
+  /// The person, the company or a right changed (NH-554, A-19): nothing kept
+  /// stays, at once, even though the old screen is still fading out. The text
+  /// boxes are emptied, not disposed, because that screen still holds them.
+  void forget() {
+    _epoch++;
+    _homeTurn++;
+    often = const [];
+    questions = null;
+    contacts = null;
+    form = null;
+    afterItem = null;
+    homeFailed = false;
+    listFailed = false;
+    loadingHome = false;
+    open = null;
+    _askedAt = null;
+    _asking = false;
+    compose.clear();
+    _idWords = null;
+    _idValue = null;
+    for (final d in _replies.values) {
+      d.controller.clear();
+      d.forgetId();
+    }
+    notifyListeners();
+  }
 
   @override
   void notifyListeners() {

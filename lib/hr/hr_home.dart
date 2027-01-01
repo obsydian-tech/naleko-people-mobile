@@ -18,6 +18,9 @@ class HrHomeHandle {
   Future<void> Function(String documentId)? openById;
   bool Function(String documentId)? isOpen;
   Future<void> Function()? reload;
+
+  /// True while names from the server are held on this screen.
+  bool Function()? holdsNames;
 }
 
 /// HR's Home: what needs HR now. In this card that is documents waiting for a
@@ -63,14 +66,35 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
   /// Cards sliding away after a decision.
   final _leaving = <String>{};
 
+  String? _identity;
+
+  /// The person, the company or a right changed: the names on the list go at
+  /// once, though this screen is still fading out (NH-554, A-19).
+  void _authChanged() {
+    final auth = widget.auth;
+    if (auth.status == AuthStatus.signedIn &&
+        auth.user?.identity == _identity) {
+      return;
+    }
+    _asked++;
+    _docs = null;
+    _failed = false;
+    _loading = true;
+    _leaving.clear();
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _identity = widget.auth.user?.identity;
+    widget.auth.addListener(_authChanged);
     widget.handle
       ?..openById = _openFromAlert
       ..isOpen = ((id) => _openDocument == id)
-      ..reload = _load;
+      ..reload = _load
+      ..holdsNames = (() => _docs != null);
     _load();
   }
 
@@ -81,8 +105,10 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
       h!
         ..openById = null
         ..isOpen = null
-        ..reload = null;
+        ..reload = null
+        ..holdsNames = null;
     }
+    widget.auth.removeListener(_authChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

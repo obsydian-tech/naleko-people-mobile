@@ -32,7 +32,7 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     this.files,
     this.paused = false,
     this.work,
-  }) {
+  }) : _tokenPaused = paused {
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -53,6 +53,19 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The token says the company is paused, or a server answer did.
   bool paused;
+
+  /// What the sign-in said last about a pause.
+  bool _tokenPaused;
+
+  /// A renewal brought a pause value (NH-554, A-19). It is used at once when
+  /// it CHANGED from what the sign-in said before; a renewal that says the
+  /// same again never undoes a pause a server answer told us about.
+  void followPause(bool tokenPaused) {
+    if (tokenPaused == _tokenPaused) return;
+    _tokenPaused = tokenPaused;
+    paused = tokenPaused;
+    if (!_dead) notifyListeners();
+  }
 
   /// A bank change the person sent is still with HR.
   bool bankChange = false;
@@ -76,9 +89,23 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// The person, the company or a right changed: nothing kept stays, at once.
+  void forget() {
+    _asked++;
+    mine = null;
+    failed = null;
+    // The screen is still up for a moment: it shows "loading", not a hole.
+    loading = true;
+    bankChange = false;
+    _sent.clear();
+    if (!_dead) notifyListeners();
+  }
+
   Map<String, int> get _sent => _justSent[auth] ??= {};
 
-  String get _person => auth.user?.email ?? '';
+  /// The person and the company together: a kept "just sent" never crosses
+  /// to another company or another set of rights (NH-554, A-19).
+  String get _person => auth.user?.identity ?? '';
 
   Future<void> load() async {
     final ask = ++_asked;

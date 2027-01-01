@@ -12,6 +12,7 @@ class AppConfig {
     required this.cognitoUserPoolId,
     required this.cognitoClientId,
     this.documentApiBaseUrl = '',
+    this.talentFlowApiBaseUrl = '',
   });
 
   /// Reads the values given with `--dart-define` at build time.
@@ -21,6 +22,7 @@ class AppConfig {
     cognitoUserPoolId: String.fromEnvironment('COGNITO_USER_POOL_ID'),
     cognitoClientId: String.fromEnvironment('COGNITO_CLIENT_ID'),
     documentApiBaseUrl: String.fromEnvironment('DOCUMENT_API_BASE_URL'),
+    talentFlowApiBaseUrl: String.fromEnvironment('TALENT_FLOW_API_BASE_URL'),
   );
 
   final String apiBaseUrl;
@@ -32,6 +34,23 @@ class AppConfig {
   /// phone uses it, so a build without it still starts; HR then cannot open
   /// documents (NH-526).
   final String documentApiBaseUrl;
+
+  /// The recruitment server's address, where feedback owed, candidates and
+  /// offers live (NH-554, NH-545). Optional, https only: a build without it
+  /// still starts, and a manager's Home then says some things could not be
+  /// loaded instead of calling anywhere else.
+  final String talentFlowApiBaseUrl;
+
+  /// True when the build has a usable recruitment address.
+  bool get hasRecruitmentAddress => talentFlowApiBaseUrl.startsWith('https://');
+
+  /// This config with the recruitment address as its one server address.
+  AppConfig get forRecruitment => AppConfig(
+    apiBaseUrl: talentFlowApiBaseUrl,
+    cognitoRegion: cognitoRegion,
+    cognitoUserPoolId: cognitoUserPoolId,
+    cognitoClientId: cognitoClientId,
+  );
 
   /// This config with the document address as its one server address.
   AppConfig get forDocuments => AppConfig(
