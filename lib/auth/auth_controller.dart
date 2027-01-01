@@ -404,7 +404,10 @@ class AuthController extends ChangeNotifier {
           : null;
       final faces = before == after ? after : null;
       await _accept(tokens, epoch, faces: faces);
-      if (_returnedWhileBusy && _status == AuthStatus.signedIn) {
+      // A trip away while the password was sent is checked now; another one
+      // during that check is checked too.
+      while (_returnedWhileBusy && _status == AuthStatus.signedIn) {
+        _returnedWhileBusy = false;
         await _checkAfterReturn();
       }
     } on SignInFailure catch (e) {

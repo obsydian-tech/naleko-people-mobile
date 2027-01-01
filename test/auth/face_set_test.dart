@@ -362,6 +362,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(auth.status, AuthStatus.signedIn);
       expect(store.saved!.faces, FakeLock.markA);
+      expect(lock.faceReads, 3); // before, after, and the return check
     });
 
     test('B-7 a lock that cannot read faces is never checked', () async {
@@ -646,7 +647,10 @@ void main() {
       for (var i = 0; i < lines.length; i++) {
         final l = lines[i];
         if (l.trimLeft().startsWith('//')) continue;
-        if (RegExp(r'lock\.(unlock|confirm)\b').hasMatch(l)) {
+        if (RegExp(
+          r'lock\.(unlock|confirm)\b',
+          caseSensitive: false,
+        ).hasMatch(l)) {
           final ok =
               f.path.endsWith('auth/auth_controller.dart') ||
               f.path.endsWith('me/reveal_controller.dart');
