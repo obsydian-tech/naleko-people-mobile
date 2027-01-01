@@ -26,7 +26,8 @@ class WelcomeLayout extends StatelessWidget {
                     ConstrainedBox(
                       constraints: half,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                        // The 12 below puts the mark where the prototype has it.
+                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [

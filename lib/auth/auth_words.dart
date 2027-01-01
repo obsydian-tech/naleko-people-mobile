@@ -55,6 +55,7 @@ const appWords = (
   help: 'Help',
   search: 'Search',
   batsi: 'Batsi',
+  hr: 'HR',
   documents: 'Documents',
   bank: 'Bank',
   askHr: 'Ask HR',

@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:people_mobile/auth/auth_controller.dart';
 import 'package:people_mobile/auth/auth_words.dart';
@@ -120,16 +122,55 @@ void main() {
       await tester.pumpAndSettle();
       // HR Home is the document check (NH-526); this build has no second
       // address, so it says so.
-      final words = tab == 'Home'
-          ? 'This build cannot open documents yet.'
-          : 'This is coming soon.';
+      // Me has no "coming soon": who they are, the look and Sign out. No
+      // company name can be read here, so the email stays under the name.
+      final words = switch (tab) {
+        'Home' => 'This build cannot open documents yet.',
+        'Me' => 'test@example.com',
+        _ => 'This is coming soon.',
+      };
       expect(find.text(words), findsOneWidget, reason: tab);
     }
+    expect(find.text('This is coming soon.'), findsNothing);
     // Me is where HR signs out.
     await tester.ensureVisible(find.byKey(const Key('sign-out')));
     await tester.tap(find.byKey(const Key('sign-out')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sign-in')), findsOneWidget);
+  });
+
+  testWidgets('HR Me shows "HR · company" under the name', (tester) async {
+    final g = FakeGateway(
+      fakeIdToken(
+        groups: ['hr_staff'],
+        expires: expires,
+        firstName: 'Nandi',
+        lastName: 'Buthelezi',
+      ),
+    );
+    final auth = AuthController(
+      gateway: g,
+      store: MemorySessionStore(),
+      lock: const NoLock(),
+    );
+    await tester.pumpWidget(
+      NalekoPeopleApp(
+        config: _config,
+        auth: auth,
+        httpClient: MockClient(
+          (request) async => request.url.path == '/v1/company'
+              ? http.Response('{"name":"Kestrel Freight"}', 200)
+              : http.Response('{}', 404),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await auth.signIn('hr@example.com', 'pw');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Me').last);
+    await tester.pumpAndSettle();
+    expect(find.text('HR · Kestrel Freight'), findsOneWidget);
+    expect(find.text('test@example.com'), findsNothing);
   });
 
   testWidgets('a wrong password shows the web words', (tester) async {

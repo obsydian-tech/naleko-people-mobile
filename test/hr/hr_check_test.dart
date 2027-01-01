@@ -188,6 +188,19 @@ void main() {
     },
   );
 
+  testWidgets('a document that cannot be loaded says so, with no tick', (
+    tester,
+  ) async {
+    server.fails['/v1/documents/doc-1/url'] = (500, 'x');
+    await start(tester);
+    await tap(tester, find.text('Check').first);
+    expect(key('hr-id-photo'), findsNothing);
+    expect(server.calls.where((c) => c.contains('/url')), isNotEmpty);
+    // The message was not a success, so no tick beside it.
+    expect(find.byIcon(AppIcons.check), findsNothing);
+    await toastGoes(tester);
+  });
+
   testWidgets('an ID opens the same with the app lock off', (tester) async {
     final off = _OffLock();
     await start(tester, appLock: off);

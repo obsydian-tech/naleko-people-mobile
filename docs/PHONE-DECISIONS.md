@@ -132,3 +132,16 @@ Newest at the bottom. Iggie can change any of them.
 | 2027-01-01 | NH-565 | D-565.2: the question takes the place of the "Private" button, which was in the prototype. Two ways to say the same thing on one screen would leave people unsure. Easy to put back. | One way to say it. |
 | 2027-01-01 | NH-565 | D-565.3: "Send to HR" stays on screen before an answer and says "This is required" when tapped; the web hides it until No. The phone also shows who will read it from the start; the web waits for No. Nothing can be sent before an answer either way. | On a phone a missing button looks like a fault. |
 | 2027-01-01 | NH-565 | D-565.4: choosing Yes wipes the typed words at once, as on the web. A slip costs the typed words; keeping them risks sending a complaint to the people it is about. | A complaint about someone in HR must not reach HR. |
+| 2027-01-01 | NH-537 | HR's Me shows "HR · company" under the name, as the prototype, and no "coming soon" box. If the company's name cannot be read, the email stays there. | Side-by-side check, faults 9 and 10. |
+| 2027-01-01 | NH-540 | A message has a tick only when something was done. A failure, a refusal or "coming soon" has none. | Side-by-side check, fault 18. |
+| 2027-01-01 | NH-536 | The mark and "Welcome" on sign-in and unlock moved up to where the prototype has them. | Side-by-side check, fault 14. |
+| 2027-01-01 | NH-544 | Not built yet: changing the bank account from the phone, and HR checking the new account (card NH-544). "Change account" says "This is coming soon." | Side-by-side check, faults 1 and 3. |
+| 2027-01-01 | NH-545 | Not built yet on HR Home: one list of everything that needs HR, and the "+" (card NH-545). It lists documents to check only. | Side-by-side check, fault 3. |
+| 2027-01-01 | NH-548 | Not built yet on HR Home: the "Reply" card for a question (card NH-548). | Side-by-side check, fault 3. |
+| 2027-01-01 | NH-546 | Not built yet on HR Home: record an offer answer, approve an offer, approve a Batsi suggestion (card NH-546). | Side-by-side check, fault 3. |
+| 2027-01-01 | NH-549 | Not built yet on HR Home: give interview feedback (card NH-549). | Side-by-side check, fault 3. |
+| 2027-01-01 | none | Not built yet on HR Home: leave. No card. | Side-by-side check, fault 3. |
+| 2027-01-01 | NH-545 | Not built yet: HR's Search tab, its recent list and the person's record with its actions (card NH-545). The tab says "This is coming soon." | Side-by-side check, fault 6. |
+| 2027-01-01 | NH-542 | Coordinator's call, not Iggie's: the Bank panel, and ID and tax, show "Showing this is recorded" when no change waits, where the prototype always shows "With HR". | Looks on purpose (docs/YOUR-DETAILS.md). Side-by-side check, difference 2. |
+| 2027-01-01 | NH-537 | Coordinator's call, not Iggie's: the greeting stays where the app has it, 28 px above the prototype's on Home and HR Home. | The prototype's small logo still takes up a large box. Side-by-side check, difference 5. |
+| 2027-01-01 | NH-536 | Coordinator's call, not Iggie's: the sign-in and "Reset password" boxes start empty, with "Email" and "Password", where the prototype shows an example filled in. | A real app has nothing to fill them with. Side-by-side check, difference 13. |
