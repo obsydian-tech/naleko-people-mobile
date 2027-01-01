@@ -79,9 +79,10 @@ class AppConfig {
     cognitoClientId: cognitoClientId,
   );
 
-  /// Names of the values that were not given at build time.
+  /// Names of the values that were not given at build time. A server address
+  /// that is not https counts as not given.
   List<String> get missing => [
-    if (apiBaseUrl.isEmpty) 'API_BASE_URL',
+    if (!apiBaseUrl.startsWith('https://')) 'API_BASE_URL',
     if (cognitoRegion.isEmpty) 'COGNITO_REGION',
     if (cognitoUserPoolId.isEmpty) 'COGNITO_USER_POOL_ID',
     if (cognitoClientId.isEmpty) 'COGNITO_CLIENT_ID',

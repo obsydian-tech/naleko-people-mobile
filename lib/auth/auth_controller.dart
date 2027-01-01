@@ -81,7 +81,8 @@ class AuthController extends ChangeNotifier {
 
   /// Set by the alerts: told, before the session is cleared, that the person
   /// pressed Sign out. Only the Sign out button calls it (NH-529, D-529.4).
-  void Function(SignOutCopy copy)? onSigningOut;
+  /// What it gives back ends when the clean-up has finished with the copy.
+  FutureOr<void> Function(SignOutCopy copy)? onSigningOut;
 
   /// The id of the alert tap that is waiting, if any. While one waits, the
   /// unlock screen starts the face check by itself (NH-529, 5.3).
@@ -301,11 +302,25 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// Ends the session here. The saved token is removed from the phone.
+  /// Ends the session here and on the server. The saved token is removed from
+  /// the phone at once; the server is told behind it, so the sign-in screen
+  /// never waits.
   Future<void> signOut() {
     final tokens = _tokens;
-    if (tokens != null) onSigningOut?.call(SignOutCopy(tokens));
+    if (tokens != null) {
+      final cleanUp = onSigningOut?.call(SignOutCopy(tokens));
+      unawaited(_revokeAfter(cleanUp, tokens.refreshToken));
+    }
     return _end(null);
+  }
+
+  /// The alerts' clean-up may still renew this sign-in once, to tell the
+  /// server to stop alerts on this phone. So the token is ended after it.
+  Future<void> _revokeAfter(FutureOr<void> cleanUp, String refreshToken) async {
+    try {
+      await cleanUp;
+    } catch (_) {}
+    await gateway.revoke(refreshToken);
   }
 
   /// The ID token for the server, renewed first when it is about to run out.

@@ -43,6 +43,12 @@ class FakeGateway implements CognitoGateway {
   Completer<ResetProblem?>? requestHold;
   Completer<ResetProblem?>? confirmHold;
 
+  /// Refresh tokens ended on the server, in order.
+  final revoked = <String>[];
+
+  @override
+  Future<void> revoke(String refreshToken) async => revoked.add(refreshToken);
+
   @override
   Future<ResetProblem?> requestReset(String email) async {
     requests++;

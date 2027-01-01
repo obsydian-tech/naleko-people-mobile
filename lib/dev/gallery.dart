@@ -136,6 +136,9 @@ class _Made implements CognitoGateway {
   }
 
   @override
+  Future<void> revoke(String refreshToken) async {}
+
+  @override
   Future<ResetProblem?> requestReset(String email) async => null;
 
   @override
