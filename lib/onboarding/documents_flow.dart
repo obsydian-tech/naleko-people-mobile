@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
@@ -8,6 +10,8 @@ import '../device/files.dart';
 import '../device/viewfinder.dart';
 import '../screens/camera_screen.dart';
 import 'consent_screen.dart';
+import 'document_queue.dart';
+import 'document_run.dart';
 import 'documents_panel.dart';
 import 'id_check_screen.dart';
 import 'onboarding_api.dart';
@@ -25,6 +29,19 @@ String? nextOwed(MyOnboarding mine) {
   if (mine.id == IdState.sentBack) return idType;
   final owed = mine.owed;
   return owed.isEmpty ? null : owed.first.type;
+}
+
+/// The documents a run asks for, in order: every owed document in the server's
+/// order, then the matric certificate when it is not required and not sent
+/// (it can be skipped). A run is only made for two or more owed.
+List<RunDocument> runDocuments(MyOnboarding mine) {
+  final owed = mine.owed;
+  return [
+    for (final d in owed) RunDocument(d.type, required: true),
+    if (mine.of(matricType) case final m?
+        when !m.required && m.state == DocState.notUploaded)
+      const RunDocument(matricType, required: false),
+  ];
 }
 
 /// The new starter's documents, in one place for the whole signed-in frame:
@@ -82,8 +99,37 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
   bool _dead = false;
   int _asked = 0;
 
+  /// The documents confirmed and on their way to HR, one at a time, in order.
+  /// One per sign-in, so it outlives the run screen (NH-541, 4.3).
+  late final DocumentQueue queue = DocumentQueue(
+    api: api,
+    stillMine: (who) =>
+        !_dead &&
+        auth.status == AuthStatus.signedIn &&
+        auth.user?.identity == who,
+    filesOf: _filesOf,
+    onPaused: nowPaused,
+    onSent: (_) {
+      if (!_dead) load();
+    },
+    onFailed: (_) {
+      // Back to owed: Home asks for it again.
+      if (!_dead) load();
+    },
+  );
+
+  /// How many files the server lists now for [type]; null when it cannot say.
+  Future<int?> _filesOf(String type) async {
+    try {
+      return (await api.load()).of(type)?.files;
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   void dispose() {
+    queue.dispose();
     _dead = true;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -105,6 +151,8 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     // The screen is still up for a moment: it shows "loading", not a hole.
     loading = true;
     bankChange = false;
+    // Nothing still waiting to go stays for the next person.
+    queue.clear();
     _sent.clear();
     if (!_dead) notifyListeners();
   }
@@ -266,9 +314,136 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     if (paused) return;
+    // Two or more owed and the ID not sent back: the run. A sent-back ID
+    // goes first and alone; one owed document goes alone.
+    if (fresh.id != IdState.sentBack && fresh.owed.length >= 2) {
+      await startRun(context, from: fresh);
+      return;
+    }
     final type = nextOwed(fresh);
     if (type == null) return;
     await takePhoto(context, from: fresh, type: type);
+  }
+
+  /// The run of several documents: the privacy notice if it is still to be
+  /// accepted, then one screen that holds every step. Each document goes in
+  /// the background as soon as it is confirmed. Held as work an alert tap
+  /// waits for from the notice to "Done"; not the uploads still going after.
+  Future<void> startRun(BuildContext context, {MyOnboarding? from}) async {
+    final start = from ?? mine;
+    if (_opening || start == null) return;
+    _opening = true;
+    final hold = work?.hold();
+    queue.holdFailed = true;
+    try {
+      if (!start.consented) {
+        final accepted = await _push<bool>(
+          context,
+          ConsentScreen(
+            auth: auth,
+            api: api,
+            notice: start.notice,
+            onPaused: nowPaused,
+          ),
+        );
+        if (_dead || !context.mounted) return;
+        if (accepted != true) {
+          await load();
+          return;
+        }
+      }
+      final documents = runDocuments(start);
+      if (documents.isEmpty) return;
+      await _push<void>(
+        context,
+        DocumentRunScreen(
+          flow: this,
+          auth: auth,
+          api: api,
+          documents: documents,
+        ),
+      );
+    } finally {
+      // Left, finished or closed: what failed once is tried again by itself,
+      // and what cannot be tried again is let go of.
+      queue.holdFailed = false;
+      queue.forgetFailed();
+      queue.finish();
+      _opening = false;
+      hold?.release();
+    }
+    if (!_dead) await load();
+  }
+
+  /// The camera for one step of a run: embedded in the run's own screen, so
+  /// Home never shows between two documents.
+  Widget runCamera(
+    String type, {
+    Key? key,
+    required Widget progress,
+    required VoidCallback? onSkip,
+    required ValueChanged<ChosenFile> onPicked,
+    required VoidCallback onClose,
+  }) => CameraScreen(
+    key: key,
+    title: documentTitle(type),
+    reason: _reason(type),
+    page: isPage(type),
+    viewfinder: viewfinder ?? PhoneViewfinder(files: camera),
+    photos: camera,
+    files: files ?? PhoneFiles(),
+    progress: progress,
+    onSkip: onSkip,
+    skipLabel: onboardingWords.skip,
+    onPicked: onPicked,
+    onClose: onClose,
+  );
+
+  /// A confirmed document: from now on Home, the ring and the panel show it
+  /// as with HR, and it goes when its turn comes.
+  UploadJob confirm(String type, Uint8List bytes, {required bool pdf}) {
+    final before = mine?.of(type)?.files ?? 0;
+    final memory = _sent;
+    final key = _key(type);
+    final job = UploadJob(
+      type: type,
+      bytes: bytes,
+      pdf: pdf,
+      before: before,
+      who: auth.user?.identity,
+      epoch: queue.epoch,
+      remember: () => memory[key] = before,
+      forget: () => memory.remove(key),
+    );
+    _showWithHr(job);
+    queue.add(job);
+    return job;
+  }
+
+  void _showWithHr(UploadJob job) {
+    job.remember();
+    final m = mine;
+    if (m != null) mine = m.withHr(job.type);
+    if (!_dead) notifyListeners();
+  }
+
+  /// "Try again": only those that did not go.
+  void retryJobs(Iterable<UploadJob> those) {
+    final again = [
+      for (final j in those)
+        if (j.state == JobState.failed && !j.refused && j.bytes != null) j,
+    ];
+    for (final j in again) {
+      _showWithHr(j);
+    }
+    queue.retry(again);
+  }
+
+  /// "Done" after a failure: what was not sent is dropped, and Home asks for
+  /// it again.
+  void dropJobs(Iterable<UploadJob> those) {
+    queue.dropJobs(those);
+    if (!_dead) load();
   }
 
   /// "Take photo": the privacy notice if it is still to be accepted, the
@@ -317,6 +492,7 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
           first: first,
           type: type,
           takeAnother: () => _camera(context, type),
+          turn: queue.takeTurn,
           onPaused: nowPaused,
           // Also when the screen was closed while the photo was still going.
           onSent: () {

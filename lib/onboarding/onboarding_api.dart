@@ -190,6 +190,18 @@ class NotReached implements Exception {
   const NotReached();
 }
 
+/// The file itself got no answer: it may have arrived all the same. Reading
+/// the list again tells (NH-541, 4.3).
+class FileNotConfirmed extends NotReached {
+  const FileNotConfirmed();
+}
+
+/// The person or company changed, or signed out, between the link and the
+/// file: the file is not sent (NH-541, AC-10).
+class Dropped implements Exception {
+  const Dropped();
+}
+
 /// The notice changed since it was shown.
 class NoticeChanged implements Exception {
   const NoticeChanged();
@@ -298,10 +310,14 @@ class OnboardingApi {
   /// Asks for a 15 minute link and puts the file to it: a JPEG, or a PDF. A
   /// new try asks for a new link. [documentType] is the server's name for
   /// it; the ID unless another is given.
+  ///
+  /// [proceed] is asked after the link came and before the file goes: false
+  /// (signed out, another person) ends it with [Dropped] and nothing is sent.
   Future<void> sendDocument(
     Uint8List bytes, {
     String documentType = idType,
     bool pdf = false,
+    bool Function()? proceed,
   }) async {
     final type = pdf ? 'application/pdf' : 'image/jpeg';
     final link = await _call(
@@ -314,6 +330,7 @@ class OnboardingApi {
     );
     final url = Uri.tryParse('${link['url']}');
     if (url == null || url.scheme != 'https') throw const NotReached();
+    if (proceed != null && !proceed()) throw const Dropped();
     final headers = <String, String>{
       for (final h
           in (link['headers'] as Map? ?? {'Content-Type': type}).entries)
@@ -325,10 +342,10 @@ class OnboardingApi {
           .put(url, headers: headers, body: bytes)
           .timeout(uploadTimeout);
     } catch (_) {
-      throw const NotReached();
+      throw const FileNotConfirmed();
     }
     if (answer.statusCode < 200 || answer.statusCode >= 300) {
-      throw const NotReached();
+      throw const FileNotConfirmed();
     }
   }
 

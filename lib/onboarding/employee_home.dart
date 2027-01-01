@@ -119,7 +119,9 @@ class _EmployeeHomeState extends State<EmployeeHome> {
           const _Message(null),
           // No card with a button while paused, whatever is owed; "all set"
           // only when nothing is.
-          if (mine.owed.isEmpty) content,
+          // Not the card for a sent-back ID that is not required: it would
+          // carry a button.
+          if (mine.owed.isEmpty) _allSet(mine),
           _tiles(),
         ],
       );

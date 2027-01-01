@@ -40,3 +40,4 @@ A letter or a certificate is an upright page, not a card:
 - The camera on a real iPhone (NH-550).
 - The dark and blur limits on real camera photos. They were set on made-up pictures.
 - That no copy stays behind on a real iPhone or Android phone, and that the app switcher shows the cover (check with NH-550).
+12. The same screens serve a run of several documents (NH-541 part 2, see HOME-DOCUMENTS.md): the line of bars shows "1 of 3" to a screen reader, the button says "Yes, next" (the last says "Yes, send it"), a good photo goes on by itself after the ticks, Back on "Can you read it?" is the camera for the same document, and nothing is sent from the screen: each document goes in the background from the flow's queue. Signing out between the link and the file stops the file, for one document as well.

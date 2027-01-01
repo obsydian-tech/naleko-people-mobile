@@ -67,9 +67,21 @@ class CameraLayout extends StatelessWidget {
     this.action,
     this.reason,
     this.shape = idCardShape,
+    this.progress,
+    this.skipLabel,
+    this.onSkip,
   });
 
   final String title;
+
+  /// The line of bars that shows how far a run of documents has got, under
+  /// the title (NH-541). Null: none.
+  final Widget? progress;
+
+  /// "Skip" under the shutter, on a document that is not required. Null:
+  /// none.
+  final String? skipLabel;
+  final VoidCallback? onSkip;
 
   /// The frame's width over its height: [idCardShape], or [letterShape] for a
   /// page, which fills as much of the room as fits.
@@ -158,34 +170,67 @@ class CameraLayout extends StatelessWidget {
                 ),
               ),
             ),
+        if (onSkip != null && skipLabel != null)
+          Pressable(
+            key: const Key('camera-skip'),
+            onTap: onSkip,
+            radius: 12,
+            ink: _white,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44, minWidth: 88),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(
+                  skipLabel!,
+                  style: words.copyWith(
+                    decoration: TextDecoration.underline,
+                    decorationColor: _white,
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
+    final edges = MediaQuery.paddingOf(context);
     return ColoredBox(
       color: _night,
       child: Stack(
         fit: StackFit.expand,
         children: [
           ?preview,
+          // The dark layer reaches the screen's own edges (NH-541 S-5): the
+          // safe gaps at the top and bottom are part of it, so no lighter
+          // strip shows there.
           SafeArea(
+            top: false,
+            bottom: false,
             child: LayoutBuilder(
               builder: (context, room) => Column(
                 children: [
                   ColoredBox(
                     color: _scrim,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
-                      child: Row(
+                      padding: EdgeInsets.fromLTRB(18, edges.top + 10, 18, 8),
+                      child: Column(
+                        spacing: 10,
                         children: [
-                          _Round(AppIcons.close, closeLabel, onClose),
-                          Expanded(
-                            child: Text(
-                              title,
-                              textAlign: TextAlign.center,
-                              style: AppText.label(context)
-                                  .copyWith(fontSize: 16, color: _white),
-                            ),
+                          Row(
+                            children: [
+                              _Round(AppIcons.close, closeLabel, onClose),
+                              Expanded(
+                                child: Text(
+                                  title,
+                                  textAlign: TextAlign.center,
+                                  style: AppText.label(context)
+                                      .copyWith(fontSize: 16, color: _white),
+                                ),
+                              ),
+                              _Round(AppIcons.fileText, chooseLabel, onChoose),
+                            ],
                           ),
-                          _Round(AppIcons.fileText, chooseLabel, onChoose),
+                          ?progress,
                         ],
                       ),
                     ),
@@ -226,21 +271,21 @@ class CameraLayout extends StatelessWidget {
                           ? ListView(
                               shrinkWrap: true,
                               reverse: true,
-                              padding: const EdgeInsets.fromLTRB(
+                              padding: EdgeInsets.fromLTRB(
                                 24,
                                 24,
                                 24,
-                                28,
+                                28 + edges.bottom,
                               ),
                               children: [block],
                             )
                           : SingleChildScrollView(
                               reverse: true,
-                              padding: const EdgeInsets.fromLTRB(
+                              padding: EdgeInsets.fromLTRB(
                                 24,
                                 24,
                                 24,
-                                28,
+                                28 + edges.bottom,
                               ),
                               child: block,
                             ),

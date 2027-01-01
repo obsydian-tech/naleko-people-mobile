@@ -15,7 +15,11 @@ class FlowPage extends StatefulWidget {
     this.centred = false,
     required this.children,
     this.footer = const [],
+    this.top,
   });
+
+  /// A line of bars under the title (a run of documents, NH-541).
+  final Widget? top;
 
   /// The small title at the top, between Back and the edge.
   final String? title;
@@ -90,6 +94,11 @@ class _FlowPageState extends State<FlowPage> {
                 ],
               ),
             ),
+            if (widget.top != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+                child: widget.top,
+              ),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, room) => SingleChildScrollView(

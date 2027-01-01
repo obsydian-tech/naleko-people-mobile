@@ -57,6 +57,13 @@ const onboardingWords = (
   uploadNewCertificate: 'Upload a new certificate',
   uploadQualification: 'Upload qualification',
   hrCheckingDocuments: 'HR is checking your documents.',
+  // The run of several documents (NH-541): the prototype's words.
+  skip: 'Skip',
+  next: 'Yes, next',
+  sendingRun: 'Sending',
+  sentRun: 'Sent',
+  hrWillCheck: 'HR will check your documents.',
+  close: 'Close',
 );
 
 /// The title over the camera and the check for one document.
@@ -66,6 +73,9 @@ String documentTitle(String type) => switch (type) {
   'TERTIARY_QUALIFICATION' => onboardingWords.otherQualifications,
   _ => onboardingWords.idCard,
 };
+
+/// The line of bars on the camera and the check, read out: "1 of 3".
+String stepWords(int step, int of) => '$step of $of';
 
 /// "1 of 2 required".
 String requiredWords(int done, int of) => '$done of $of required';

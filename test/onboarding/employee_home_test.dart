@@ -20,7 +20,9 @@ void main() {
   late AuthController auth;
 
   setUp(() {
-    server = FakeServer();
+    // Only the ID is owed: its journey alone. Two or more owed is the run
+    // (NH-541 part 2, run_test.dart).
+    server = FakeServer()..bankOwed = false;
     camera = FakePhotos();
     shots = FakeShots();
     files = FakeChooser();
@@ -213,6 +215,11 @@ void main() {
   testWidgets('while another document is owed, Home does not say all set', (
     tester,
   ) async {
+    // A sent-back ID goes first and alone, with the bank letter still owed.
+    server
+      ..bankOwed = true
+      ..idState = 'SENT_BACK'
+      ..idFiles.add({'state': 'SENT_BACK', 'reason': 'Too dark.'});
     shots.next = testPhoto();
     await preview(tester);
     await send(tester);

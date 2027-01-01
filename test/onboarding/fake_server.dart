@@ -48,6 +48,27 @@ class FakeServer {
   bool offline = false;
   bool storageFails = false;
 
+  /// NH-541 part 2: every link asked for, in order, and every file stored.
+  final linksAsked = <Map<String, dynamic>>[];
+  final storedAll = <Uint8List>[];
+
+  /// The next N files that go to storage are answered with a fault.
+  int storageFaults = 0;
+
+  /// The next N links are not answered at all (no connection).
+  int linkFaults = 0;
+
+  /// A file that fails to be answered but still arrives: the server lists it.
+  bool arriveOnFault = false;
+
+  /// Held until the test lets them go: the first link, the first file.
+  final holdLink = <Completer<void>>[];
+  final holdStorage = <Completer<void>>[];
+  int _putting = 0;
+
+  /// Most files that were on their way to storage at once.
+  int mostAtOnce = 0;
+
   final calls = <String>[];
   final holdNext = <Completer<void>?>[];
   Map<String, dynamic>? linkAsked;
@@ -70,10 +91,27 @@ class FakeServer {
 
   Future<http.Response> _store(http.Request request) async {
     calls.add('PUT storage');
-    if (offline || storageFails) return http.Response('no', 403);
-    stored = request.bodyBytes;
-    storedHeaders = request.headers;
-    return http.Response('', 200);
+    _putting++;
+    if (_putting > mostAtOnce) mostAtOnce = _putting;
+    try {
+      if (holdStorage.isNotEmpty) await holdStorage.removeAt(0).future;
+      if (offline || storageFails) return http.Response('no', 403);
+      if (storageFaults > 0) {
+        storageFaults--;
+        if (arriveOnFault) {
+          final type = linksAsked.last['documentType'];
+          if (type == 'BANK_CONFIRMATION') bankFiles.add({'state': 'WITH_HR'});
+          if (type == 'NATIONAL_ID') idFiles.add({'state': 'WITH_HR'});
+        }
+        return http.Response('no', 500);
+      }
+      stored = request.bodyBytes;
+      storedAll.add(request.bodyBytes);
+      storedHeaders = request.headers;
+      return http.Response('', 200);
+    } finally {
+      _putting--;
+    }
   }
 
   Future<http.Response> _answer(http.Request request) async {
@@ -149,7 +187,13 @@ class FakeServer {
           ],
         });
       case '/v1/me/documents/upload-url':
+        if (holdLink.isNotEmpty) await holdLink.removeAt(0).future;
+        if (linkFaults > 0) {
+          linkFaults--;
+          throw http.ClientException('no signal');
+        }
         linkAsked = jsonDecode(request.body) as Map<String, dynamic>;
+        linksAsked.add(linkAsked!);
         return _json(200, {
           'url': 'https://storage.test/put',
           'headers': {'Content-Type': linkAsked!['contentType']},
