@@ -7,7 +7,11 @@ abstract class DeviceLock {
   bool get isOn;
 
   /// True when the kept session may be opened. Never throws.
-  Future<bool> unlock();
+  ///
+  /// [reason] is the phone's own prompt text. [carryOnAway] false ends the
+  /// check when the app goes out of sight, so a Show cannot finish long after
+  /// the tap (NH-542). Face or fingerprint only, in every case.
+  Future<bool> unlock({String? reason, bool carryOnAway = true});
 
   /// A fresh check before something private is opened, such as an ID document
   /// (NH-526). Always asked, whether or not [isOn]. Face or fingerprint only;
@@ -24,7 +28,7 @@ class NoLock implements DeviceLock {
   bool get isOn => false;
 
   @override
-  Future<bool> unlock() async => true;
+  Future<bool> unlock({String? reason, bool carryOnAway = true}) async => true;
 
   @override
   Future<bool> confirm() async => true;
@@ -46,20 +50,21 @@ class BiometricLock implements DeviceLock {
   @override
   // The phone's passcode does not count to open the app: the fallback is the
   // password.
-  Future<bool> unlock() => _ask(biometricOnly: true);
+  Future<bool> unlock({String? reason, bool carryOnAway = true}) =>
+      _ask(reason ?? BiometricLock.reason, carryOnAway: carryOnAway);
 
   @override
   // Also face or fingerprint only: "The ID does not open without face or
   // fingerprint again" (Iggie, 31 December).
-  Future<bool> confirm() => _ask(biometricOnly: true);
+  Future<bool> confirm() => _ask(BiometricLock.reason);
 
-  Future<bool> _ask({required bool biometricOnly}) async {
+  Future<bool> _ask(String reason, {bool carryOnAway = true}) async {
     try {
       return await _auth.authenticate(
         localizedReason: reason,
-        biometricOnly: biometricOnly,
+        biometricOnly: true,
         // A call or a glance at another app does not count as failing.
-        persistAcrossBackgrounding: true,
+        persistAcrossBackgrounding: carryOnAway,
       );
     } catch (_) {
       return false;

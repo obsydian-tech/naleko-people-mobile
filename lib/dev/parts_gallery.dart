@@ -93,6 +93,7 @@ class _PartsPageState extends State<PartsPage> {
   bool _leaving = false;
   bool _gone = false;
   bool _busy = false;
+  bool _secret = false;
   final _said = <String>[];
 
   @override
@@ -204,6 +205,20 @@ class _PartsPageState extends State<PartsPage> {
             title: 'Bank letter',
             icon: AppIcons.fileText,
             trailing: StatusChip('With HR'),
+          ),
+        ],
+      ),
+      AppList(
+        children: [
+          SecretRow(
+            label: 'Account',
+            hidden: '•••• 4417',
+            readOut: 'hidden, last four digits 4 4 1 7',
+            showWord: 'Show',
+            hideWord: 'Hide',
+            shown: _secret ? '1000 000 4417' : null,
+            lines: _secret ? const ['Made-up Bank', 'Cheque'] : const [],
+            onTap: () => setState(() => _secret = !_secret),
           ),
         ],
       ),
