@@ -10,6 +10,7 @@ import 'package:people_mobile/device/files.dart';
 import 'package:people_mobile/device/lock.dart';
 import 'package:people_mobile/main.dart';
 import 'package:people_mobile/onboarding/document_queue.dart';
+import 'package:people_mobile/onboarding/document_run.dart';
 import 'package:people_mobile/onboarding/onboarding_api.dart';
 
 import '../auth/fakes.dart';
@@ -449,6 +450,72 @@ void main() {
       // Not sent: Home asks for both again.
       await wait(tester, () => homeShows());
       expect(find.text('Upload your documents'), findsOneWidget);
+    });
+
+    testWidgets('no answer, and the list cannot be read: not sent blind', (
+      tester,
+    ) async {
+      server
+        ..arriveOnFault = true
+        ..storageFaults = 1;
+      await begin(tester);
+      await shoot(tester);
+      await yes(tester);
+      await wait(tester, () => puts() == 1 && server.storageFaults == 0);
+      // The ID did arrive, but the list cannot be read now.
+      server.fails['/v1/me/documents'] = (500, 'x');
+      await shoot(tester);
+      await yes(tester);
+      await wait(tester, () => key('run-not-sent').evaluate().isNotEmpty);
+      int ids() => server.linksAsked
+          .where((l) => l['documentType'] == 'NATIONAL_ID')
+          .length;
+      expect(ids(), 1);
+      expect(find.text('ID card'), findsOneWidget);
+      // "Try again" reads the list first: it is there, nothing goes twice.
+      server.fails.clear();
+      await tap(tester, key('run-again'));
+      await wait(tester, () => key('run-sent').evaluate().isNotEmpty);
+      expect(key('run-sent'), findsOneWidget);
+      expect(ids(), 1);
+    });
+
+    testWidgets('no signal at all: after "Done" Home asks for both again', (
+      tester,
+    ) async {
+      await begin(tester);
+      // Home's own read fails too, as it does on a phone with no signal.
+      server.offline = true;
+      await shoot(tester);
+      await yes(tester);
+      await shoot(tester);
+      await yes(tester);
+      await wait(tester, () => key('run-not-sent').evaluate().isNotEmpty);
+      await tap(tester, key('run-done'));
+      expect(homeShows(), isTrue);
+      expect(find.text('Upload your documents'), findsOneWidget);
+      expect(find.text("You're all set for today"), findsNothing);
+    });
+
+    testWidgets('paused half way, and no read after it: never "all set"', (
+      tester,
+    ) async {
+      final hold = Completer<void>();
+      server.holdStorage.add(hold);
+      await begin(tester);
+      await shoot(tester);
+      await yes(tester);
+      await shoot(tester);
+      await yes(tester);
+      // The ID arrives; then the company is paused before the bank letter.
+      server.fails['/v1/me/documents/upload-url'] = (403, 'Company paused');
+      server.fails['/v1/me/documents'] = (500, 'x');
+      hold.complete();
+      await wait(tester, () => key('run-close').evaluate().isEmpty);
+      await tester.pumpAndSettle();
+      expect(find.byType(DocumentRunScreen), findsNothing);
+      expect(puts(), 1);
+      expect(find.text("You're all set for today"), findsNothing);
     });
 
     testWidgets('a file that arrived but was not answered is sent once', (

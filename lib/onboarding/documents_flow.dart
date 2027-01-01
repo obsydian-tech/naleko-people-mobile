@@ -73,6 +73,10 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
   final ProtectedWork? work;
 
   MyOnboarding? mine;
+
+  /// The server's last answer as it came, without what was only just sent: what
+  /// Home goes back to when a document did not go and no new read gets through.
+  MyOnboarding? _answer;
   Exception? failed;
   bool loading = true;
 
@@ -113,18 +117,22 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
       if (!_dead) load();
     },
     onFailed: (_) {
-      // Back to owed: Home asks for it again.
-      if (!_dead) load();
+      // Back to owed at once, also with no signal: Home asks for it again.
+      if (_dead) return;
+      _showAnswer();
+      load();
     },
   );
 
-  /// How many files the server lists now for [type]; null when it cannot say.
-  Future<int?> _filesOf(String type) async {
-    try {
-      return (await api.load()).of(type)?.files;
-    } catch (_) {
-      return null;
-    }
+  /// How many files the server lists now for [type]. Throws when the list
+  /// cannot be read: then nobody knows whether the file arrived.
+  Future<int?> _filesOf(String type) async =>
+      (await api.load()).of(type)?.files;
+
+  /// Draws the server's last answer again, with what is still on its way.
+  void _showAnswer() {
+    final answer = _answer;
+    if (answer != null) mine = _withSent(answer);
   }
 
   @override
@@ -147,6 +155,7 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
   void forget() {
     _asked++;
     mine = null;
+    _answer = null;
     failed = null;
     // The screen is still up for a moment: it shows "loading", not a hole.
     loading = true;
@@ -180,7 +189,7 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (_dead || ask != _asked) return;
     loading = false;
-    if (answer != null) mine = _withSent(answer);
+    if (answer != null) mine = _withSent(_answer = answer);
     // A refresh with no answer keeps what was on screen.
     failed = mine == null ? error : null;
     notifyListeners();
@@ -216,6 +225,8 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
   void nowPaused() {
     if (_dead) return;
     paused = true;
+    // What was dropped by the pause is owed again, not "with HR".
+    _showAnswer();
     notifyListeners();
   }
 
@@ -245,7 +256,7 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     if (answer != null) {
       // Kept even when an ordinary refresh began after this read: the tap
       // opens on its own answer, and a later refresh simply replaces it.
-      final fresh = _withSent(answer);
+      final fresh = _withSent(_answer = answer);
       loading = false;
       mine = fresh;
       failed = null;

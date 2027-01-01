@@ -120,3 +120,5 @@ Newest at the bottom. Iggie can change any of them.
 | 2027-01-01 | NH-541 | While the company is paused, a sent-back ID that is not required no longer gets a button on Home. | Review S-3. |
 | 2027-01-01 | NH-541 | Signing out between the link and the file stops the file, for a single document as well as for the run. | Review S-4, AC-10. |
 | 2027-01-01 | NH-541 | The camera's dark layer reaches the screen's own top and bottom, so no lighter strip shows in the phone's safe gaps. | Review S-5. |
+| 2027-01-01 | NH-541 | When a document fails for good and there is no signal, Home goes back to the server's last answer at once and asks for the document again. It no longer keeps showing it with HR until the next read. | Opus review F-1, spec 4.4. |
+| 2027-01-01 | NH-541 | When a file got no answer and the list cannot be read either, the file is not sent again blind; it counts as "no connection". | Opus review F-2, spec 4.3. |

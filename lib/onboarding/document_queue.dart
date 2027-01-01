@@ -84,7 +84,8 @@ class DocumentQueue extends ChangeNotifier {
   /// The person who made the job is still signed in.
   final bool Function(String? who) stillMine;
 
-  /// How many files the server lists now for a type; null when it cannot say.
+  /// How many files the server lists now for a type; null when it does not
+  /// list the type. Throws when the list cannot be read.
   final Future<int?> Function(String type) filesOf;
   final VoidCallback onPaused;
   final void Function(UploadJob job) onSent;
@@ -238,7 +239,9 @@ class DocumentQueue extends ChangeNotifier {
     _notify();
     try {
       if (job.fileLost) {
-        // It may have arrived although no answer did: read before trying.
+        // It may have arrived although no answer did: read before trying. A
+        // list that cannot be read counts as "no connection", never as "it did
+        // not arrive": sending blind would give HR the same document twice.
         final now = await filesOf(job.type);
         if (!_valid(job)) return _drop(job);
         if (now != null && now > job.before) return _sent(job);
