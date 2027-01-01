@@ -133,9 +133,11 @@ class HelpStore extends ChangeNotifier {
     return _idValue!;
   }
 
-  /// A send went through: the words and their id are done with.
-  void sentOk() {
-    compose.clear();
+  /// A send went through: the words and their id are done with. The box is
+  /// cleared only if it still holds the words that were sent; words typed
+  /// while it was sending stay.
+  void sentOk(String sent) {
+    if (compose.text.trim() == sent) compose.clear();
     _idWords = null;
     _idValue = null;
     afterItem = null;
@@ -207,11 +209,14 @@ class ReplyDraft {
     return _id!;
   }
 
-  void sentOk() {
-    controller.clear();
+  void sentOk(String sent) {
+    if (controller.text.trim() == sent) controller.clear();
     _words = null;
     _id = null;
   }
+
+  /// The server says this id is used: the next send gets a new one.
+  void forgetId() => _id = null;
 
   void dispose() => controller.dispose();
 }

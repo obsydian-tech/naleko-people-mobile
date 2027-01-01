@@ -40,7 +40,14 @@ class SearchRunner extends ChangeNotifier {
       _set(SearchPhase.idle, const []);
       return;
     }
-    if (next == _sent) return;
+    if (next == _sent) {
+      // Back to the words already asked (or being asked): keep what shows.
+      if (phase == SearchPhase.waiting) _set(SearchPhase.done, results);
+      return;
+    }
+    // Other words: an answer still on its way to older ones is thrown away.
+    _turn++;
+    _sent = null;
     _set(SearchPhase.waiting, phase == SearchPhase.done ? results : const []);
     _timer = Timer(delay, () => _run(next));
   }

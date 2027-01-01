@@ -91,32 +91,47 @@ class _PrivatePanelState extends State<_PrivatePanel> {
             const SizedBox(height: 8),
             for (final p in found.people) ...[
               AppCard(
-                child: Column(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
+                  spacing: 12,
                   children: [
-                    Text(p.name, style: AppText.strong(context)),
-                    if (p.jobTitle != null)
-                      Text(p.jobTitle!, style: AppText.small(context)),
-                    if (!p.inHr)
-                      Text(helpWords.notInHr, style: AppText.small(context)),
-                    if (p.phone != null)
-                      _Row(
-                        icon: AppIcons.phone,
-                        text: p.phone!,
-                        onTap: () => widget.links.open(
-                          Uri(scheme: 'tel', path: p.phone),
-                        ),
+                    const LeadIcon(AppIcons.user),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(p.name, style: AppText.strong(context)),
+                          if (p.jobTitle != null)
+                            Text(p.jobTitle!, style: AppText.small(context)),
+                          if (!p.inHr)
+                            Text(
+                              helpWords.notInHr,
+                              style: AppText.small(context),
+                            ),
+                          if (p.phone != null)
+                            _Row(
+                              icon: AppIcons.phone,
+                              text: p.phone!,
+                              onTap: () => widget.links.open(
+                                Uri(
+                                  scheme: 'tel',
+                                  path: p.phone!.replaceAll(RegExp(r'\s'), ''),
+                                ),
+                              ),
+                            ),
+                          if (p.email != null)
+                            _Row(
+                              icon: AppIcons.inbox,
+                              text: p.email!,
+                              // Opens empty: no subject, no words.
+                              onTap: () => widget.links.open(
+                                Uri(scheme: 'mailto', path: p.email),
+                              ),
+                            ),
+                        ],
                       ),
-                    if (p.email != null)
-                      _Row(
-                        icon: AppIcons.inbox,
-                        text: p.email!,
-                        // Opens empty: no subject, no words.
-                        onTap: () => widget.links.open(
-                          Uri(scheme: 'mailto', path: p.email),
-                        ),
-                      ),
+                    ),
                   ],
                 ),
               ),
@@ -125,7 +140,7 @@ class _PrivatePanelState extends State<_PrivatePanel> {
           ],
           if (found.ccma) ...[
             const SizedBox(height: 6),
-            Text(helpWords.ccma, style: AppText.body(context)),
+            AppCard(child: Text(helpWords.ccma, style: AppText.body(context))),
             const SizedBox(height: 8),
             BigButton(
               label: helpWords.goToCcma,

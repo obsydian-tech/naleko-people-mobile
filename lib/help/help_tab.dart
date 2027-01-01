@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
 import '../device/links.dart';
+import '../device/privacy_cover.dart';
 import 'answer_sheet.dart';
 import 'chat_screen.dart';
 import 'compose_screen.dart';
@@ -208,22 +209,27 @@ class _HelpTabState extends State<HelpTab> with WidgetsBindingObserver {
       // Room under the list for the button that stands over it.
       const SizedBox(height: 70),
     ]);
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: RefreshIndicator(onRefresh: _store.loadHome, child: content),
-        ),
-        Positioned(
-          left: 18,
-          right: 18,
-          bottom: bottom + 92,
-          child: BigButton(
-            label: helpWords.askQuestion,
-            icon: AppIcons.send,
-            onPressed: () => _ask(),
+    // Question titles and statuses are not left in the phone's list of open
+    // apps.
+    return PrivacyCover(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: RefreshIndicator(onRefresh: _store.loadHome, child: content),
           ),
-        ),
-      ],
+          Positioned(
+            left: 18,
+            right: 18,
+            // Over the iPhone's floating bar; just above Android's normal one.
+            bottom: bottom + (context.isCupertinoLook ? 92 : 16),
+            child: BigButton(
+              label: helpWords.askQuestion,
+              icon: AppIcons.send,
+              onPressed: () => _ask(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

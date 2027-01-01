@@ -23,7 +23,8 @@ Future<void> openCompose(
   String? afterItem,
   VoidCallback? afterSend,
 }) {
-  if (afterItem != null) store.afterItem = afterItem;
+  // A plain question carries no answer from an earlier visit.
+  store.afterItem = afterItem;
   return openScreen<void>(
     context,
     (_) => ComposeScreen(store: store, links: links, afterSend: afterSend),
@@ -61,7 +62,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
     _store.addListener(_changed);
     _hint.addListener(_changed);
     // Read again each time: who reads it may have changed since.
-    _readForm();
+    _readForm(opening: true);
     // Words kept from before give their hint again.
     if (_store.compose.text.trim().isNotEmpty) {
       _hint.typed(_store.compose.text);
@@ -86,10 +87,16 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // Help turned out closed while this is open: the person lands on Home.
+    if (_store.open == false) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      return;
+    }
+    setState(() {});
   }
 
-  Future<bool> _readForm() async {
+  Future<bool> _readForm({bool opening = false}) async {
     try {
       final f = await _store.api.askForm();
       if (!mounted || _store.isClosed) return false;
@@ -97,7 +104,13 @@ class _ComposeScreenState extends State<ComposeScreen> {
       return true;
     } catch (e) {
       if (!mounted) return false;
-      _fail(classify(e));
+      final f = classify(e);
+      // Nothing was sent: on opening it is only that the read went wrong.
+      if (opening && (f == Failure.notSent || f == Failure.used)) {
+        setState(() => _error = helpWords.wrong);
+      } else {
+        _fail(f);
+      }
       return false;
     }
   }
@@ -147,10 +160,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
         seen: form.seen,
         afterItem: _store.afterItem,
       );
-      if (!mounted || _store.isClosed) return;
-      _hint.stop();
-      _store.sentOk();
+      if (_store.isClosed) return;
+      // Done with even if the person has gone back while it was sending.
+      _store.sentOk(trimmed);
       _store.loadHome();
+      if (!mounted) return;
+      _hint.stop();
       widget.afterSend?.call();
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
@@ -181,6 +196,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 
   void _private() {
+    // While a question is going out, Private and the hint do nothing.
+    if (_busy) return;
     _hint.stop();
     _store.wipeDraft();
     showPrivate(context, store: _store, links: widget.links);
@@ -220,30 +237,23 @@ class _ComposeScreenState extends State<ComposeScreen> {
                         controller: _store.compose,
                       ),
                       if (hint != null)
-                        AppCard(
-                          child: Pressable(
-                            key: const Key('hint'),
-                            onTap: () => showAnswer(
-                              context,
-                              store: _store,
-                              links: widget.links,
-                              id: hint.id,
+                        AppList(
+                          children: [
+                            AppListItem(
+                              key: const Key('hint'),
+                              title: hint.title,
+                              subtitle: helpWords.answerReady,
+                              icon: AppIcons.lifeBuoy,
+                              onTap: _busy
+                                  ? null
+                                  : () => showAnswer(
+                                      context,
+                                      store: _store,
+                                      links: widget.links,
+                                      id: hint.id,
+                                    ),
                             ),
-                            radius: 12,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  hint.title,
-                                  style: AppText.strong(context),
-                                ),
-                                Text(
-                                  helpWords.answerReady,
-                                  style: AppText.small(context),
-                                ),
-                              ],
-                            ),
-                          ),
+                          ],
                         ),
                     ],
                   ),

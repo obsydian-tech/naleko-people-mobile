@@ -101,7 +101,7 @@ class _AnswerPanelState extends State<_AnswerPanel> {
       children: [
         Semantics(
           header: true,
-          child: Text(helpWords.answer, style: AppText.small(context)),
+          child: Text(helpWords.answer, style: AppText.heading(context)),
         ),
         const SizedBox(height: 8),
         if (a == null && !_failed)
@@ -115,16 +115,25 @@ class _AnswerPanelState extends State<_AnswerPanel> {
             onPressed: _load,
           ),
         ] else ...[
-          Text(a.title, style: AppText.heading(context)),
-          const SizedBox(height: 10),
-          if (a.kind == 'link' || a.kind == 'document') ...[
-            if ((a.summary.isNotEmpty ? a.summary : a.words).isNotEmpty)
-              Text(
-                a.summary.isNotEmpty ? a.summary : a.words,
-                style: AppText.body(context),
-              ),
-          ] else if (a.words.isNotEmpty)
-            Text(a.words, style: AppText.body(context)),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: [
+                Text(a.title, style: AppText.strong(context)),
+                if ((a.kind == 'link' || a.kind == 'document'
+                        ? (a.summary.isNotEmpty ? a.summary : a.words)
+                        : a.words)
+                    .isNotEmpty)
+                  Text(
+                    a.kind == 'link' || a.kind == 'document'
+                        ? (a.summary.isNotEmpty ? a.summary : a.words)
+                        : a.words,
+                    style: AppText.body(context),
+                  ),
+              ],
+            ),
+          ),
           const SizedBox(height: 14),
           if (a.kind == 'link' && link != null)
             BigButton(

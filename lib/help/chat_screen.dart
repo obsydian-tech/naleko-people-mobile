@@ -47,6 +47,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   Timer? _timer;
   int _turn = 0;
 
+  /// Messages there when the chat first opened: only later ones are read out.
+  Set<String>? _first;
+
   HelpStore get _store => widget.store;
   ReplyDraft get _draft => _store.replyDraft(widget.questionId);
 
@@ -55,6 +58,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _q = widget.first;
+    _store.addListener(_storeChanged);
     _refresh();
     _timer = Timer.periodic(widget.refreshEvery, (_) {
       // Not in the background.
@@ -62,8 +66,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     });
   }
 
+  void _storeChanged() {
+    if (mounted && _store.open == false) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    }
+  }
+
   @override
   void dispose() {
+    _store.removeListener(_storeChanged);
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _scroll.dispose();
@@ -88,12 +99,19 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       _take(q);
     } catch (e) {
       if (!mounted || turn != _turn) return;
-      if (classify(e) == Failure.gone) return _leave();
+      final f = classify(e);
+      if (f == Failure.gone) return _leave();
+      if (f == Failure.closed) {
+        // Help may have been closed: ask, and the store sends us Home.
+        _store.checkOpen(force: true);
+        return;
+      }
       if (_q == null) setState(() => _failed = true);
     }
   }
 
   void _take(Question q) {
+    _first ??= {for (final m in q.messages) m.id};
     final follow = _q == null || _atBottom;
     setState(() {
       _q = q;
@@ -127,6 +145,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       setState(() => _error = helpWords.tooLong);
       return;
     }
+    // A refresh already on its way must not take the new message off.
+    _turn++;
     setState(() {
       _sending = true;
       _error = null;
@@ -138,12 +158,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         words: words,
         seen: q.seen,
       );
-      if (!mounted || _store.isClosed) return;
-      // The box clears only now: the server has the message.
-      _draft.sentOk();
+      if (_store.isClosed) return;
+      // The box clears only now: the server has the message, and only if it
+      // still holds what was sent.
+      _draft.sentOk(words);
+      _store.loadHome();
+      if (!mounted) return;
       _take(back);
       _toEnd();
-      _store.loadHome();
     } catch (e) {
       if (!mounted) return;
       final f = classify(e);
@@ -152,8 +174,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           await _refresh();
           if (mounted) setState(() => _error = helpWords.changed);
         case Failure.used:
-          _draft.sentOk();
-          _draft.controller.text = words;
+          _draft.forgetId();
           setState(() => _error = helpWords.notSent);
         case Failure.gone:
           _leave();
@@ -247,7 +268,13 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final items = <Widget>[];
     for (var i = 0; i < q.messages.length; i++) {
       final m = q.messages[i];
-      items.add(_Said(m, onFile: () => showComingSoon(context, helpWords.hr)));
+      items.add(
+        _Said(
+          m,
+          announce: !m.mine && !(_first?.contains(m.id) ?? true),
+          onFile: () => showComingSoon(context, helpWords.hr),
+        ),
+      );
       if (i == 0 && q.extra.isNotEmpty) {
         for (final e in q.extra) {
           items.add(
@@ -295,36 +322,48 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 }
 
 class _Said extends StatelessWidget {
-  const _Said(this.m, {required this.onFile});
+  const _Said(this.m, {required this.onFile, required this.announce});
 
   final Message m;
+
+  /// A new message from HR is read out by a screen reader.
+  final bool announce;
   final VoidCallback onFile;
 
   @override
   Widget build(BuildContext context) {
     final hasWords = m.words.trim().isNotEmpty;
-    return Column(
-      crossAxisAlignment: m.mine
-          ? CrossAxisAlignment.end
-          : CrossAxisAlignment.start,
-      spacing: 6,
-      children: [
-        // A message with files and no words shows only the rows.
-        if (hasWords || m.files.isEmpty) ChatBubble(m.words, mine: m.mine),
-        for (final f in m.files)
-          GestureDetector(
-            onTap: onFile,
-            child: ChatBubble(f, mine: m.mine, icon: AppIcons.paperclip),
-          ),
-        if (!m.mine)
-          Padding(
-            padding: const EdgeInsets.only(left: 6),
-            child: Text(
-              [m.name ?? helpWords.hr, ?_when(m.at)].join(' · '),
-              style: AppText.small(context),
+    return Semantics(
+      liveRegion: announce,
+      child: Column(
+        crossAxisAlignment: m.mine
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          // A message with files and no words shows only the rows.
+          if (hasWords || m.files.isEmpty) ChatBubble(m.words, mine: m.mine),
+          for (final f in m.files)
+            Semantics(
+              button: true,
+              label: f,
+              excludeSemantics: true,
+              onTap: onFile,
+              child: GestureDetector(
+                onTap: onFile,
+                child: ChatBubble(f, mine: m.mine, icon: AppIcons.paperclip),
+              ),
             ),
-          ),
-      ],
+          if (!m.mine)
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: Text(
+                [m.name ?? helpWords.hr, ?_when(m.at)].join(' · '),
+                style: AppText.small(context),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

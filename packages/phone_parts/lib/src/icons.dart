@@ -201,4 +201,9 @@ abstract final class AppIcons {
     fontFamily: _family,
     fontPackage: _package,
   );
+  static const lifeBuoy = IconData(
+    0xe101,
+    fontFamily: _family,
+    fontPackage: _package,
+  );
 }

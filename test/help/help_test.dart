@@ -809,4 +809,269 @@ void main() {
       expect(find.text('Type your question'), findsOneWidget);
     });
   });
+
+  group('review round 1', () {
+    testWidgets('review P1 type a letter and take it back: results stay', (
+      t,
+    ) async {
+      h.help.found = [
+        {'id': 'i1', 'kind': 'question', 'title': 'Found one', 'text': 'x'},
+      ];
+      await h.start(t);
+      await h.openHelp(t);
+      final f = find.byType(TextField).first;
+      await t.enterText(f, 'leave');
+      await t.pump(const Duration(seconds: 3));
+      await t.pumpAndSettle();
+      expect(find.text('Found one'), findsOneWidget);
+      await t.enterText(f, 'leaves');
+      await t.pump(const Duration(milliseconds: 500));
+      await t.enterText(f, 'leave');
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      expect(find.text('Found one'), findsOneWidget);
+    });
+    test('review P2 late answer to older words while typing on', () async {
+      final s = FakeHelpServer()
+        ..found = [
+          {'id': 'i1', 'kind': 'question', 'title': 'Old', 'text': 'x'},
+        ];
+      final gate = s.holds['GET /v1/help-desk/search'] = Completer<void>();
+      final r = SearchRunner(s.api, delay: const Duration(milliseconds: 200));
+      r.submit('leave');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      r.typed('leave for my wedding');
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(r.results, isEmpty);
+      r.dispose();
+    });
+    Future<void> chat(WidgetTester t) async {
+      await h.start(t);
+      await h.openHelp(t);
+      await tapText(t, 'Ask HR a question');
+      await typeIn(t, 'Question words');
+      await tapText(t, 'Send to HR');
+    }
+
+    testWidgets('review P4 words typed while a reply is sending stay', (
+      t,
+    ) async {
+      await chat(t);
+      await typeIn(t, 'First');
+      final g = h.help.holds['POST /v1/help-desk/questions/q1/reply'] =
+          Completer<void>();
+      await t.tap(find.bySemanticsLabel('Send to HR').last);
+      await t.pump();
+      await t.enterText(find.byType(TextField).first, 'First and more');
+      await t.pump();
+      g.complete();
+      await t.pumpAndSettle();
+      expect(find.text('First and more'), findsOneWidget);
+    });
+    testWidgets(
+      'review P5 a plain question after an answer carries no after_item',
+      (t) async {
+        await h.start(t);
+        await h.openHelp(t);
+        await tapText(t, 'How do I book leave?');
+        await t.tap(find.text('Ask HR a question').last);
+        await t.pumpAndSettle();
+        await goBack(t);
+        await tapText(t, 'Ask HR a question');
+        await typeIn(t, 'Something else');
+        await tapText(t, 'Send to HR');
+        expect(h.help.posted.single.containsKey('after_item'), false);
+      },
+    );
+    testWidgets('review P6 Help closed while the chat is open: go to Home', (
+      t,
+    ) async {
+      await chat(t);
+      h.help.today = 403;
+      comeBack(t);
+      await t.pumpAndSettle();
+      expect(find.text("You're all set for today"), findsOneWidget);
+    });
+    testWidgets(
+      'review P8 back while sending: sent words do not stay as a draft',
+      (t) async {
+        await h.start(t);
+        await h.openHelp(t);
+        await tapText(t, 'Ask HR a question');
+        await typeIn(t, 'Gone words');
+        final g = h.help.holds['POST /v1/help-desk/questions'] =
+            Completer<void>();
+        await t.tap(find.text('Send to HR'));
+        await t.pump();
+        await t.tap(find.bySemanticsLabel('Back').last);
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        g.complete();
+        await t.pumpAndSettle();
+        await tapText(t, 'Ask HR a question');
+        expect(find.text('Gone words'), findsNothing);
+      },
+    );
+    testWidgets('review P9 Private while sending does nothing', (t) async {
+      await h.start(t);
+      await h.openHelp(t);
+      await tapText(t, 'Ask HR a question');
+      await typeIn(t, 'Gone words');
+      final g = h.help.holds['POST /v1/help-desk/questions'] =
+          Completer<void>();
+      await t.tap(find.text('Send to HR'));
+      await t.pump();
+      await t.tap(find.text('Private'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      g.complete();
+      await t.pumpAndSettle();
+      expect(find.text('People you can speak to'), findsNothing);
+      expect(h.help.count('GET /v1/help-desk/private-contacts'), 0);
+      expect(find.text('HR replies within two working days.'), findsOneWidget);
+    });
+    testWidgets('review P10 box above the keyboard', (t) async {
+      await h.start(t);
+      await h.openHelp(t);
+      await tapText(t, 'Ask HR a question');
+      t.view.viewInsets = const FakeViewPadding(bottom: 1000);
+      addTearDown(t.view.resetViewInsets);
+      await t.pumpAndSettle();
+      expect(
+        t.getBottomLeft(find.text('Send to HR')).dy,
+        lessThan((2532 - 1000) / 3),
+      );
+    });
+    testWidgets(
+      'review P11 form read fails on opening with a 500: nothing says it was not sent',
+      (t) async {
+        h.help.fails['GET /v1/help-desk/ask-form'] = (500, 'x');
+        await h.start(t);
+        await h.openHelp(t);
+        await tapText(t, 'Ask HR a question');
+        expect(find.textContaining('could not be sent'), findsNothing);
+      },
+    );
+    testWidgets(
+      'review P12 the Help tab itself is covered when the app leaves the front',
+      (t) async {
+        await h.start(t);
+        await h.openHelp(t);
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        await t.pump();
+        expect(find.byKey(const Key('privacy-cover')), findsWidgets);
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await t.pump();
+      },
+    );
+    testWidgets('review P14 a new message from HR is announced', (t) async {
+      final handle = t.ensureSemantics();
+      await chat(t);
+      h.help.hrSays('q1', 'Yes, take Friday.');
+      comeBack(t);
+      await t.pumpAndSettle();
+      final live = find.ancestor(
+        of: find.text('Yes, take Friday.'),
+        matching: find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.liveRegion == true,
+        ),
+      );
+      expect(
+        live.evaluate().isNotEmpty || t.takeAnnouncements().isNotEmpty,
+        true,
+      );
+      handle.dispose();
+    });
+
+    testWidgets(
+      'review F-8 a refresh begun before a send cannot remove the message',
+      (t) async {
+        await chat(t);
+        await typeIn(t, 'Second');
+        final slow = h.help.holds['GET /v1/help-desk/questions/q1'] =
+            Completer<void>();
+        comeBack(t); // a refresh starts and waits
+        await t.pump();
+        await t.tap(find.bySemanticsLabel('Send to HR').last);
+        await t.pump();
+        h.help.holds.remove('GET /v1/help-desk/questions/q1');
+        await t.pumpAndSettle();
+        slow.complete();
+        await t.pumpAndSettle();
+        expect(find.text('Second'), findsOneWidget);
+      },
+    );
+
+    testWidgets('review F-1 all five places are covered away from the front', (
+      t,
+    ) async {
+      await h.start(t);
+      await h.openHelp(t);
+      void away() {
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      }
+
+      void back() {
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      }
+
+      // Help tab
+      away();
+      await t.pump();
+      expect(find.byKey(const Key('privacy-cover')), findsWidgets);
+      back();
+      await t.pump();
+      // Answer sheet
+      await tapText(t, 'How do I book leave?');
+      away();
+      await t.pump();
+      expect(find.byKey(const Key('privacy-cover')), findsWidgets);
+      back();
+      await t.pump();
+      await t.tapAt(const Offset(10, 10));
+      await t.pumpAndSettle();
+      // Private sheet
+      await tapText(t, 'Something private');
+      away();
+      await t.pump();
+      expect(find.byKey(const Key('privacy-cover')), findsWidgets);
+      back();
+      await t.pump();
+      await t.tapAt(const Offset(10, 10));
+      await t.pumpAndSettle();
+      // Ask HR
+      await tapText(t, 'Ask HR a question');
+      away();
+      await t.pump();
+      expect(find.byKey(const Key('privacy-cover')), findsWidgets);
+      back();
+      await t.pump();
+      await typeIn(t, 'Words');
+      await tapText(t, 'Send to HR');
+      // Chat
+      away();
+      await t.pump();
+      expect(find.byKey(const Key('privacy-cover')), findsWidgets);
+      back();
+      await t.pump();
+    });
+
+    test('review F-2 the same words again keep their results', () async {
+      final s = FakeHelpServer()
+        ..found = [
+          {'id': 'i1', 'kind': 'question', 'title': 'Found', 'text': 'x'},
+        ];
+      final r = SearchRunner(s.api, delay: const Duration(milliseconds: 20));
+      r.typed('leave');
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(r.phase, SearchPhase.done);
+      r.typed('leaves');
+      r.typed('leave');
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(r.phase, SearchPhase.done);
+      expect(r.results, isNotEmpty);
+      r.dispose();
+    });
+  });
 }
