@@ -150,3 +150,4 @@ Newest at the bottom. Iggie can change any of them.
 | 2027-01-01 | NH-543 | Something private has the heading "People you can speak to" over the people, and "Go to the CCMA website" under the CCMA line. The prototype has neither as drawn. | Spec NH-543 (section 4, new word W-4). |
 | 2027-01-01 | NH-543 | HR's messages carry the sender's name and time under them. The prototype does not. | Spec NH-543, the chat. |
 | 2027-01-01 | NH-547 | "Delete all my chats" is at the end of the chats drawer. It is not in the prototype. | Spec NH-547: the web has it, and people own their chats. |
+| 2027-01-01 | NH-524 | "Before you upload" has a Back button and the notice's first sentence. The prototype has neither. | A way out, and the person accepts the server's own words (docs/ID-PHOTO.md). Side-by-side check. |
