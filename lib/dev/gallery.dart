@@ -34,8 +34,13 @@ void main() {
   final show = q['show'] ?? 'app';
   if (show == 'app') {
     final hr = q['role'] == 'hr';
-    const config = AppConfig(
-      apiBaseUrl: 'https://example.com',
+    // ?api=http://localhost:8013 points every request at a stand-in server
+    // on this computer (tool/stand_in_server.py), so each screen asks and
+    // answers for real. Without it, everything is made up inside the page.
+    final api = q['api'] ?? 'https://example.com';
+    final config = AppConfig(
+      apiBaseUrl: api,
+      documentApiBaseUrl: q['api'] ?? '',
       cognitoRegion: 'x',
       cognitoUserPoolId: 'x_x',
       cognitoClientId: 'x',
@@ -53,13 +58,15 @@ void main() {
                 : null,
           lock: _SlowLock(),
         ),
-        onboardingApi: OnboardingApi(
-          client: ApiClient(
-            config: config,
-            tokenProvider: () async => 'made-up',
-            httpClient: MockClient(_answer),
-          ),
-        ),
+        onboardingApi: q['api'] == null
+            ? OnboardingApi(
+                client: ApiClient(
+                  config: config,
+                  tokenProvider: () async => 'made-up',
+                  httpClient: MockClient(_answer),
+                ),
+              )
+            : null,
       ),
     );
     return;

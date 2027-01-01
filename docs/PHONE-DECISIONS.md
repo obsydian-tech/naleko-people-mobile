@@ -78,7 +78,7 @@ Newest at the bottom. Iggie can change any of them.
 | 2027-01-01 | NH-542 | A shown number hides as soon as the app goes out of sight, after 2 minutes, on closing the panel and on sign-out. | D-542.4; the web hides after 2 minutes. |
 | 2027-01-01 | NH-542 | Emergency contact can be looked at, not changed, on the phone. Personal email, salary, legal name and date of birth stay on the web. | D-542.1, D-542.2. |
 | 2027-01-01 | NH-542 | New words: "The number stays hidden until your face or fingerprint is checked." and the phone's own prompt "Show your number". | No prototype or web words exist for them. Rule 7a; Iggie can change them. |
-| 2027-01-01 | NH-542 | The Documents row opens the Documents panel (NH-525), the same one as on Home, with the same rules. It has no second line yet. | The panel is in main with NH-525. |
+| 2027-01-01 | NH-542 | The Documents row opens the Documents panel (NH-525), the same one as on Home, with the same rules. It has no second line yet. Corrected by NH-530: the row shows the line the page already reads ("ID needs a new photo", or "1 of 2 required"). | The panel is in main with NH-525. |
 | 2027-01-01 | NH-529 |  | Iggie's own choice, 31 December. |
 | 2027-01-01 | NH-529 |  | The alert shows on a locked phone, so it cannot carry the reason; "Open the app to see why" needs the camera to say why. |
 | 2027-01-01 | NH-529 |  | An iPhone asks only once; the moment explains itself. |

@@ -970,7 +970,8 @@ void main() {
       tester,
     ) async {
       await start(tester);
-      expect(find.text('2 of 2 required'), findsNothing);
+      // The row carries its own second line (as the prototype's Me does).
+      expect(find.text('2 of 2 required'), findsOneWidget);
       await tap(tester, key('row-documents'));
       expect(key('doc-NATIONAL_ID'), findsOneWidget);
       expect(key('doc-BANK_CONFIRMATION'), findsOneWidget);
