@@ -52,11 +52,20 @@ class MyDocument {
     required this.state,
     this.reason,
     this.returnedBy,
+    this.files = 0,
   });
 
   final String type;
   final bool required;
   final DocState state;
+
+  /// How many files the server lists for it. It lists a new one only once it
+  /// has started reading it, a little after it arrived.
+  final int files;
+
+  /// Required, and the person's to send (not sent yet, or sent back).
+  bool get owed =>
+      required && (state == DocState.notUploaded || state == DocState.sentBack);
   final String? reason;
   final String? returnedBy;
 
@@ -69,7 +78,28 @@ class MyDocument {
     state: state,
     reason: reason,
     returnedBy: returnedBy,
+    files: files,
   );
+}
+
+/// The type of the ID, and the other three, as the server names them.
+const idType = 'NATIONAL_ID';
+const bankType = 'BANK_CONFIRMATION';
+const matricType = 'MATRIC_CERTIFICATE';
+const qualificationType = 'TERTIARY_QUALIFICATION';
+
+/// A letter or a certificate is an upright page; only the ID is a card.
+bool isPage(String type) => type != idType;
+
+/// What a file of each type is called when it goes to the server: one place.
+String fileNameFor(String type, {bool pdf = false}) {
+  final base = switch (type) {
+    idType => 'national-id',
+    bankType => 'bank-letter',
+    matricType => 'matric-certificate',
+    _ => 'qualification',
+  };
+  return '$base.${pdf ? 'pdf' : 'jpg'}';
 }
 
 class MyOnboarding {
@@ -111,20 +141,34 @@ class MyOnboarding {
     of: documents.where((d) => d.required).length,
   );
 
-  MyOnboarding withId(IdState id) => MyOnboarding(
+  /// The required documents still to send, in the server's order.
+  List<MyDocument> get owed => [
+    for (final d in documents)
+      if (d.owed) d,
+  ];
+
+  /// One document, or null when the server does not list it.
+  MyDocument? of(String type) {
+    for (final d in documents) {
+      if (d.type == type) return d;
+    }
+    return null;
+  }
+
+  /// [type] shown as with HR, as soon as it is sent.
+  MyOnboarding withHr(String type) => MyOnboarding(
     notice: notice,
     consented: consented,
-    id: id,
+    id: type == idType ? IdState.withHr : id,
     idFiles: idFiles,
     due: due,
     reason: reason,
-    othersOwed: othersOwed,
+    othersOwed: documents.any(
+      (d) => d.type != idType && d.type != type && d.owed,
+    ),
     documents: [
       for (final d in documents)
-        if (d.type == 'NATIONAL_ID' && id == IdState.withHr)
-          d.withState(DocState.withHr)
-        else
-          d,
+        if (d.type == type) d.withState(DocState.withHr) else d,
     ],
   );
 }
@@ -222,6 +266,7 @@ class OnboardingApi {
       state: state,
       reason: back ? _words(newest['reason']) : null,
       returnedBy: back ? _name(newest['returnedBy']) : null,
+      files: (d['files'] as List?)?.length ?? 0,
     );
   }
 
@@ -251,13 +296,18 @@ class OnboardingApi {
   }
 
   /// Asks for a 15 minute link and puts the file to it: a JPEG, or a PDF. A
-  /// new try asks for a new link.
-  Future<void> sendId(Uint8List bytes, {bool pdf = false}) async {
+  /// new try asks for a new link. [documentType] is the server's name for
+  /// it; the ID unless another is given.
+  Future<void> sendDocument(
+    Uint8List bytes, {
+    String documentType = idType,
+    bool pdf = false,
+  }) async {
     final type = pdf ? 'application/pdf' : 'image/jpeg';
     final link = await _call(
       () => client.postJson('/v1/me/documents/upload-url', {
-        'documentType': 'NATIONAL_ID',
-        'fileName': pdf ? 'national-id.pdf' : 'national-id.jpg',
+        'documentType': documentType,
+        'fileName': fileNameFor(documentType, pdf: pdf),
         'contentType': type,
         'fileSize': bytes.length,
       }),

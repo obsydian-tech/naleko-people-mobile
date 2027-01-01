@@ -110,6 +110,7 @@ void main() {
   testWidgets('Home says what is needed and by when', (tester) async {
     final due = DateTime.now().toUtc().add(const Duration(days: 22, hours: 2));
     server.documentsDue = due.toIso8601String().substring(0, 10);
+    server.bankOwed = false;
     await start(tester);
     expect(find.text('New ID photo needed'), findsOneWidget);
     expect(find.text('Due in 22 days'), findsOneWidget);
@@ -153,6 +154,7 @@ void main() {
   });
 
   testWidgets('leaving the notice accepts nothing', (tester) async {
+    server.bankOwed = false;
     await start(tester);
     await tap(tester, find.text('Take photo'));
     await tap(tester, key('back'));
@@ -215,7 +217,10 @@ void main() {
     await preview(tester);
     await send(tester);
     await tap(tester, key('done'));
-    expect(find.text('With HR'), findsOneWidget);
+    // The row for the ID with HR is gone: the card for the bank letter, the
+    // ring and the panel say the rest.
+    expect(find.text('With HR'), findsNothing);
+    expect(find.text('Upload bank letter'), findsOneWidget);
     expect(find.text("You're all set for today"), findsNothing);
   });
 
@@ -257,6 +262,7 @@ void main() {
       'from $from, a sent ID stays With HR while the server catches up',
       (tester) async {
         shots.next = testPhoto();
+        server.bankOwed = false;
         server.idState = from;
         if (from == 'SENT_BACK') server.idFiles.add({'state': from});
         await preview(tester);
@@ -391,6 +397,7 @@ void main() {
     await start(tester);
     expect(find.text(offline), findsOneWidget);
     server.offline = false;
+    server.bankOwed = false;
     await tap(tester, find.text('Try again'));
     expect(find.text('New ID photo needed'), findsOneWidget);
   });

@@ -33,6 +33,11 @@ class FakeServer {
   /// Another required document the person still owes.
   bool bankOwed = true;
 
+  /// The bank letter's own state, when a test needs one the flag cannot say,
+  /// and the files the server lists for it.
+  String? bankState;
+  final bankFiles = <Map<String, dynamic>>[];
+
   /// Extra documents the server lists after the ID and the bank letter, and
   /// whether a bank change is with HR.
   final otherDocs = <Map<String, dynamic>>[];
@@ -126,8 +131,8 @@ class FakeServer {
             {
               'type': 'BANK_CONFIRMATION',
               'required': true,
-              'state': bankOwed ? 'NOT_UPLOADED' : 'ACCEPTED',
-              'files': <Object>[],
+              'state': bankState ?? (bankOwed ? 'NOT_UPLOADED' : 'ACCEPTED'),
+              'files': bankFiles,
             },
             ...otherDocs,
           ],
@@ -213,8 +218,12 @@ class FakeShots implements Viewfinder {
   Uint8List? next;
   bool refused = false;
 
+  /// What the last start asked for.
+  bool? highest;
+
   @override
-  Future<void> start() async {
+  Future<void> start({bool highest = false}) async {
+    this.highest = highest;
     if (refused) throw CameraRefused();
   }
 

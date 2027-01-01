@@ -482,9 +482,14 @@ class NowCard extends StatelessWidget {
     this.chipIcon,
     this.buttonIcon,
     this.pulse = false,
+    this.busy = false,
   });
 
   final String title;
+
+  /// The button shows a turning ring and cannot be tapped: something is being
+  /// read after the tap.
+  final bool busy;
 
   /// Null: no button (a card with nothing to tap).
   final String? buttonLabel;
@@ -571,6 +576,7 @@ class NowCard extends StatelessWidget {
               label: buttonLabel!,
               icon: buttonIcon,
               pulse: pulse,
+              busy: busy,
               onPressed: onPressed,
               style: BigButtonStyle.onAccent,
             ),

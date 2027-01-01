@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'icons.dart';
@@ -11,8 +13,42 @@ import 'theme.dart';
 /// An ID card is this much wider than it is high.
 const idCardShape = 1.586;
 
+/// An upright A4 page is this much wider than it is high (1 to 1.414): the
+/// shape of a bank letter or a certificate (NH-541).
+const letterShape = 1 / 1.414;
+
 const _night = Color(0xFF050507);
 const _white = Color(0xFFFFFFFF);
+
+/// Over the live picture, outside the frame, so white words and corners can
+/// be read over a white page or a pale desk (NH-541).
+const _scrim = Color(0x8C000000);
+
+/// Darkens everything round the frame, and leaves the frame itself clear.
+class _ScrimPainter extends CustomPainter {
+  const _ScrimPainter(this.frame);
+
+  final Size frame;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final hole = Rect.fromCenter(
+      center: size.center(Offset.zero),
+      width: frame.width,
+      height: frame.height,
+    );
+    canvas.drawPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(Offset.zero & size)
+        ..addRect(hole),
+      Paint()..color = _scrim,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ScrimPainter old) => old.frame != frame;
+}
 
 /// The camera screen: black in light and dark, close on the left, choose a
 /// file on the right, a four-corner frame over [preview], and the shutter.
@@ -30,9 +66,14 @@ class CameraLayout extends StatelessWidget {
     this.preview,
     this.action,
     this.reason,
+    this.shape = idCardShape,
   });
 
   final String title;
+
+  /// The frame's width over its height: [idCardShape], or [letterShape] for a
+  /// page, which fills as much of the room as fits.
+  final double shape;
 
   /// HR's own words for why a new photo is needed, above the hint: two lines
   /// at most, then "…" (NH-529). Null: no line.
@@ -58,6 +99,67 @@ class CameraLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = AppText.body(context).copyWith(fontSize: 16, color: _white);
+    final block = Column(
+      spacing: 18,
+      children: [
+        if (reason != null && reason!.isNotEmpty)
+          Text(
+            reason!,
+            key: const Key('camera-reason'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: words,
+          ),
+        Semantics(
+          liveRegion: true,
+          child: Text(hint, textAlign: TextAlign.center, style: words),
+        ),
+        Pressable(
+          onTap: onChoose,
+          radius: 12,
+          ink: _white,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                chooseLabel,
+                style: words.copyWith(
+                  decoration: TextDecoration.underline,
+                  decorationColor: _white,
+                ),
+              ),
+            ),
+          ),
+        ),
+        action ??
+            Opacity(
+              opacity: onShoot == null ? 0.4 : 1,
+              child: Pressable(
+                onTap: onShoot,
+                semanticLabel: shutterLabel,
+                radius: 40,
+                child: Container(
+                  width: 80,
+                  height: 80,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: _white, width: 4),
+                  ),
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: _white,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+      ],
+    );
     return ColoredBox(
       color: _night,
       child: Stack(
@@ -68,32 +170,46 @@ class CameraLayout extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, room) => Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
-                    child: Row(
-                      children: [
-                        _Round(AppIcons.close, closeLabel, onClose),
-                        Expanded(
-                          child: Text(
-                            title,
-                            textAlign: TextAlign.center,
-                            style: AppText.label(context)
-                                .copyWith(fontSize: 16, color: _white),
+                  ColoredBox(
+                    color: _scrim,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+                      child: Row(
+                        children: [
+                          _Round(AppIcons.close, closeLabel, onClose),
+                          Expanded(
+                            child: Text(
+                              title,
+                              textAlign: TextAlign.center,
+                              style: AppText.label(context)
+                                  .copyWith(fontSize: 16, color: _white),
+                            ),
                           ),
-                        ),
-                        _Round(AppIcons.fileText, chooseLabel, onChoose),
-                      ],
+                          _Round(AppIcons.fileText, chooseLabel, onChoose),
+                        ],
+                      ),
                     ),
                   ),
-                  const Expanded(
-                    child: Center(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 26),
-                        child: AspectRatio(
-                          aspectRatio: idCardShape,
-                          child: _Corners(),
-                        ),
-                      ),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        // The frame: as wide as fits between the edges, and
+                        // no taller than the room.
+                        final width = math.min(
+                          math.max(0.0, box.maxWidth - 52),
+                          box.maxHeight * shape,
+                        );
+                        final frame = Size(width, width / shape);
+                        return CustomPaint(
+                          painter: _ScrimPainter(frame),
+                          child: Center(
+                            child: SizedBox.fromSize(
+                              size: frame,
+                              child: const _Corners(),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                   // With very large text the words scroll; the shutter,
@@ -102,77 +218,32 @@ class CameraLayout extends StatelessWidget {
                     constraints: BoxConstraints(
                       maxHeight: room.maxHeight * 0.65,
                     ),
-                    child: SingleChildScrollView(
-                      reverse: true,
-                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
-                      child: Column(
-                        spacing: 18,
-                        children: [
-                          if (reason != null && reason!.isNotEmpty)
-                            Text(
-                              reason!,
-                              key: const Key('camera-reason'),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: words,
-                            ),
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              hint,
-                              textAlign: TextAlign.center,
-                              style: words,
-                            ),
-                          ),
-                          Pressable(
-                            onTap: onChoose,
-                            radius: 12,
-                            ink: _white,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 44),
-                              child: Center(
-                                widthFactor: 1,
-                                heightFactor: 1,
-                                child: Text(
-                                  chooseLabel,
-                                  style: words.copyWith(
-                                    decoration: TextDecoration.underline,
-                                    decorationColor: _white,
-                                  ),
-                                ),
+                    child: ColoredBox(
+                      color: _scrim,
+                      child: shape < 1
+                          // An upright frame takes all the room the words
+                          // leave, so the words take only what they need.
+                          ? ListView(
+                              shrinkWrap: true,
+                              reverse: true,
+                              padding: const EdgeInsets.fromLTRB(
+                                24,
+                                24,
+                                24,
+                                28,
                               ),
-                            ),
-                          ),
-                          action ??
-                              Opacity(
-                                opacity: onShoot == null ? 0.4 : 1,
-                                child: Pressable(
-                                  onTap: onShoot,
-                                  semanticLabel: shutterLabel,
-                                  radius: 40,
-                                  child: Container(
-                                    width: 80,
-                                    height: 80,
-                                    padding: const EdgeInsets.all(5),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: _white,
-                                        width: 4,
-                                      ),
-                                    ),
-                                    child: const DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: _white,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                              children: [block],
+                            )
+                          : SingleChildScrollView(
+                              reverse: true,
+                              padding: const EdgeInsets.fromLTRB(
+                                24,
+                                24,
+                                24,
+                                28,
                               ),
-                        ],
-                      ),
+                              child: block,
+                            ),
                     ),
                   ),
                 ],
@@ -261,7 +332,18 @@ class _CornerPainter extends CustomPainter {
       ..color = _white.withValues(alpha: 1 - 0.3 * breath.value)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4;
+    // A dark edge under the white, so the corners show on a white page.
+    final edge = Paint()
+      ..color = const Color(0x99000000)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 8
+      ..strokeCap = StrokeCap.round;
     final scale = 1 + 0.14 * breath.value;
+    final corner = Path()
+      ..moveTo(2, 38)
+      ..lineTo(2, 16)
+      ..arcToPoint(const Offset(16, 2), radius: const Radius.circular(14))
+      ..lineTo(38, 2);
     for (final (x, y, sx, sy) in [
       (0.0, 0.0, 1.0, 1.0),
       (size.width, 0.0, -1.0, 1.0),
@@ -276,14 +358,8 @@ class _CornerPainter extends CustomPainter {
         ..translate(19, 19)
         ..scale(scale)
         ..translate(-19, -19)
-        ..drawPath(
-          Path()
-            ..moveTo(2, 38)
-            ..lineTo(2, 16)
-            ..arcToPoint(const Offset(16, 2), radius: const Radius.circular(14))
-            ..lineTo(38, 2),
-          paint,
-        )
+        ..drawPath(corner, edge)
+        ..drawPath(corner, paint)
         ..restore();
     }
   }
@@ -299,9 +375,13 @@ class PhotoCard extends StatefulWidget {
     required this.image,
     required this.label,
     this.scanning = false,
+    this.shape = idCardShape,
   });
 
   final ImageProvider image;
+
+  /// Width over height: [idCardShape], or [letterShape] for a page.
+  final double shape;
 
   /// Read out: "The photo you took".
   final String label;
@@ -348,7 +428,7 @@ class _PhotoCardState extends State<PhotoCard>
   Widget build(BuildContext context) {
     final accent = context.colors.accent;
     return AspectRatio(
-      aspectRatio: idCardShape,
+      aspectRatio: widget.shape,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: ColoredBox(

@@ -88,6 +88,14 @@ class _EmployeeHomeState extends State<EmployeeHome> {
       );
     }
     final failed = _flow.failed;
+    if (failed is Paused) {
+      // Paused before anything was read: the paused line, and the tiles.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [const _Message(null), _tiles()],
+      );
+    }
     if (failed != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -109,7 +117,9 @@ class _EmployeeHomeState extends State<EmployeeHome> {
         spacing: 14,
         children: [
           const _Message(null),
-          if (mine.id == IdState.withHr || mine.id == IdState.accepted) content,
+          // No card with a button while paused, whatever is owed; "all set"
+          // only when nothing is.
+          if (mine.owed.isEmpty) content,
           _tiles(),
         ],
       );
@@ -119,6 +129,8 @@ class _EmployeeHomeState extends State<EmployeeHome> {
       spacing: 14,
       children: [
         content,
+        if (mine.id == IdState.accepted && mine.owed.isNotEmpty)
+          _IdStatus(onboardingWords.accepted, AppIcons.check),
         if (mine.required.of > 0)
           ProgressCard(
             key: const Key('required-ring'),
@@ -190,37 +202,74 @@ class _EmployeeHomeState extends State<EmployeeHome> {
     );
   }
 
+  /// The one thing needed now, from the server's list of what is owed (never
+  /// from a fixed list of required types): a sent-back ID first, else the
+  /// owed documents. Two or more owed: "Upload your documents".
   Widget _content(MyOnboarding mine) {
-    return switch (mine.id) {
-      IdState.notUploaded => _upload(mine),
-      IdState.sentBack => _upload(mine, reason: mine.reason),
-      IdState.withHr =>
-        mine.othersOwed
-            ? _IdStatus(onboardingWords.withHr, AppIcons.info)
-            : NothingToDo(detail: onboardingWords.hrChecking),
-      IdState.accepted =>
-        mine.othersOwed
-            ? _IdStatus(onboardingWords.accepted, AppIcons.check)
-            : const NothingToDo(),
-      IdState.notNeeded => const NothingToDo(),
-    };
+    final owed = mine.owed;
+    if (mine.id == IdState.sentBack) return _upload(mine, idType);
+    if (owed.length >= 2) return _upload(mine, null);
+    if (owed.length == 1) return _upload(mine, owed.first.type);
+    return _allSet(mine);
   }
 
-  Widget _upload(MyOnboarding mine, {String? reason}) => NowCard(
-    key: const Key('upload-id'),
-    title: onboardingWords.newId,
-    detail: reason,
-    chip: dueWords(mine.due, DateTime.now()),
-    chipIcon: AppIcons.clock,
-    buttonLabel: onboardingWords.takePhoto,
-    buttonIcon: AppIcons.camera,
-    pulse: true,
-    icon: AppIcons.idCard,
-    onPressed: () => _flow.takePhoto(context),
-  );
+  /// Nothing is owed: what HR is doing with what was sent.
+  Widget _allSet(MyOnboarding mine) {
+    final waiting = mine.documents
+        .where((d) => d.required && d.state == DocState.withHr)
+        .toList();
+    final detail = waiting.isEmpty
+        ? null
+        : waiting.every((d) => d.type == idType)
+        ? onboardingWords.hrChecking
+        : onboardingWords.hrCheckingDocuments;
+    return NothingToDo(detail: detail);
+  }
+
+  /// The card for what is owed. [type] null: several are.
+  Widget _upload(MyOnboarding mine, String? type) {
+    final doc = type == null ? null : mine.of(type);
+    final back = type == idType
+        ? mine.id == IdState.sentBack
+        : doc?.state == DocState.sentBack;
+    final (title, icon) = switch (type) {
+      null => (onboardingWords.uploadDocuments, AppIcons.fileText),
+      bankType => (
+        back ? onboardingWords.uploadNewLetter : onboardingWords.uploadBank,
+        AppIcons.landmark,
+      ),
+      matricType => (
+        back
+            ? onboardingWords.uploadNewCertificate
+            : onboardingWords.uploadMatric,
+        AppIcons.fileText,
+      ),
+      qualificationType => (
+        back
+            ? onboardingWords.uploadNewCertificate
+            : onboardingWords.uploadQualification,
+        AppIcons.fileText,
+      ),
+      _ => (onboardingWords.newId, AppIcons.idCard),
+    };
+    return NowCard(
+      key: const Key('upload-id'),
+      title: title,
+      detail: type == idType ? mine.reason : doc?.reason,
+      chip: dueWords(mine.due, DateTime.now()),
+      chipIcon: AppIcons.clock,
+      buttonLabel: onboardingWords.takePhoto,
+      buttonIcon: AppIcons.camera,
+      pulse: true,
+      busy: _flow.reading,
+      icon: icon,
+      onPressed: () => _flow.openOwed(context),
+    );
+  }
 }
 
-/// Where the ID stands once it has been sent.
+/// An ID HR accepted, while something else is still owed. (One with HR has
+/// no row: the card for what is owed replaces it.)
 class _IdStatus extends StatelessWidget {
   const _IdStatus(this.state, this.icon);
 

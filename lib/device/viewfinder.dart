@@ -6,8 +6,9 @@ import 'camera.dart';
 
 /// The live picture inside the app's own camera screen (NH-550).
 abstract class Viewfinder {
-  /// Opens the back camera. Throws [CameraRefused] after a no.
-  Future<void> start();
+  /// Opens the back camera. Throws [CameraRefused] after a no. [highest] asks
+  /// for the camera's highest setting, for a page of small print (NH-541).
+  Future<void> start({bool highest = false});
 
   /// The live picture, cropped to fill its box. Only after [start].
   Widget preview();
@@ -29,7 +30,7 @@ class PhoneViewfinder implements Viewfinder {
   int _turn = 0;
 
   @override
-  Future<void> start() async {
+  Future<void> start({bool highest = false}) async {
     await stop();
     final turn = _turn;
     CameraController? controller;
@@ -42,7 +43,7 @@ class PhoneViewfinder implements Viewfinder {
       // No sound, so the phone is never asked for the microphone.
       controller = CameraController(
         back,
-        ResolutionPreset.veryHigh,
+        highest ? ResolutionPreset.max : ResolutionPreset.veryHigh,
         enableAudio: false,
       );
       await controller.initialize();

@@ -8,11 +8,22 @@ Numbered so the reviewer can tick each line. The screens follow the approved pro
 4. "Can you read it?": "Yes, send it" or "Retake". A PDF shows its name instead.
 5. "Checking your photo": the photo is turned upright, shrunk to 2000 pixels, saved as JPEG with no place or camera details, and ticked for "Light enough" then "Sharp". A check that did not run shows no tick. A dark photo shows "Too dark"; a failed check says "Move to better light and try again." and nothing is sent. Closing the camera after "Retake" goes Home.
 6. A PDF up to 10 MB is sent as it is, with no ticks.
-7. Sending uses `POST /v1/me/documents/upload-url` (NATIONAL_ID only), then `PUT` to the signed link. The sign-in token never goes to storage. It ends with "With HR." and "Done".
+7. Sending uses `POST /v1/me/documents/upload-url` (the document's own type: `NATIONAL_ID`, `BANK_CONFIRMATION`, `MATRIC_CERTIFICATE` or `TERTIARY_QUALIFICATION`), then `PUT` to the signed link. The sign-in token never goes to storage. It ends with "With HR." and "Done".
 8. Camera refused: the camera screen says where to turn it on, and a file can still be chosen. No connection: the file stays on screen (in memory only) and "Try again" asks for a new link.
 9. Nothing is saved to the gallery, and the phone's temporary copies (pictures and PDFs) are deleted. The camera and check screens are covered as soon as the app is not in use, and Android keeps no picture of the app in the recent apps list (before Android 13 this also stops screenshots).
-10. A sent ID counts as With HR at once. Home says "You're all set for today" only when no other required document is owed, else "National ID, With HR".
+10. A sent ID counts as With HR at once. Home says "You're all set for today" only when nothing required is owed; the row "National ID, With HR" is gone (NH-541), the card for what is owed says the rest.
 11. Tests use a made-up server, camera and files. Nothing calls the test system or the paid document read.
+
+## Any one document (NH-541)
+The same journey, with the same screens, now runs for the bank letter, the matric certificate and other qualifications, from the Home card or the Documents panel. The server's type, the file name (`national-id`, `bank-letter`, `matric-certificate`, `qualification`, in `fileNameFor`) and the camera title come from the document.
+
+A letter or a certificate is an upright page, not a card:
+- the camera frame and the photo preview are upright A4 (`letterShape`, 1 to 1.414);
+- the camera opens at its highest setting (`Viewfinder.start(highest: true)`);
+- the photo keeps up to 4032 pixels on its longest side (the ID keeps 2000) and stays under 5 MB: quality comes down first, then size;
+- a photo from the library is still cut to 3000 pixels before the check;
+- the page's picture on the preview and checking screens is never taller than the room the words, ticks and buttons leave (`FlowPicture`), so none of them is pushed off a small phone;
+- the camera darkens everything outside the frame and outlines the corners, so its words can be read over a white page.
 
 ## Differences from the prototype
 
@@ -24,6 +35,7 @@ Numbered so the reviewer can tick each line. The screens follow the approved pro
 | Checking | "Checking your photo", two ticks, "With HR." | The card. Only checks that ran are ticked; "All four corners in view" waits for NH-551. |
 
 ## Not proven here
+- The dots per inch for a letter (about 186) and a certificate (about 160) are worked out from the code, not measured on a phone. The dark and blur limits were set on cards; fine print may fail "Sharp" on a real phone. Prove once on an iPhone with made-up papers (NH-541 AC-13).
 - HR seeing a photo or PDF sent from a real phone on the web. Use a test login: a person's upload runs the paid document read on dev.
 - The camera on a real iPhone (NH-550).
 - The dark and blur limits on real camera photos. They were set on made-up pictures.

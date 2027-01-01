@@ -16,8 +16,15 @@ class PreparedPhoto {
   final PhotoProblem? problem;
 }
 
-/// The longest side of what is sent.
+/// The longest side of what is sent for an ID card.
 const maxSide = 2000;
+
+/// The longest side of what is sent for a page (a letter or a certificate):
+/// small print needs the dots (NH-541, section 5).
+const pageMaxSide = 4032;
+
+/// A page's JPEG is kept under this, so it stays inside what the server takes.
+const pageMaxBytes = 5 * 1024 * 1024;
 
 /// The longest side the dark and blur checks look at.
 const _checkSide = 800;
@@ -30,10 +37,16 @@ const blurLimit = 60.0;
 
 /// Turns what the camera gave into what is sent, or says why not. Runs off
 /// the screen's thread.
-Future<PreparedPhoto> preparePhoto(Uint8List bytes) =>
-    compute(preparePhotoNow, bytes);
+Future<PreparedPhoto> preparePhoto(Uint8List bytes, {bool page = false}) =>
+    compute(_prepare, (bytes, page));
 
-PreparedPhoto preparePhotoNow(Uint8List bytes) {
+PreparedPhoto _prepare((Uint8List, bool) job) =>
+    preparePhotoNow(job.$1, page: job.$2);
+
+/// [page]: an upright page, kept larger than an ID card and sent as a JPEG of
+/// at most [pageMaxBytes]. To get there the quality comes down first, and the
+/// size only when that is not enough.
+PreparedPhoto preparePhotoNow(Uint8List bytes, {bool page = false}) {
   img.Image? photo;
   try {
     photo = img.decodeImage(bytes);
@@ -43,7 +56,7 @@ PreparedPhoto preparePhotoNow(Uint8List bytes) {
   if (photo == null) {
     return const PreparedPhoto.refused(PhotoProblem.unreadable);
   }
-  photo = _fit(img.bakeOrientation(photo), maxSide);
+  photo = _fit(img.bakeOrientation(photo), page ? pageMaxSide : maxSide);
 
   final small = _fit(photo, _checkSide);
   final w = small.width, h = small.height;
@@ -61,7 +74,24 @@ PreparedPhoto preparePhotoNow(Uint8List bytes) {
     return const PreparedPhoto.refused(PhotoProblem.blurry);
   }
   photo.exif = img.ExifData();
-  return PreparedPhoto.ready(img.encodeJpg(photo, quality: 85));
+  if (!page) return PreparedPhoto.ready(img.encodeJpg(photo, quality: 85));
+  return PreparedPhoto.ready(_underLimit(photo));
+}
+
+/// The largest JPEG of [photo] that fits [pageMaxBytes]: quality first, then
+/// a smaller picture.
+Uint8List _underLimit(img.Image photo) {
+  var picture = photo;
+  while (true) {
+    Uint8List? last;
+    for (final quality in const [85, 75, 65, 55]) {
+      last = img.encodeJpg(picture, quality: quality);
+      if (last.length <= pageMaxBytes) return last;
+    }
+    final side = math.max(picture.width, picture.height);
+    if (side <= 1000) return last!;
+    picture = _fit(picture, (side * 0.85).floor());
+  }
 }
 
 img.Image _fit(img.Image picture, int side) {

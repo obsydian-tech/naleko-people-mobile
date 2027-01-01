@@ -199,13 +199,35 @@ void main() {
     expect(find.textContaining('matches the record'), findsNothing);
   });
 
-  testWidgets('a document with no sending on the phone says so', (
-    tester,
-  ) async {
+  testWidgets('every row of the panel opens its own document', (tester) async {
+    server.consented = true;
+    server.otherDocs.addAll([
+      {
+        'type': 'MATRIC_CERTIFICATE',
+        'required': false,
+        'state': 'NOT_UPLOADED',
+        'files': <Object>[],
+      },
+      {
+        'type': 'TERTIARY_QUALIFICATION',
+        'required': false,
+        'state': 'NOT_UPLOADED',
+        'files': <Object>[],
+      },
+    ]);
     await start(tester);
-    await openPanel(tester);
-    await tap(tester, find.byKey(const Key('doc-BANK_CONFIRMATION')));
-    expect(find.text('This is coming soon.'), findsOneWidget);
+    for (final (type, title) in [
+      ('BANK_CONFIRMATION', 'Bank letter'),
+      ('MATRIC_CERTIFICATE', 'Matric certificate'),
+      ('TERTIARY_QUALIFICATION', 'Other qualifications'),
+      ('NATIONAL_ID', 'ID card'),
+    ]) {
+      await openPanel(tester);
+      await tap(tester, find.byKey(Key('doc-$type')));
+      expect(find.text(title), findsOneWidget, reason: type);
+      expect(find.text('This is coming soon.'), findsNothing);
+      await tap(tester, find.bySemanticsLabel('Close'));
+    }
   });
 
   testWidgets('the ID row, when it is owed, goes to the privacy notice', (

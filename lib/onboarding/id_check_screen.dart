@@ -25,7 +25,11 @@ class IdCheckScreen extends StatefulWidget {
     required this.takeAnother,
     required this.onSent,
     required this.onPaused,
+    this.type = idType,
   });
+
+  /// Which document this is: the server's name for it.
+  final String type;
 
   final AuthController auth;
   final OnboardingApi api;
@@ -77,7 +81,9 @@ class _IdCheckScreenState extends State<IdCheckScreen>
   void _use(ChosenFile file) {
     _turn++;
     _file = file;
-    _preparing = file.isPdf ? null : preparePhoto(file.bytes);
+    _preparing = file.isPdf
+        ? null
+        : preparePhoto(file.bytes, page: isPage(widget.type));
     _checking = false;
     _prepared = null;
     _ticked = false;
@@ -159,7 +165,7 @@ class _IdCheckScreenState extends State<IdCheckScreen>
     String? problem;
     var refused = false;
     try {
-      await widget.api.sendId(bytes, pdf: pdf);
+      await widget.api.sendDocument(bytes, documentType: widget.type, pdf: pdf);
       sent();
     } on Paused {
       paused();
@@ -194,13 +200,16 @@ class _IdCheckScreenState extends State<IdCheckScreen>
         children: [AppListItem(title: _file.name, icon: AppIcons.fileText)],
       );
     }
-    return PhotoCard(
+    final card = PhotoCard(
       key: const Key('id-photo'),
       // The upright copy once it is made; the camera's own until then.
       image: MemoryImage(_prepared?.jpeg ?? _file.bytes),
       label: onboardingWords.yourPhoto,
       scanning: scanning,
+      shape: isPage(widget.type) ? letterShape : idCardShape,
     );
+    // An upright page is tall: it takes what the words leave, no more.
+    return isPage(widget.type) ? FlowPicture(child: card) : card;
   }
 
   Widget _retakeButton({
@@ -215,7 +224,8 @@ class _IdCheckScreenState extends State<IdCheckScreen>
   );
 
   Widget _previewPage(BuildContext context) => FlowPage(
-    title: onboardingWords.idCard,
+    key: const Key('preview-page'),
+    title: documentTitle(widget.type),
     centred: true,
     onBack: () => Navigator.of(context).maybePop(),
     footer: [
@@ -261,6 +271,7 @@ class _IdCheckScreenState extends State<IdCheckScreen>
     final done = _ticked && _sent;
     final stopped = _ticked && (_problem != null || failedCheck);
     return FlowPage(
+      key: const Key('checking-page'),
       footer: [
         if (done)
           BigButton(
