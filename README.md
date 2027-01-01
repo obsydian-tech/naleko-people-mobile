@@ -17,6 +17,7 @@ flutter run -d chrome
 ## Builds
 
 - `Checks` runs on every push to `main` and on pull requests: analyze, tests, web build and an Android test file (`app-debug.apk`) to install by hand. The iPhone build runs on `main` and on pull requests, and only when iPhone files changed (it is not a required check).
+- Optional build values: `DOCUMENT_API_BASE_URL` (HR's documents), `TALENT_FLOW_API_BASE_URL` (recruitment), `AGENT_API_BASE_URL` (Batsi). A build without one still starts.
 - Choices every card leans on: `docs/CHOICES.md`. Decisions on words: `docs/PHONE-DECISIONS.md`.
 - `TestFlight` is started by hand from the Actions tab, or runs by itself once a day under the rules below. It builds the iPhone app and uploads it to TestFlight.
 

@@ -365,7 +365,10 @@ class _PartsPageState extends State<PartsPage> {
       ),
       const ChatBubble('Is Zodwa ready to start on Monday?', mine: true),
       const ThinkingLine('Checking her documents'),
-      const AnswerText('Two of three checks are complete for Zodwa.'),
+      const AnswerText(
+        'Two of three checks are complete for Zodwa.',
+        typing: true,
+      ),
       SuggestionCard(
         chip: 'Suggested by Batsi',
         title: 'Ask Zodwa for her UIF reference number?',

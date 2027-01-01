@@ -18,6 +18,7 @@ env:
     --dart-define=COGNITO_CLIENT_ID=${{ vars.COGNITO_CLIENT_ID }}
     --dart-define=DOCUMENT_API_BASE_URL=${{ vars.DOCUMENT_API_BASE_URL }}
     --dart-define=TALENT_FLOW_API_BASE_URL=${{ vars.TALENT_FLOW_API_BASE_URL }}
+    --dart-define=AGENT_API_BASE_URL=${{ vars.AGENT_API_BASE_URL }}
 
 jobs:
   check:
