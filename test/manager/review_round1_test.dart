@@ -12,6 +12,7 @@ import 'package:people_mobile/me/me_page.dart';
 import 'package:people_mobile/onboarding/words.dart';
 
 import '../auth/fakes.dart';
+import '../help/harness.dart' show answerNo;
 import '../hr/fake_hr_server.dart';
 import '../me/fake_me_server.dart';
 import '../onboarding/fake_server.dart';
@@ -242,6 +243,7 @@ void main() {
       await t.pump();
       h.gateway.idToken = h.tokenFor(['employee'], tenant: b);
       h.now = h.now.add(const Duration(hours: 2));
+      await answerNo(t);
       await t.tap(find.text('Send to HR'));
       await t.pumpAndSettle();
       expect(

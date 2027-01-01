@@ -353,3 +353,162 @@ class ScoreButtons extends StatelessWidget {
     );
   }
 }
+
+/// One choice of a few, in rows under each other. Each row has a ring that
+/// fills when chosen, a title and, if given, a line under it. Nothing has to
+/// be chosen: [chosen] may be null. [onChanged] null switches the rows off.
+class AppChoices<T> extends StatelessWidget {
+  const AppChoices({
+    super.key,
+    required this.label,
+    required this.choices,
+    required this.onChanged,
+    this.chosen,
+    this.error,
+  });
+
+  /// Names the group above the rows.
+  final String label;
+
+  /// A row for each: the value, its title and an optional line under it.
+  final List<AppChoice<T>> choices;
+  final T? chosen;
+  final ValueChanged<T>? onChanged;
+
+  /// Shown under the rows in the warning colour and read out when it appears.
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      label: label,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          ExcludeSemantics(child: Text(label, style: AppText.strong(context))),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < choices.length; i++) ...[
+                  if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
+                  _ChoiceRow(
+                    choice: choices[i],
+                    selected: chosen != null && choices[i].value == chosen,
+                    onTap: onChanged == null
+                        ? null
+                        : () => onChanged!(choices[i].value),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (error != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error!,
+                key: const Key('choices-error'),
+                style: AppText.small(context).copyWith(color: c.warn),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class AppChoice<T> {
+  const AppChoice({required this.value, required this.title, this.subtitle});
+
+  final T value;
+  final String title;
+  final String? subtitle;
+}
+
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({
+    required this.choice,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppChoice<dynamic> choice;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // Its own reading: one of a set where only one can be chosen, not a button.
+    return Semantics(
+      container: true,
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      enabled: onTap != null,
+      label: choice.title,
+      hint: choice.subtitle,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 12,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selected ? c.accent : c.subtle,
+                          width: 2,
+                        ),
+                      ),
+                      child: selected
+                          ? Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: c.accent,
+                              ),
+                            )
+                          : null,
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Text(choice.title, style: AppText.body(context)),
+                        if (choice.subtitle != null)
+                          Text(choice.subtitle!, style: AppText.small(context)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
