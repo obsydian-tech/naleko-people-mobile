@@ -14,7 +14,7 @@ routes are the web's own (`GET/PATCH /v1/me/details`, `POST /v1/me/details/revea
 4. It hides on a second tap, after 2 minutes, when the panel closes, when the app goes **out of sight**
    (`hidden`, not `inactive`: the face prompt itself makes the app inactive), and on sign-out.
 5. No face or fingerprint set up, or a build with no lock (the browser build): the number stays hidden.
-   HR's Check lets such a build through; this does not. Do not copy `lock.isOn && !await lock.unlock()`.
+   HR's Check uses `confirm()`, which says yes in a build with no lock; a Show must not use it.
 6. A second tap while one is under way does nothing. Going out of sight ends the tap, so the next tap works.
    The check for a Show does not carry on after the person leaves the app (`carryOnAway: false`).
 7. The number lives only in the open panel, in memory. Never in storage, the clipboard, a log or an error text.

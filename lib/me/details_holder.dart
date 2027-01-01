@@ -21,6 +21,21 @@ class MyDetailsHolder extends ChangeNotifier {
   /// The server's words when there is no record for this sign-in.
   String? noRecord;
 
+  /// Found out on saving: the person has left (until the next answer), or the
+  /// company is paused (until sign-out). Kept after the panel closes.
+  bool closedFound = false;
+  bool pausedFound = false;
+
+  void markClosed() {
+    closedFound = true;
+    _tell();
+  }
+
+  void markPaused() {
+    pausedFound = true;
+    _tell();
+  }
+
   int _asked = 0;
   bool _disposed = false;
 
@@ -45,6 +60,7 @@ class MyDetailsHolder extends ChangeNotifier {
     loading = false;
     if (got != null) {
       page = got;
+      closedFound = false;
     } else if (none != null) {
       page = null;
       noRecord = none;
@@ -73,6 +89,8 @@ class MyDetailsHolder extends ChangeNotifier {
     loading = false;
     failed = false;
     noRecord = null;
+    closedFound = false;
+    pausedFound = false;
     _tell();
   }
 

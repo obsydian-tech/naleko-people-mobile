@@ -173,7 +173,7 @@ class _MePageState extends State<MePage> with WidgetsBindingObserver {
           ),
           AppListItem(
             key: const Key('row-emergency'),
-            icon: AppIcons.shieldCheck,
+            icon: AppIcons.user,
             title: meWords.emergencyContact,
             subtitle: (contact == null || contact.isEmpty)
                 ? meWords.noContacts

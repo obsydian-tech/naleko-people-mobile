@@ -52,7 +52,7 @@ class SecretRow extends StatelessWidget {
       onTap: onTap,
       haptic: false,
       semanticLabel: '${open ? hideWord : showWord} $label',
-      semanticValue: open ? shown : readOut,
+      semanticValue: open ? [shown!, ...lines].join(', ') : readOut,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 62),
         child: Padding(
@@ -77,8 +77,11 @@ class SecretRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              Icon(open ? AppIcons.eyeOff : AppIcons.eye,
-                  size: 22, color: c.subtle),
+              Icon(
+                open ? AppIcons.eyeOff : AppIcons.eye,
+                size: 18,
+                color: c.subtle,
+              ),
             ],
           ),
         ),

@@ -1091,4 +1091,132 @@ void main() {
       );
     }
   });
+
+  group('review round 1', () {
+    for (final changed in [false, true]) {
+      testWidgets('F-6 sign out while saving, late answer (changed $changed)', (
+        tester,
+      ) async {
+        await start(tester);
+        await tap(tester, key('row-phone'));
+        await tester.enterText(key('field-phone'), '082 000 1111');
+        server.patchGate = Completer();
+        if (changed) {
+          server.onPatch = (_) => server.json(409, {
+            'error': 'CHANGED',
+            'latest': {
+              ...server.record(),
+              'me': {...server.me, 'version': 9},
+            },
+          });
+        }
+        await tester.tap(key('save-details'));
+        await tester.pump();
+        await auth.signOut();
+        await tester.pumpAndSettle();
+        server.patchGate!.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('F-3 Home\'s Bank tile asks again when an old answer is held', (
+      tester,
+    ) async {
+      await start(tester);
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      server.hidden = {
+        ...server.hidden,
+        'bank_account': {'held': true, 'last4': '9999'},
+      };
+      server.requests = [
+        {'request_type': 'bank_account', 'status': 'waiting'},
+      ];
+      await tester.tap(find.text('Bank'));
+      await tester.pumpAndSettle();
+      expect(find.text('•••• 9999'), findsOneWidget);
+      expect(find.text('With HR'), findsOneWidget);
+    });
+
+    testWidgets('F-4 paused found on saving stays known after closing', (
+      tester,
+    ) async {
+      await start(tester);
+      await tap(tester, key('row-phone'));
+      server.onPatch = (_) => server.json(403, {'error': 'Company paused'});
+      await tester.enterText(key('field-phone'), '082 000 1111');
+      await tap(tester, key('save-details'));
+      await closePanel(tester);
+      await tap(tester, key('row-phone'));
+      expect(key('save-details'), findsNothing);
+      await closePanel(tester);
+      await tap(tester, key('row-id'));
+      expect(key('ask-for-change'), findsNothing);
+      await closePanel(tester);
+      await tap(tester, key('row-bank'));
+      expect(key('change-account'), findsNothing);
+    });
+
+    testWidgets('F-4 left found on saving stays known after closing', (
+      tester,
+    ) async {
+      await start(tester);
+      await tap(tester, key('row-phone'));
+      server.onPatch = (_) {
+        server.me = {...server.me, 'status': 'LEFT'};
+        return server.json(409, {'error': 'RECORD_CLOSED'});
+      };
+      await tester.enterText(key('field-phone'), '082 000 1111');
+      await tap(tester, key('save-details'));
+      await closePanel(tester);
+      await tap(tester, key('row-id'));
+      expect(key('ask-for-change'), findsNothing);
+    });
+
+    testWidgets('F-7 bank, branch and type are read out', (tester) async {
+      final handle = tester.ensureSemantics();
+      await start(tester);
+      await tap(tester, key('row-bank'));
+      await tap(tester, key('secret-bank_account'));
+      final s = semantics(tester);
+      handle.dispose();
+      expect(s, contains('Nedbank'));
+      expect(s, contains('198765'));
+      expect(s, contains('Cheque'));
+    });
+
+    testWidgets('F-1 a check that lands while the panel slides shut', (
+      tester,
+    ) async {
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      await start(tester);
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      await tap(tester, key('row-id'));
+      final check = Completer<bool>();
+      lock.answer = check.future;
+      await tester.tap(key('secret-id_number'));
+      await tester.pump();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump(const Duration(milliseconds: 50));
+      check.complete(true);
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump(const Duration(milliseconds: 20));
+      final seen = find.text(idNumber).evaluate().length;
+      await tester.pumpAndSettle();
+      expect([server.reveals.length, seen], [0, 0]);
+    });
+
+    testWidgets('AC-9 the phone\'s store holds no number either', (
+      tester,
+    ) async {
+      await start(tester);
+      await tap(tester, key('row-id'));
+      await tap(tester, key('secret-id_number'));
+      final saved = auth.store as MemorySessionStore;
+      for (final m in marks) {
+        expect('${saved.saved}', isNot(contains(m)));
+      }
+    });
+  });
 }

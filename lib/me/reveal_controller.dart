@@ -17,6 +17,7 @@ class RevealController extends ChangeNotifier with WidgetsBindingObserver {
   RevealController({
     required this.api,
     required this.auth,
+    this.isOpen,
     this.hideAfter = const Duration(minutes: 2),
   }) : _email = auth.user?.email {
     WidgetsBinding.instance.addObserver(this);
@@ -26,6 +27,10 @@ class RevealController extends ChangeNotifier with WidgetsBindingObserver {
   final MyDetailsApi api;
   final AuthController auth;
   final Duration hideAfter;
+
+  /// False once the panel's route is no longer the active one (it is sliding
+  /// shut), so nothing is asked for or drawn after the person closed it.
+  final bool Function()? isOpen;
   final String? _email;
 
   final Map<String, Revealed> shown = {};
@@ -42,6 +47,7 @@ class RevealController extends ChangeNotifier with WidgetsBindingObserver {
 
   bool _live(int mine) =>
       !_dead &&
+      (isOpen?.call() ?? true) &&
       mine == _epoch &&
       auth.status == AuthStatus.signedIn &&
       auth.user?.email == _email &&
@@ -61,9 +67,8 @@ class RevealController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       final lock = auth.lock;
-      // No lock in this build: the number stays hidden. (HR's Check reads
-      // `lock.isOn && !await lock.unlock()` and lets such a build through; do
-      // not copy it.)
+      // No lock in this build: the number stays hidden. (HR's Check uses
+      // `confirm()`, which says yes in a build with no lock; a Show must not.)
       final passed =
           lock.isOn &&
           await lock.unlock(reason: meWords.prompt, carryOnAway: false);

@@ -4,7 +4,7 @@ HR Home lists documents waiting for HR's decision ("N things need you", the firs
 
 ## How it behaves
 
-- Before the file opens, the phone asks for face or fingerprint (every time Check is tapped). If that fails the ID stays closed and no document route is called.
+- Before the file opens, the phone asks for face or fingerprint (every time Check is tapped), whether or not the app lock is on. The phone's passcode does not count, so a phone with no face or fingerprint set up cannot open an ID. The web build has nothing to ask. If that fails the ID stays closed and no document route is called.
 - Accept and Ask for a new one only appear once the picture has really been drawn. A PDF, or a picture that will not draw ("This picture could not be shown."), gets its line and no decision buttons.
 - A comparison that could not be made (not read, nothing on the record) gets a neutral mark, not a cross, as on the web.
 - A decision pressed again after a lost answer keeps its request number.

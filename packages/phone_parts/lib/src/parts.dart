@@ -114,7 +114,8 @@ class _PressableState extends State<Pressable>
               ink: widget.ink ?? context.colors.ink,
             ),
             child: ExcludeSemantics(
-              excluding: widget.semanticLabel != null || widget.semanticValue != null,
+              excluding:
+                  widget.semanticLabel != null || widget.semanticValue != null,
               child: widget.child,
             ),
           ),

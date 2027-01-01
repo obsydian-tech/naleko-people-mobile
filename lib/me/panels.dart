@@ -34,13 +34,16 @@ Widget _problemLine(BuildContext context, String? text, {Key? key}) =>
       );
 
 bool _stopped(MeScope scope, MyDetails details) =>
-    details.closed || (scope.auth.user?.companyPaused ?? false);
+    details.closed ||
+    scope.holder.closedFound ||
+    scope.holder.pausedFound ||
+    (scope.auth.user?.companyPaused ?? false);
 
 /// Opens the Bank panel. Home's Bank tile and Me's Bank row both come here.
 Future<void> showBankPanel(BuildContext context, MeScope scope) {
-  if (scope.holder.page == null && !scope.holder.loading) {
-    scope.holder.refresh();
-  }
+  // Asked every time, so a new "With HR" or new last four digits show; the
+  // last answer stays on screen meanwhile.
+  scope.holder.refresh();
   return showAppSheet<void>(context, builder: (_) => _BankPanel(scope));
 }
 
@@ -133,6 +136,7 @@ class _RevealsState extends State<_Reveals> {
   late final RevealController _reveal = RevealController(
     api: widget.scope.holder.api,
     auth: widget.scope.auth,
+    isOpen: () => mounted && (ModalRoute.of(context)?.isActive ?? true),
   );
 
   @override
@@ -213,11 +217,12 @@ class _BankPanel extends StatelessWidget {
               ],
             ),
             if (d.bank.held) _recorded(context),
-            _problemLine(
-              context,
-              reveal.problem,
-              key: const Key('reveal-problem'),
-            ),
+            if (reveal.problem != null)
+              _problemLine(
+                context,
+                reveal.problem,
+                key: const Key('reveal-problem'),
+              ),
             if (page.bankWaiting)
               AppCard(
                 child: Column(
@@ -286,11 +291,12 @@ class _IdTaxPanel extends StatelessWidget {
               ],
             ),
             if (d.idNumber.held || d.taxNumber.held) _recorded(context),
-            _problemLine(
-              context,
-              reveal.problem,
-              key: const Key('reveal-problem'),
-            ),
+            if (reveal.problem != null)
+              _problemLine(
+                context,
+                reveal.problem,
+                key: const Key('reveal-problem'),
+              ),
             if (!_stopped(scope, d))
               BigButton(
                 key: const Key('ask-for-change'),
@@ -327,7 +333,7 @@ class _EmergencyPanel extends StatelessWidget {
               children: [
                 for (final c in contacts)
                   AppListItem(
-                    icon: AppIcons.phone,
+                    icon: AppIcons.user,
                     title: c.name ?? meWords.missing,
                     subtitle: c.detailLine.isEmpty ? null : c.detailLine,
                     trailing: const SizedBox.shrink(),
@@ -383,8 +389,9 @@ class _PhoneAddressPanelState extends State<_PhoneAddressPanel>
     _openAddress = d.address ?? '';
     _phone = TextEditingController(text: _openPhone);
     _address = TextEditingController(text: _openAddress);
-    _closed = d.closed;
-    _paused = widget.scope.auth.user?.companyPaused ?? false;
+    final h = widget.scope.holder;
+    _closed = d.closed || h.closedFound;
+    _paused = (widget.scope.auth.user?.companyPaused ?? false) || h.pausedFound;
   }
 
   @override
@@ -413,51 +420,62 @@ class _PhoneAddressPanelState extends State<_PhoneAddressPanel>
     });
     widget.busy.value = true;
     final holder = widget.scope.holder;
-    String? problem;
+    Object? failure;
     MyDetails? saved;
     try {
       saved = await holder.api.save(_version, changes);
-    } on Problems catch (e) {
-      _phoneError = e.byField['phone'];
-      _addressError = e.byField['address'];
-      problem = _phoneError == null && _addressError == null
-          ? meWords.notSaved
-          : '';
-    } on Changed catch (e) {
-      final latest = e.latest;
-      if (latest == null) {
-        problem = meWords.notSaved;
-      } else if (_holds(latest, changes)) {
-        saved = latest;
-      } else {
-        _version = latest.version;
-        _openPhone = latest.phone ?? '';
-        _openAddress = latest.address ?? '';
-        _phone.text = _openPhone;
-        _address.text = _openAddress;
-        holder.applySaved(latest);
-        problem = meWords.changedElsewhere;
-      }
-    } on RecordClosed {
-      _closed = true;
-      problem = '';
-    } on Paused {
-      _paused = true;
-      problem = meWords.paused;
-    } catch (_) {
-      problem = meWords.notSaved;
+    } catch (e) {
+      failure = e;
     }
-    widget.busy.value = false;
+    // What the server said about the person outlives this panel.
+    if (failure is RecordClosed) holder.markClosed();
+    if (failure is Paused) holder.markPaused();
+    if (saved != null) holder.applySaved(saved);
+    // Signed out, or the panel gone, while the answer was on its way: nothing
+    // here is touched any more.
     if (!mounted) return;
+    widget.busy.value = false;
+    String? problem;
+    switch (failure) {
+      case null:
+        break;
+      case Problems(:final byField):
+        _phoneError = byField['phone'];
+        _addressError = byField['address'];
+        problem = _phoneError == null && _addressError == null
+            ? meWords.notSaved
+            : null;
+      case Changed(:final latest):
+        if (latest == null) {
+          problem = meWords.notSaved;
+        } else if (_holds(latest, changes)) {
+          saved = latest;
+          holder.applySaved(latest);
+        } else {
+          _version = latest.version;
+          _openPhone = latest.phone ?? '';
+          _openAddress = latest.address ?? '';
+          _phone.text = _openPhone;
+          _address.text = _openAddress;
+          holder.applySaved(latest);
+          problem = meWords.changedElsewhere;
+        }
+      case RecordClosed():
+        _closed = true;
+      case Paused():
+        _paused = true;
+        problem = meWords.paused;
+      default:
+        problem = meWords.notSaved;
+    }
     if (saved != null) {
-      holder.applySaved(saved);
       final route = ModalRoute.of(context);
       if (route != null && route.isActive) Navigator.of(context).pop(true);
       return;
     }
     setState(() {
       _saving = false;
-      _problem = (problem == null || problem.isEmpty) ? null : problem;
+      _problem = problem;
     });
   }
 
@@ -492,7 +510,8 @@ class _PhoneAddressPanelState extends State<_PhoneAddressPanel>
           keyboardType: TextInputType.streetAddress,
           error: _addressError,
         ),
-        _problemLine(context, _problem, key: const Key('save-problem')),
+        if (_problem != null)
+          _problemLine(context, _problem, key: const Key('save-problem')),
         if (_paused && _problem == null)
           Text(meWords.paused, style: AppText.body(context)),
         if (_canSave)
