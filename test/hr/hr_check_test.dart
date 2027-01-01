@@ -384,6 +384,18 @@ void main() {
     expect(key('privacy-cover'), findsNothing);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
+    expect(key('privacy-cover'), findsNWidgets(2));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(key('privacy-cover'), findsNothing);
+  });
+
+  testWidgets('HR Home is covered while the app is not in use', (tester) async {
+    await start(tester);
+    expect(find.text('Check'), findsWidgets);
+    expect(key('privacy-cover'), findsNothing);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
     expect(key('privacy-cover'), findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();

@@ -3,6 +3,7 @@ import 'package:phone_parts/phone_parts.dart';
 
 import '../alerts/protected_work.dart';
 import '../auth/auth_controller.dart';
+import '../device/privacy_cover.dart';
 import '../onboarding/onboarding_api.dart';
 import '../onboarding/words.dart';
 import 'hr_documents_api.dart';
@@ -331,7 +332,7 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
         ? hrWords.nothingNeedsYou
         : '$waiting ${waiting == 1 ? hrWords.thingNeedsYou : hrWords.thingsNeedYou}';
     final first = docs.isEmpty ? null : docs.first;
-    return widget.page(title, [
+    final rows = <Widget>[
       if (first == null)
         const Center(child: BigTick())
       else
@@ -354,6 +355,21 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
           leaving: _leaving.contains(d.id),
           onGone: () => _gone(d.id),
           onPressed: () => _check(d),
+        ),
+    ];
+    // Names and IDs waiting to be checked stay out of the phone's app
+    // switcher: while the app is not in use they are covered (NH-560).
+    return widget.page(title, [
+      if (first == null)
+        ...rows
+      else
+        PrivacyCover(
+          fill: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 14,
+            children: rows,
+          ),
         ),
     ]);
   }
