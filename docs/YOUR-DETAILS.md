@@ -35,7 +35,7 @@ fields are sent (trimmed), so someone with no address on record can still save a
 
 Done on 1 January 2027 by the separate reviewer: Me and the four panels, iPhone and Android look, light and
 dark, against the prototype. They match apart from the list below, and the Documents row, which now opens the
-Documents panel (NH-525) and still has no second line. Pictures: `phone-app/nh-542-pr20-review/` in the project files.
+Documents panel (NH-525) and (until NH-530) had no second line. Pictures: `phone-app/nh-542-pr20-review/` in the project files.
 
 | Prototype | App | Why |
 |---|---|---|

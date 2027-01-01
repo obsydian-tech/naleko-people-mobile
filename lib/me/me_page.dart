@@ -112,7 +112,7 @@ class _MePageState extends State<MePage> with WidgetsBindingObserver {
               ],
             ),
             if (page != null)
-              ..._lists(context, page.details)
+              ..._lists(context, page.details, page.documents)
             else if (h.noRecord != null)
               Text(h.noRecord!, style: AppText.body(context))
             else if (h.failed)
@@ -135,7 +135,7 @@ class _MePageState extends State<MePage> with WidgetsBindingObserver {
     ),
   );
 
-  List<Widget> _lists(BuildContext context, MyDetails d) {
+  List<Widget> _lists(BuildContext context, MyDetails d, String? documents) {
     String dots(Hidden h, String dots) => h.held && (h.last4 ?? '').isNotEmpty
         ? '$dots ${h.last4}'
         : meWords.missing;
@@ -161,6 +161,7 @@ class _MePageState extends State<MePage> with WidgetsBindingObserver {
             key: const Key('row-documents'),
             icon: AppIcons.fileText,
             title: meWords.documents,
+            subtitle: documents,
             onTap: () => widget.documents.openPanel(context),
           ),
         ],
