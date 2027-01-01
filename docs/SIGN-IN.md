@@ -38,3 +38,5 @@ Numbered so the reviewer can tick each line.
 - Nothing set up at sign-in is saved as `none`; setting a face up later counts as a change. A phone that cannot tell at sign-in keeps nothing, and the first check ends that sign-in.
 - Android and the web build have no such reader (`DeviceLock.readsFaces` is false) and are not checked.
 - Every use of the lock goes through `AuthController.guardedFace` / `confirmFace`; `test/auth/face_set_test.dart` fails if a new one does not.
+- The phone's set is also read before the password is sent and again after; only when both are the same is it saved, so a face added while the password was being sent is not trusted. A return to the app during a sign-in is checked as soon as the sign-in finishes.
+- Known, and safe: a person who said no to Face ID for this app, or who failed too many tries, gets the unlock screen after any trip away, not only after five minutes, and must use the password (the phone cannot answer, so nothing is opened).

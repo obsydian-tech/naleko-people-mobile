@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:people_mobile/auth/auth_controller.dart';
@@ -9,12 +11,15 @@ import 'package:people_mobile/auth/cognito_gateway.dart';
 import 'package:people_mobile/auth/install_mark.dart';
 import 'package:people_mobile/auth/session_store.dart';
 import 'package:people_mobile/device/lock.dart';
+import 'package:people_mobile/me/reveal_controller.dart';
 
+import '../me/fake_me_server.dart';
 import 'fakes.dart';
 
 /// NH-559: the saved sign-in opens only for the faces that were set up when it
 /// was saved. Tests B-1 to B-16 of specs/NH-559.md (with C-1 to C-10).
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late FakeGateway gateway;
   late MemorySessionStore store;
   late FakeLock lock;
@@ -339,8 +344,7 @@ void main() {
       expect(auth.problem, isNull);
     });
 
-    test('B-13 a return during a sign-in drops nothing', () async {
-      await auth.restore();
+    test('B-13 a return during a sign-in, same faces, drops nothing', () async {
       final hold = Completer<void>();
       auth = AuthController(
         gateway: _SlowSignIn(gateway.idToken, hold.future),
@@ -352,11 +356,12 @@ void main() {
       final pending = auth.signIn('a@b.co', 'pw');
       await Future<void>.delayed(Duration.zero);
       auth.appHidden();
-      lock.faces = b;
       auth.appReturned();
       hold.complete();
       await pending;
+      await Future<void>.delayed(Duration.zero);
       expect(auth.status, AuthStatus.signedIn);
+      expect(store.saved!.faces, FakeLock.markA);
     });
 
     test('B-7 a lock that cannot read faces is never checked', () async {
@@ -391,6 +396,145 @@ void main() {
     });
   });
 
+  group('NH-559 review fixes', () {
+    test(
+      'F-1 a face added while the password is being sent is not trusted',
+      () async {
+        final hold = Completer<void>();
+        auth = AuthController(
+          gateway: _SlowSignIn(gateway.idToken, hold.future),
+          store: store,
+          lock: lock,
+          clock: () => time,
+        );
+        await auth.restore();
+        final pending = auth.signIn('a@b.co', 'pw');
+        await Future<void>.delayed(Duration.zero);
+        auth.appHidden();
+        lock.faces = b; // added while the sign-in is under way
+        auth.appReturned();
+        hold.complete();
+        await pending;
+        await Future<void>.delayed(Duration.zero);
+        expect(auth.status, AuthStatus.signedOut);
+        expect(auth.problem, SignInProblem.facesChanged);
+        expect(store.saved, isNull);
+      },
+    );
+
+    test(
+      'F-1 a face added just after the reading ends it on the return check',
+      () async {
+        final hold = Completer<void>();
+        auth = AuthController(
+          gateway: _SlowSignIn(gateway.idToken, hold.future),
+          store: store,
+          lock: lock,
+          clock: () => time,
+        );
+        await auth.restore();
+        lock.faceQueue.addAll([a, a]); // before and after the password
+        final pending = auth.signIn('a@b.co', 'pw');
+        await Future<void>.delayed(Duration.zero);
+        auth.appHidden();
+        lock.faces = b;
+        auth.appReturned();
+        hold.complete();
+        await pending;
+        await Future<void>.delayed(Duration.zero);
+        expect(auth.status, AuthStatus.signedOut);
+        expect(auth.problem, SignInProblem.facesChanged);
+        expect(store.saved, isNull);
+      },
+    );
+
+    test('B-2 a resume never takes a new reading', () async {
+      await startWithKept();
+      lock.faceQueue.addAll([a, a]); // the two checks around the prompt
+      lock.faces = b; // anything read after that would be different
+      await auth.unlock();
+      expect(auth.status, AuthStatus.signedIn);
+      expect(store.saved!.faces, FakeLock.markA);
+    });
+
+    test('a return after six minutes with a changed set ends it', () async {
+      await signInWithPassword();
+      auth.appHidden();
+      time = time.add(const Duration(minutes: 6));
+      lock.faces = b;
+      auth.appReturned();
+      expect(auth.relocked, isTrue); // at once, as before
+      await Future<void>.delayed(Duration.zero);
+      expectEnded();
+    });
+
+    test('a return on the unlock screen with a changed set ends it', () async {
+      await startWithKept();
+      expect(auth.status, AuthStatus.locked);
+      auth.appHidden();
+      lock.faces = b;
+      auth.appReturned();
+      await Future<void>.delayed(Duration.zero);
+      expectEnded();
+    });
+
+    test('a Show with a changed set: no call, no prompt, signed out', () async {
+      await signInWithPassword();
+      lock.faces = b;
+      final server = FakeMeServer();
+      final reveal = RevealController(api: server.api, auth: auth);
+      await reveal.toggle('bank_account');
+      expect(server.reveals, isEmpty);
+      expect(lock.asked, 0);
+      expectEnded();
+      reveal.dispose();
+    });
+
+    test('renewedIdTokenFor waits for a check under way', () async {
+      await signInWithPassword();
+      lock.faces = b;
+      lock.faceHold = Completer<void>();
+      final check = auth.confirmFace();
+      await Future<void>.delayed(Duration.zero);
+      final renewed = auth.renewedIdTokenFor(auth.user!.identity);
+      lock.faceHold!.complete();
+      await check;
+      await expectLater(renewed, throwsA(isA<SignInChanged>()));
+      expect(gateway.refreshes, 0);
+    });
+
+    test('the real lock: iPhone asks, Android does not', () async {
+      final calls = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('com.naleko.peopleMobile/faces'),
+            (call) async {
+              calls.add(call.method);
+              return 'c' * 64;
+            },
+          );
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('com.naleko.peopleMobile/faces'),
+              null,
+            );
+      });
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(BiometricLock().readsFaces, isFalse);
+      expect((await BiometricLock().faceSet()).kind, FaceSetKind.unreadable);
+      expect(calls, isEmpty);
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final ios = BiometricLock();
+      expect(ios.readsFaces, isTrue);
+      final got = await ios.faceSet();
+      expect(got.kind, FaceSetKind.set);
+      expect(got.baseline, 'c' * 64);
+      expect(calls, ['faceSet']);
+    });
+  });
+
   group('the store', () {
     setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
@@ -415,6 +559,27 @@ void main() {
       expect(read!.refreshToken, 'r');
       expect(read.faces, isNull);
     });
+
+    test(
+      'C-5 the old baseline is gone before the new token is written',
+      () async {
+        final storage = _FailOnToken();
+        final kept = SecureSessionStore(storage: storage, mark: const _There());
+        await kept.write(
+          const SavedSession(
+            username: 'u',
+            refreshToken: 'r',
+            faces: FakeLock.markA,
+          ),
+        );
+        storage.failToken = true;
+        await expectLater(
+          kept.write(const SavedSession(username: 'u', refreshToken: 'r2')),
+          throwsStateError,
+        );
+        expect(await storage.read(key: 'naleko.session.faces'), isNull);
+      },
+    );
 
     test('C-5 a new token never sits beside an old baseline', () async {
       final kept = SecureSessionStore(mark: const _There());
@@ -480,7 +645,8 @@ void main() {
       final lines = f.readAsLinesSync();
       for (var i = 0; i < lines.length; i++) {
         final l = lines[i];
-        if (l.contains('lock.unlock(') || l.contains('lock.confirm(')) {
+        if (l.trimLeft().startsWith('//')) continue;
+        if (RegExp(r'lock\.(unlock|confirm)\b').hasMatch(l)) {
           final ok =
               f.path.endsWith('auth/auth_controller.dart') ||
               f.path.endsWith('me/reveal_controller.dart');
@@ -525,4 +691,47 @@ class _SlowSignIn extends FakeGateway {
     await gate;
     return super.signIn(email, password);
   }
+}
+
+class _FailOnToken extends FlutterSecureStorage {
+  _FailOnToken();
+  bool failToken = false;
+  final _data = <String, String>{};
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    if (failToken && key == 'naleko.session.refresh') throw StateError('no');
+    _data[key] = value!;
+  }
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => _data[key];
+
+  @override
+  Future<void> delete({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => _data.remove(key);
 }

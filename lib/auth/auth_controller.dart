@@ -50,6 +50,7 @@ class AuthController extends ChangeNotifier {
   SignedInUser? _user;
   SignInProblem? _problem;
   bool _busy = false;
+  bool _returnedWhileBusy = false;
   SavedSession? _locked;
   bool _checking = false;
   bool _relocked = false;
@@ -211,6 +212,7 @@ class AuthController extends ChangeNotifier {
     final left = _leftAt;
     _leftAt = null;
     if (left == null) return;
+    if (_busy) _returnedWhileBusy = true;
     final away = _clock().difference(left);
     // A negative time means the phone's clock was moved back: ask.
     final askAgain = away >= relockAfter || away.isNegative;
@@ -386,17 +388,25 @@ class AuthController extends ChangeNotifier {
       return;
     }
     _busy = true;
+    _returnedWhileBusy = false;
     _problem = null;
     notifyListeners();
     final epoch = ++_epoch;
     try {
+      final String? before = lock.readsFaces
+          ? (await lock.faceSet()).baseline
+          : null;
       final tokens = await gateway.signIn(email, password);
       // The phone's face set at this password sign-in is the one the saved
       // sign-in is tied to (NH-559). Taken here and nowhere else.
-      final String? faces = lock.readsFaces
+      final String? after = lock.readsFaces
           ? (await lock.faceSet()).baseline
           : null;
+      final faces = before == after ? after : null;
       await _accept(tokens, epoch, faces: faces);
+      if (_returnedWhileBusy && _status == AuthStatus.signedIn) {
+        await _checkAfterReturn();
+      }
     } on SignInFailure catch (e) {
       await _end(e.problem, keepSaved: true);
     } finally {

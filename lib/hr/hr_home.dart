@@ -214,7 +214,11 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
       if (!await widget.auth.confirmFace(
         documentId: fromAlert ? doc.id : null,
       )) {
-        if (mounted) showAppToast(context, hrWords.stayClosed);
+        // A changed face set has already sent the person to the password
+        // screen (NH-559); no second message there.
+        if (mounted && widget.auth.status == AuthStatus.signedIn) {
+          showAppToast(context, hrWords.stayClosed);
+        }
         return;
       }
       if (!mounted) return;
