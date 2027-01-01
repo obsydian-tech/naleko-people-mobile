@@ -32,6 +32,7 @@ import 'screens/unlock_screen.dart';
 import 'look.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   final config = AppConfig.fromEnvironment();
   final auth = config.isComplete
       ? AuthController(
