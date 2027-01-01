@@ -11,6 +11,7 @@ enum SignInProblem {
   secondStep,
   unknown,
   sessionEnded,
+  facesChanged,
   badEmail,
   noPassword,
 }
@@ -30,6 +31,8 @@ const signInWords = <SignInProblem, String>{
   SignInProblem.noPassword: 'Enter your password.',
   // New for the phone.
   SignInProblem.sessionEnded: 'You were signed out. Sign in again.',
+  // NH-559 (D-559.7, logged in onboarding DECISIONS).
+  SignInProblem.facesChanged: "Your phone's Face ID or fingerprints changed, so please sign in with your password.",
 };
 
 /// Words for the screens around sign-in.
