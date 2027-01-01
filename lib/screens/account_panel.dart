@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
+import '../alerts/alerts_controller.dart';
+import '../alerts/alerts_off_row.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_words.dart';
 import '../auth/signed_in_user.dart';
@@ -14,11 +16,13 @@ class AccountPanel extends StatefulWidget {
     required this.auth,
     required this.user,
     required this.look,
+    this.alerts,
   });
 
   final AuthController auth;
   final SignedInUser user;
   final LookController look;
+  final AlertsController? alerts;
 
   @override
   State<AccountPanel> createState() => _AccountPanelState();
@@ -58,7 +62,7 @@ class _AccountPanelState extends State<AccountPanel>
             ],
           ),
         ),
-        LookAndSignOut(auth: auth, look: widget.look),
+        LookAndSignOut(auth: auth, look: widget.look, alerts: widget.alerts),
       ],
     );
   }
@@ -67,16 +71,25 @@ class _AccountPanelState extends State<AccountPanel>
 /// Auto, Light or Dark, and sign out. In the account panel for employees; at
 /// the bottom of Me for HR, who has no initials button in the prototype.
 class LookAndSignOut extends StatelessWidget {
-  const LookAndSignOut({super.key, required this.auth, required this.look});
+  const LookAndSignOut({
+    super.key,
+    required this.auth,
+    required this.look,
+    this.alerts,
+  });
 
   final AuthController auth;
   final LookController look;
+
+  /// Shows "Alerts are off" above the look choice when they are.
+  final AlertsController? alerts;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 14,
     children: [
+      AlertsOffRow(alerts: alerts),
       ValueListenableBuilder(
         valueListenable: look,
         builder: (context, chosen, _) => AppSegments(

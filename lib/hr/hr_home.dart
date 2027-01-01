@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
+import '../alerts/protected_work.dart';
 import '../auth/auth_controller.dart';
 import '../onboarding/onboarding_api.dart';
 import '../onboarding/words.dart';
@@ -12,6 +13,14 @@ import 'id_check_panel.dart';
 typedef HrPageBuilder =
     Widget Function(String? title, List<Widget> children);
 
+/// What an alert tap uses on HR Home (NH-529): set by the screen while it is up.
+class HrHomeHandle {
+  /// The tap's own read, then the same path as Check. False: nothing opened.
+  Future<void> Function(String documentId)? openById;
+  bool Function(String documentId)? isOpen;
+  Future<void> Function()? reload;
+}
+
 /// HR's Home: what needs HR now. In this card that is documents waiting for a
 /// decision (NH-526); other kinds of work join the same list in their own cards.
 class HrHome extends StatefulWidget {
@@ -20,9 +29,19 @@ class HrHome extends StatefulWidget {
     required this.auth,
     required this.api,
     required this.page,
+    this.work,
+    this.handle,
+    this.onFirstList,
   });
 
   final AuthController auth;
+
+  /// What an alert tap waits for while a decision is on its way.
+  final ProtectedWork? work;
+  final HrHomeHandle? handle;
+
+  /// Called once, when the first list has come (the alerts question).
+  final VoidCallback? onFirstList;
 
   /// Null when the build has no second server address.
   final HrDocumentsApi? api;
@@ -38,6 +57,8 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
   bool _loading = true;
   bool _opening = false;
   int _asked = 0;
+  String? _openDocument;
+  bool _announced = false;
 
   /// Cards sliding away after a decision.
   final _leaving = <String>{};
@@ -46,13 +67,53 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.handle
+      ?..openById = _openFromAlert
+      ..isOpen = ((id) => _openDocument == id)
+      ..reload = _load;
     _load();
   }
 
   @override
   void dispose() {
+    final h = widget.handle;
+    if (h?.reload == _load) {
+      h!
+        ..openById = null
+        ..isOpen = null
+        ..reload = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  /// An alert for one ID (NH-529): its own read of the waiting list, taken by
+  /// the screen too; exactly one waiting ID with that id opens on the same
+  /// path as Check. Anything else leaves HR Home as it is, nothing said.
+  Future<void> _openFromAlert(String id) async {
+    final api = widget.api;
+    if (api == null) return;
+    final ask = ++_asked;
+    List<WaitingDocument>? docs;
+    try {
+      docs = await api.waiting();
+    } catch (_) {
+      docs = null;
+    }
+    if (!mounted) return;
+    if (docs != null && ask == _asked) {
+      setState(() {
+        _loading = false;
+        _failed = false;
+        _docs = docs;
+      });
+    }
+    if (docs == null) return;
+    final matches = docs
+        .where((d) => d.id == id && d.type == 'NATIONAL_ID')
+        .toList();
+    if (matches.length != 1) return;
+    await _check(matches.first);
   }
 
   /// Back in the app (for example from an alert): what waits may have changed.
@@ -84,6 +145,10 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
       _failed = docs == null;
       _docs = docs ?? _docs;
     });
+    if (docs != null && !_announced) {
+      _announced = true;
+      widget.onFirstList?.call();
+    }
   }
 
   /// Check: face or fingerprint first, then the file and what Batsi compared.
@@ -92,9 +157,23 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
     if (api == null || _opening) return;
     _opening = true;
     final busy = ValueNotifier(false);
+    // Held while the check, the reading and a decision are under way; the
+    // panel open and idle can be closed by a tap.
+    var hold = widget.work?.hold();
+    void sync() {
+      if (busy.value) {
+        hold ??= widget.work?.hold();
+      } else if (_openDocument == doc.id) {
+        hold?.release();
+        hold = null;
+      }
+    }
+
+    busy.addListener(sync);
     try {
-      // Always asked, even when the app lock is off.
-      if (!await widget.auth.lock.confirm()) {
+      // Always asked, even when the app lock is off. An alert tap that just
+      // passed it for this very ID counts, once.
+      if (!await widget.auth.confirmFace(documentId: doc.id)) {
         if (mounted) showAppToast(context, hrWords.stayClosed);
         return;
       }
@@ -124,6 +203,9 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
         file.forget();
         return;
       }
+      _openDocument = doc.id;
+      hold?.release();
+      hold = null;
       final decision = await showAppSheet<HrDecision>(
         context,
         locked: busy,
@@ -136,6 +218,7 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
           busy: busy,
         ),
       );
+      _openDocument = null;
       if (!mounted) return;
       if (decision == null) {
         // It may have been decided somewhere else meanwhile.
@@ -153,6 +236,9 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
         decision == HrDecision.accepted ? hrWords.accepted : hrWords.askedForNew,
       );
     } finally {
+      _openDocument = null;
+      busy.removeListener(sync);
+      hold?.release();
       busy.dispose();
       _opening = false;
     }

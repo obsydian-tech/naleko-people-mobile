@@ -79,3 +79,12 @@ Newest at the bottom. Iggie can change any of them.
 | 2027-01-01 | NH-542 | Emergency contact can be looked at, not changed, on the phone. Personal email, salary, legal name and date of birth stay on the web. | D-542.1, D-542.2. |
 | 2027-01-01 | NH-542 | New words: "The number stays hidden until your face or fingerprint is checked." and the phone's own prompt "Show your number". | No prototype or web words exist for them. Rule 7a; Iggie can change them. |
 | 2027-01-01 | NH-542 | The Documents row opens the Documents panel (NH-525), the same one as on Home, with the same rules. It has no second line yet. | The panel is in main with NH-525. |
+| 2027-01-01 | NH-529 |  | Iggie's own choice, 31 December. |
+| 2027-01-01 | NH-529 |  | The alert shows on a locked phone, so it cannot carry the reason; "Open the app to see why" needs the camera to say why. |
+| 2027-01-01 | NH-529 |  | An iPhone asks only once; the moment explains itself. |
+| 2027-01-01 | NH-529 |  | Without it there is no way back once the phone test block is gone. Shows only when the iPhone says plainly denied. |
+| 2027-01-01 | NH-529 |  | The alert cards replace the block; the script needed a code copied from it. |
+| 2027-01-01 | NH-529 |  | The alert is what brings the person back, and a tap while signed out must work. |
+| 2027-01-01 | NH-529 |  | Two checks for one tap would be a fault. |
+| 2027-01-01 | NH-529 |  | A phone with no face or fingerprint set up is never stuck. |
+| 2027-01-01 | NH-529 |  | Nothing unsent is thrown away. |

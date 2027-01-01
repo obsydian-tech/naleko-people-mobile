@@ -1,6 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
+import 'dart:async';
+
+import 'package:flutter/scheduler.dart';
+
+import '../alerts/alert_kinds.dart';
+import '../alerts/alert_screens.dart';
+import '../alerts/alerts_controller.dart';
 import '../api/api_client.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_words.dart';
@@ -9,7 +16,6 @@ import '../config/app_config.dart';
 import '../device/camera.dart';
 import '../device/files.dart';
 import '../device/viewfinder.dart';
-import '../device/push.dart';
 import '../device/links.dart';
 import '../help/compose_screen.dart';
 import '../help/help_api.dart';
@@ -17,6 +23,7 @@ import '../help/help_scope.dart';
 import '../help/help_tab.dart';
 import '../hr/hr_documents_api.dart';
 import '../hr/hr_home.dart';
+import '../hr/hr_words.dart';
 import '../onboarding/documents_flow.dart';
 import '../onboarding/employee_home.dart';
 import '../onboarding/onboarding_api.dart';
@@ -26,7 +33,6 @@ import '../me/me_page.dart';
 import '../me/my_details.dart';
 import '../me/panels.dart';
 import 'account_panel.dart';
-import 'phone_test.dart';
 
 /// What Home runs when the page is pulled down: set by the employee's Home.
 class HomeRefresh {
@@ -54,12 +60,16 @@ class HomeScreen extends StatefulWidget {
     this.detailsApi,
     this.helpApi,
     this.links,
+    this.alerts,
   });
 
   final AuthController auth;
   final SignedInUser user;
   final AppConfig config;
   final LookController look;
+
+  /// The phone alerts (NH-529). Null in tests that do not care about them.
+  final AlertsController? alerts;
 
   /// Only tests set these.
   final OnboardingApi? api;
@@ -77,7 +87,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
   AuthController get auth => widget.auth;
   SignedInUser get user => widget.user;
   AppConfig get config => widget.config;
@@ -92,7 +102,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
   );
 
-  MeScope get _scope => MeScope(auth: auth, holder: _holder);
+  MeScope get _scope =>
+      MeScope(auth: auth, holder: _holder, work: widget.alerts?.work);
+
+  final _shell = ShellController();
+  final _hrHandle = HrHomeHandle();
 
   /// The employee's documents: one per sign-in, so the panel that opens from
   /// Home and the one that opens from Me are the same.
@@ -107,12 +121,73 @@ class _HomeScreenState extends State<HomeScreen> {
     viewfinder: widget.viewfinder,
     files: widget.files,
     paused: user.companyPaused,
+    work: widget.alerts?.work,
   );
 
   @override
   void initState() {
     super.initState();
     auth.addListener(_authChanged);
+    widget.alerts?.attach(this);
+  }
+
+  // ------------------------------------------------- what an alert can open
+
+  @override
+  void goHome() {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _shell.open(0);
+  }
+
+  @override
+  bool isAlreadyOpen(AlertOpens what, String id) =>
+      what == AlertOpens.idToCheck && (_hrHandle.isOpen?.call(id) ?? false);
+
+  @override
+  Future<void> open(AlertOpens what, String id) async {
+    // The Home tab may have just been chosen: let it draw first.
+    await SchedulerBinding.instance.endOfFrame;
+    if (!mounted) return;
+    switch (what) {
+      case AlertOpens.idToCheck:
+        await _hrHandle.openById?.call(id);
+      case AlertOpens.idPhoto:
+        // The id is not compared: the server's list gives none. What counts is
+        // that this person's ID is sent back now.
+        final mine = await _flow.readNow();
+        if (!mounted || mine == null) return;
+        if (mine.id == IdState.sentBack && !_flow.paused) {
+          unawaited(_flow.takePhoto(context));
+        }
+      case AlertOpens.documentsPanel:
+        final mine = await _flow.readNow();
+        if (!mounted || mine == null) return;
+        unawaited(_flow.openPanel(context));
+    }
+  }
+
+  @override
+  void stayClosed() {
+    if (mounted) showAppToast(context, hrWords.stayClosed);
+  }
+
+  @override
+  void refreshHome() {
+    if (!mounted) return;
+    if (user.role == AppRole.hr) {
+      _hrHandle.reload?.call();
+    } else if (!_flow.isOpening) {
+      _flow.load();
+    }
+  }
+
+  /// First time the person has something with HR: the iPhone's own question,
+  /// if nothing is open on top (NH-529, section 3).
+  void _askAboutAlerts() {
+    if (!mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    unawaited(widget.alerts?.askOnce());
   }
 
   void _authChanged() {
@@ -121,6 +196,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    widget.alerts?.detach(this);
     auth.removeListener(_authChanged);
     _holder.dispose();
     if (user.role != AppRole.hr) _flow.dispose();
@@ -144,7 +220,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final refresh = _refreshes[auth] ??= HomeRefresh();
     void account() => showAppSheet<void>(
       context,
-      builder: (_) => AccountPanel(auth: auth, user: user, look: look),
+      builder: (_) => AccountPanel(
+        auth: auth,
+        user: user,
+        look: look,
+        alerts: widget.alerts,
+      ),
     );
     AppPage page({
       String? title,
@@ -172,13 +253,14 @@ class _HomeScreenState extends State<HomeScreen> {
             const _NotYet(),
           ] else
             MePage(auth: auth, user: user, holder: _holder, documents: _flow),
-          PhoneTest(push: ApplePush(), camera: widget.camera ?? PhoneCamera()),
-          if (hr) LookAndSignOut(auth: auth, look: look),
+          if (hr)
+            LookAndSignOut(auth: auth, look: look, alerts: widget.alerts),
         ],
       ),
     );
     if (hr) {
       return AppShell(
+        controller: _shell,
         tabs: [
           ShellTab(
             tab: AppTab(label: appWords.home, icon: AppIcons.house),
@@ -186,6 +268,9 @@ class _HomeScreenState extends State<HomeScreen> {
               // A new person starts afresh.
               key: ValueKey(user.email),
               auth: auth,
+              work: widget.alerts?.work,
+              handle: _hrHandle,
+              onFirstList: _askAboutAlerts,
               api: widget.hrApi ?? _documentsApi(),
               page: (title, children) =>
                   page(title: title, mark: true, children: children),
@@ -219,6 +304,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final helpOpen = help.open != false;
         const helpPlace = 2;
         return AppShell(
+          controller: _shell,
           tabs: [
             ShellTab(
               tab: AppTab(label: appWords.home, icon: AppIcons.house),
@@ -248,6 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         openMe: () => open(1),
                         openBank: () => showBankPanel(context, _scope),
                         refresh: refresh,
+                        onIdWithHr: _askAboutAlerts,
                       ),
                     ),
                   ],

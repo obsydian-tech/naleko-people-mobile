@@ -34,7 +34,7 @@ file in its own pull request and saying why.
 
 ## What CI builds
 - `Checks` job: analyze, test, web build, Android test file. Required on every pull request.
-- iPhone build: only on `main`, and only when `ios/`, `pubspec.*` or the checks file changed.
+- iPhone build: on `main` after a merge and on a pull request, and only when `ios/`, `pubspec.*` or the checks file changed. It is not a required check (NH-529).
 - TestFlight: by hand, from `main`, at most once a day.
 
 ## Branches

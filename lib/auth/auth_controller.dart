@@ -11,6 +11,15 @@ import 'signed_in_user.dart';
 /// `locked`: a kept session waits for face or fingerprint (NH-523).
 enum AuthStatus { starting, locked, signedOut, signedIn }
 
+/// What the phone-alert clean-up needs after Sign out, kept in memory only
+/// (NH-529, 4.3): the sign-in's own tokens, so the server can be told this
+/// phone is no longer this person's even though the session is already gone.
+class SignOutCopy {
+  const SignOutCopy(this.tokens);
+
+  final AuthTokens tokens;
+}
+
 /// Who is signed in, and the one place that renews the session.
 class AuthController extends ChangeNotifier {
   AuthController({
@@ -60,8 +69,58 @@ class AuthController extends ChangeNotifier {
   /// again. They stay where they were underneath.
   bool get relocked => _relocked;
 
+  /// Set by the alerts: told, before the session is cleared, that the person
+  /// pressed Sign out. Only the Sign out button calls it (NH-529, D-529.4).
+  void Function(SignOutCopy copy)? onSigningOut;
+
+  /// The id of the alert tap that is waiting, if any. While one waits, the
+  /// unlock screen starts the face check by itself (NH-529, 5.3).
+  String? get waitingAlertId => _waitingAlertId;
+  String? _waitingAlertId;
+  bool _alertWaits = false;
+
+  /// True while a known alert tap waits, with or without an id.
+  bool get alertWaits => _alertWaits;
+
+  void alertWaiting({required bool waits, String? id}) {
+    if (_alertWaits == waits && _waitingAlertId == id) return;
+    _alertWaits = waits;
+    _waitingAlertId = waits ? id : null;
+    notifyListeners();
+  }
+
+  /// A face check that passed for one alert tap: it opens that one document,
+  /// once, for a minute (NH-529, 5.3). Ended when the app is really out of
+  /// sight and when the session ends.
+  static const passLasts = Duration(seconds: 60);
+  ({String id, DateTime at})? _pass;
+
+  void grantPass(String? id) {
+    if (id == null) return;
+    _pass = (id: id, at: _clock());
+  }
+
+  bool hasPassFor(String? id) {
+    final pass = _pass;
+    if (pass == null || id == null || pass.id != id) return false;
+    return _clock().difference(pass.at) <= passLasts;
+  }
+
+  /// Face or fingerprint before an ID opens: the pass of an alert tap for
+  /// this very document, once, or else a fresh check as always.
+  Future<bool> confirmFace({String? documentId}) {
+    if (hasPassFor(documentId)) {
+      _pass = null;
+      return Future.value(true);
+    }
+    _pass = null;
+    return lock.confirm();
+  }
+
   /// The app went out of sight.
   void appHidden() {
+    // Only a real leave ends a pass; the face prompt itself is "inactive".
+    _pass = null;
     if (lock.isOn) _leftAt ??= _clock();
   }
 
@@ -122,6 +181,8 @@ class AuthController extends ChangeNotifier {
       }
       // This pass is new, however long the prompt waited.
       _stale = false;
+      // It also counts as the check for the alert tap that is waiting.
+      if (_alertWaits) grantPass(_waitingAlertId);
       if (_relocked) {
         _relocked = false;
         return;
@@ -226,7 +287,11 @@ class AuthController extends ChangeNotifier {
   }
 
   /// Ends the session here. The saved token is removed from the phone.
-  Future<void> signOut() => _end(null);
+  Future<void> signOut() {
+    final tokens = _tokens;
+    if (tokens != null) onSigningOut?.call(SignOutCopy(tokens));
+    return _end(null);
+  }
 
   /// The ID token for the server, renewed first when it is about to run out.
   /// Null when nobody is signed in or the session ran out (the person is then
@@ -312,6 +377,7 @@ class AuthController extends ChangeNotifier {
     _relocked = false;
     _stale = false;
     _leftAt = null;
+    _pass = null;
     if (!keepSaved) await _clearQuietly();
     _set(AuthStatus.signedOut, null, problem);
   }

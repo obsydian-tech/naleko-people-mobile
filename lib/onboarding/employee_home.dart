@@ -18,6 +18,7 @@ class EmployeeHome extends StatefulWidget {
     this.openMe,
     this.openBank,
     this.refresh,
+    this.onIdWithHr,
   });
 
   final DocumentsFlow flow;
@@ -31,16 +32,30 @@ class EmployeeHome extends StatefulWidget {
   /// Where pulling the page down finds this Home's reload.
   final HomeRefresh? refresh;
 
+  /// The first time the ID shows as with HR (the alerts question comes then).
+  final VoidCallback? onIdWithHr;
+
   @override
   State<EmployeeHome> createState() => _EmployeeHomeState();
 }
 
 class _EmployeeHomeState extends State<EmployeeHome> {
   DocumentsFlow get _flow => widget.flow;
+  bool _told = false;
+
+  void _watch() {
+    if (_told || _flow.loading || _flow.mine?.id != IdState.withHr) return;
+    _told = true;
+    // After this frame: nothing is asked in the middle of drawing.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onIdWithHr?.call();
+    });
+  }
 
   @override
   void initState() {
     super.initState();
+    _flow.addListener(_watch);
     // A photo left by an app that was closed in the middle goes now.
     _flow.camera.sweep();
     widget.refresh?.run = _flow.load;
@@ -49,6 +64,7 @@ class _EmployeeHomeState extends State<EmployeeHome> {
 
   @override
   void dispose() {
+    _flow.removeListener(_watch);
     if (widget.refresh?.run == _flow.load) widget.refresh?.run = null;
     super.dispose();
   }

@@ -449,12 +449,13 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Me').last);
         await tester.pumpAndSettle();
-        final before = find.text('Phone test');
-        expect(before, findsOneWidget);
+        // Home's tiles are not there: this is the Me tab.
+        final before = find.byKey(const Key('tile-documents'));
+        expect(before, findsNothing);
         late.complete(const ColourIs('00668D'));
         await tester.pumpAndSettle();
         expect(accent(tester), _teal);
-        expect(before, findsOneWidget);
+        expect(before, findsNothing);
         final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
         expect(app.themeAnimationDuration, Duration.zero);
       },

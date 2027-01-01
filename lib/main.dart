@@ -3,6 +3,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
+import 'alerts/alert_phone.dart';
+import 'alerts/alerts_controller.dart';
+import 'alerts/phones_api.dart';
 import 'auth/auth_controller.dart';
 import 'auth/auth_words.dart';
 import 'auth/cognito_gateway.dart';
@@ -26,20 +29,30 @@ import 'look.dart';
 
 void main() {
   final config = AppConfig.fromEnvironment();
+  final auth = config.isComplete
+      ? AuthController(
+          gateway: SrpCognitoGateway(
+            userPoolId: config.cognitoUserPoolId,
+            clientId: config.cognitoClientId,
+          ),
+          store: SecureSessionStore(),
+          lock: kIsWeb ? const NoLock() : BiometricLock(),
+        )
+      : null;
   runApp(
     NalekoPeopleApp(
       config: config,
       look: LookController(const FlutterSecureStorage()),
-      auth: config.isComplete
-          ? AuthController(
-              gateway: SrpCognitoGateway(
-                userPoolId: config.cognitoUserPoolId,
-                clientId: config.cognitoClientId,
+      auth: auth,
+      alerts: auth == null
+          ? null
+          : AlertsController(
+              auth: auth,
+              phone: ApplePhone(),
+              apiFor: (token) => PhonesApi(
+                ApiClient(config: config, tokenProvider: token),
               ),
-              store: SecureSessionStore(),
-              lock: kIsWeb ? const NoLock() : BiometricLock(),
-            )
-          : null,
+            ),
     ),
   );
 }
@@ -60,9 +73,14 @@ class NalekoPeopleApp extends StatefulWidget {
     this.files,
     this.look,
     this.companyColour,
+    this.alerts,
   });
 
   final AppConfig config;
+
+  /// The phone alerts. Null: none (tests that do not care, or no test system
+  /// addresses in the build).
+  final AlertsController? alerts;
 
   /// Only tests set this: what the server says about the company's colour.
   final ColourFetch? companyColour;
@@ -110,6 +128,7 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
     WidgetsBinding.instance.addObserver(this);
     final auth = this.auth;
     auth?.addListener(_onAuth);
+    widget.alerts?.start();
     if (auth != null) {
       _colour = CompanyColour(
         auth: auth,
@@ -165,7 +184,7 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
     final auth = this.auth;
     if (auth == null) return child!;
     return ListenableBuilder(
-      listenable: auth,
+      listenable: Listenable.merge([auth, ?widget.alerts]),
       builder: (context, _) => Stack(
         children: [
           // Hidden, and closed to a keyboard as well as to touch.
@@ -177,6 +196,8 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
             ),
           ),
           if (auth.relocked) UnlockScreen(auth: auth),
+          // An alert was tapped in the open app: the check runs by itself.
+          if (widget.alerts?.checking ?? false) const CheckingPanel(),
         ],
       ),
     );
@@ -223,6 +244,7 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
               auth: auth,
               look: _look,
               config: widget.config,
+              alerts: widget.alerts,
               onOpened: _colour?.opened,
               api: widget.onboardingApi,
               hrApi: widget.hrApi,
@@ -272,6 +294,7 @@ class AuthGate extends StatefulWidget {
     required this.auth,
     required this.config,
     required this.look,
+    this.alerts,
     this.onOpened,
     this.api,
     this.hrApi,
@@ -286,6 +309,7 @@ class AuthGate extends StatefulWidget {
   final AuthController auth;
   final AppConfig config;
   final LookController look;
+  final AlertsController? alerts;
 
   /// Called once the opening circles have finished their movement.
   final VoidCallback? onOpened;
@@ -330,6 +354,7 @@ class _AuthGateState extends State<AuthGate> {
         onPlayed: () {
           setState(() => _played = true);
           widget.onOpened?.call();
+          widget.alerts?.openingPlayed();
         },
       );
     }
@@ -346,6 +371,7 @@ class _AuthGateState extends State<AuthGate> {
       user: user,
       look: widget.look,
       config: widget.config,
+      alerts: widget.alerts,
       api: widget.api,
       hrApi: widget.hrApi,
       detailsApi: widget.detailsApi,
