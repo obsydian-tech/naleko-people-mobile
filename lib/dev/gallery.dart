@@ -109,6 +109,12 @@ class _SlowLock implements DeviceLock {
   bool get isOn => true;
 
   @override
+  bool get readsFaces => false;
+
+  @override
+  Future<FaceSet> faceSet() async => const FaceSet.unreadable();
+
+  @override
   Future<bool> unlock({String? reason, bool carryOnAway = true}) async {
     await Future<void>.delayed(const Duration(milliseconds: 1100));
     return true;

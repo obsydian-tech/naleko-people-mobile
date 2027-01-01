@@ -6,10 +6,19 @@ import 'install_mark.dart';
 /// What is kept between app starts: only the person's sign-in name and the
 /// long-lived refresh token. The short-lived tokens stay in memory.
 class SavedSession {
-  const SavedSession({required this.username, required this.refreshToken});
+  const SavedSession({
+    required this.username,
+    required this.refreshToken,
+    this.faces,
+  });
 
   final String username;
   final String refreshToken;
+
+  /// The phone's face set when the person signed in with their password
+  /// (NH-559). Null on a phone that cannot tell, and on sessions kept before
+  /// this existed.
+  final String? faces;
 }
 
 /// The company's colour as last read from the server, with the company it
@@ -60,6 +69,7 @@ class SecureSessionStore implements SessionStore {
 
   static const _userKey = 'naleko.session.username';
   static const _tokenKey = 'naleko.session.refresh';
+  static const _facesKey = 'naleko.session.faces';
   static const _colourKey = 'naleko.company.colour';
   static const _colourTenantKey = 'naleko.company.tenant';
 
@@ -75,19 +85,26 @@ class SecureSessionStore implements SessionStore {
     final user = await _storage.read(key: _userKey);
     final token = await _storage.read(key: _tokenKey);
     if (user == null || token == null) return null;
-    return SavedSession(username: user, refreshToken: token);
+    final faces = await _storage.read(key: _facesKey);
+    return SavedSession(username: user, refreshToken: token, faces: faces);
   }
 
   @override
   Future<void> write(SavedSession session) async {
+    // The baseline goes first and comes back last, so a new token never sits
+    // beside an older baseline (NH-559).
+    await _storage.delete(key: _facesKey);
     await _storage.write(key: _userKey, value: session.username);
     await _storage.write(key: _tokenKey, value: session.refreshToken);
+    final faces = session.faces;
+    if (faces != null) await _storage.write(key: _facesKey, value: faces);
   }
 
   @override
   Future<void> clear() async {
     await _storage.delete(key: _userKey);
     await _storage.delete(key: _tokenKey);
+    await _storage.delete(key: _facesKey);
     await clearColour();
   }
 

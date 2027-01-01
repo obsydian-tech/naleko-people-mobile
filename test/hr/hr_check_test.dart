@@ -24,6 +24,12 @@ class _OffLock implements DeviceLock {
   bool get isOn => false;
 
   @override
+  bool get readsFaces => false;
+
+  @override
+  Future<FaceSet> faceSet() async => const FaceSet.unreadable();
+
+  @override
   Future<bool> unlock({String? reason, bool carryOnAway = true}) async => true;
 
   @override
