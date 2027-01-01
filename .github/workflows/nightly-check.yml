@@ -1,0 +1,58 @@
+name: Nightly check
+
+# Every night, 04:00 in South Africa. Signs in to the test system with a test
+# login, the way the phone app does, and lists its documents. Red means the
+# phone app could not sign in or read: GitHub emails the people who watch
+# this repository and the GitHub phone app pushes it. (NH-534)
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+# Plain `bash` runs with -e -o pipefail, so `| tee` cannot hide a failure.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sign-in:
+    name: Sign in and list documents
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - name: Sign in and read the documents
+        env:
+          NIGHTLY_EMAIL: ${{ secrets.NIGHTLY_EMAIL }}
+          NIGHTLY_PASSWORD: ${{ secrets.NIGHTLY_PASSWORD }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          COGNITO_REGION: ${{ vars.COGNITO_REGION }}
+          COGNITO_USER_POOL_ID: ${{ vars.COGNITO_USER_POOL_ID }}
+          COGNITO_CLIENT_ID: ${{ vars.COGNITO_CLIENT_ID }}
+        run: dart run tool/nightly_check.dart | tee -a "$GITHUB_STEP_SUMMARY"
+
+  tester-feedback:
+    name: Read TestFlight feedback and crashes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ask Apple for the last day
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 tool/read_testflight_feedback.py | tee -a "$GITHUB_STEP_SUMMARY"

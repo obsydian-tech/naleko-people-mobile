@@ -35,7 +35,8 @@ file in its own pull request and saying why.
 ## What CI builds
 - `Checks` job: analyze, test, web build, Android test file. Required on every pull request.
 - iPhone build: on `main` after a merge and on a pull request, and only when `ios/`, `pubspec.*` or the checks file changed. It is not a required check (NH-529).
-- TestFlight: by hand, from `main`, at most once a day.
+- TestFlight: by hand, or by itself once a day at 05:00 (South Africa) when the app files changed and the side-by-side check is written down (`docs/BUILD-CHECK.md`). At most once a day either way.
+- Nightly check: 04:00, signs in with `NIGHTLY_EMAIL` / `NIGHTLY_PASSWORD` and lists the documents (`tool/nightly_check.dart`); also counts new TestFlight crash reports.
 
 ## Branches
 - `main` is protected: pull request, the `Analyze, test, web and Android` check must pass, no force-push, no deletion.

@@ -2,9 +2,15 @@ name: TestFlight
 
 on:
   workflow_dispatch:
+  # Once a day, 05:00 in South Africa. It uploads only when the app files
+  # changed, no upload started in the last 20 hours, and the side-by-side
+  # check for these exact files is written down (docs/BUILD-CHECK.md).
+  schedule:
+    - cron: '0 3 * * *'
 
 permissions:
   contents: read
+  actions: read
 
 concurrency: testflight
 
@@ -19,9 +25,26 @@ env:
   TALENT_FLOW_API_BASE_URL: ${{ vars.TALENT_FLOW_API_BASE_URL }}
 
 jobs:
+  gate:
+    name: Is an upload allowed today?
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.decide.outputs.go }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: decide
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tool/build_gate.py
+
   setup:
     name: Check the Apple setup
-    if: github.ref == 'refs/heads/main'
+    needs: gate
+    if: github.ref == 'refs/heads/main' && needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -35,9 +58,9 @@ jobs:
         run: python3 tool/check_apple_setup.py
 
   upload:
-    needs: setup
+    needs: [gate, setup]
     name: Build the iPhone app and upload it
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && needs.gate.outputs.go == 'true'
     runs-on: macos-26
     timeout-minutes: 45
     steps:

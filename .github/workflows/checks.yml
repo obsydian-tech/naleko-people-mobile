@@ -36,6 +36,9 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
+      - name: Upload gate rules
+        run: python3 -m unittest test_build_gate
+        working-directory: tool
       - run: flutter test
       - run: flutter build web --no-web-resources-cdn $DEFINES
       - run: flutter build apk --debug $DEFINES
