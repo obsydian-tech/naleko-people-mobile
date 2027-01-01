@@ -6,6 +6,7 @@ import 'package:people_mobile/auth/session_store.dart';
 import 'package:people_mobile/api/api_client.dart';
 import 'package:people_mobile/batsi/batsi_api.dart';
 import 'package:people_mobile/batsi/batsi_models.dart';
+import 'package:people_mobile/batsi/batsi_words.dart';
 import 'package:people_mobile/config/app_config.dart';
 import 'package:people_mobile/device/lock.dart';
 import 'package:people_mobile/device/privacy_cover.dart';
@@ -581,6 +582,21 @@ void main() {
         find.text('Ask your administrator to switch it on.'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('review R-2 the question cards', () {
+    testWidgets('are full width and in body size', (t) async {
+      await app.start(t);
+      await app.openBatsi(t);
+      final card = find.ancestor(
+        of: find.text(batsiAskDocuments),
+        matching: find.byType(AppCard),
+      );
+      final screen = t.getSize(find.byType(Scaffold).first).width;
+      expect(t.getSize(card.first).width, greaterThan(screen - 60));
+      final style = t.widget<Text>(find.text(batsiAskDocuments)).style!;
+      expect(style.fontSize, AppText.body(t.element(card.first)).fontSize);
     });
   });
 

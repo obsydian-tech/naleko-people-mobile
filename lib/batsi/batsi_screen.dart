@@ -331,7 +331,12 @@ class _Empty extends StatelessWidget {
                 child: Pressable(
                   onTap: disabled ? null : () => onAsk(q),
                   radius: 18,
-                  child: AppCard(child: Text(q, style: AppText.small(context))),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: AppCard(
+                      child: Text(q, style: AppText.body(context)),
+                    ),
+                  ),
                 ),
               ),
           ],
