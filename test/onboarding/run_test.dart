@@ -609,7 +609,7 @@ void main() {
   });
 
   group('one document on its own (S-4)', () {
-    testWidgets('signed out between the link and the file: no file', (
+    testWidgets('one document alone: signed out between the link and the file, no file', (
       tester,
     ) async {
       server.bankOwed = false;
