@@ -63,6 +63,10 @@ class _EmployeeHomeState extends State<EmployeeHome>
   int _asked = 0;
   bool _opening = false;
   late bool _paused = widget.paused;
+  bool _bankChange = false;
+
+  /// What an open Documents panel draws from; it follows every reload.
+  final _panel = ValueNotifier<MyOnboarding?>(null);
 
   @override
   void initState() {
@@ -78,6 +82,7 @@ class _EmployeeHomeState extends State<EmployeeHome>
   void dispose() {
     if (widget.refresh?.run == _load) widget.refresh?.run = null;
     WidgetsBinding.instance.removeObserver(this);
+    _panel.dispose();
     super.dispose();
   }
 
@@ -109,8 +114,18 @@ class _EmployeeHomeState extends State<EmployeeHome>
     setState(() {
       _loading = false;
       _mine = mine == null ? _mine : _withSent(mine);
-      _failed = failed;
+      // A refresh with no answer keeps what was on screen.
+      _failed = _mine == null ? failed : null;
     });
+    _panel.value = _mine;
+    if (mine != null) _askBankChange(ask);
+  }
+
+  /// The bank change row comes when it comes; Home never waits for it.
+  Future<void> _askBankChange(int ask) async {
+    final waiting = await widget.api.bankChangeWaiting();
+    if (!mounted || ask != _asked || waiting == _bankChange) return;
+    setState(() => _bankChange = waiting);
   }
 
   Map<String, int> get _sent => _justSent[widget.auth] ??= {};
@@ -205,9 +220,16 @@ class _EmployeeHomeState extends State<EmployeeHome>
     }
     final failed = _failed;
     if (failed != null) {
-      return _Message(
-        failed is Refused ? failed.words : onboardingWords.offline,
-        onRetry: failed is Refused ? null : _load,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          _Message(
+            failed is Refused ? failed.words : onboardingWords.offline,
+            onRetry: failed is Refused ? null : _load,
+          ),
+          _tiles(),
+        ],
       );
     }
     final mine = _mine!;
@@ -215,9 +237,11 @@ class _EmployeeHomeState extends State<EmployeeHome>
     if (_paused) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
         children: [
           const _Message(null),
           if (mine.id == IdState.withHr || mine.id == IdState.accepted) content,
+          _tiles(),
         ],
       );
     }
@@ -233,10 +257,10 @@ class _EmployeeHomeState extends State<EmployeeHome>
             of: mine.required.of,
             title: requiredWords(mine.required.done, mine.required.of),
             detail: onboardingWords.beforeFirstDay,
-            onTap: () => _documents(mine),
+            onTap: _documents,
           ),
-        _tiles(mine),
-        if (mine.bankChangeWaiting)
+        _tiles(),
+        if (_bankChange)
           AppList(
             children: [
               AppListItem(
@@ -256,7 +280,7 @@ class _EmployeeHomeState extends State<EmployeeHome>
 
   /// Everyday jobs, one tap from Home. A tile whose screen is not built yet
   /// says so.
-  Widget _tiles(MyOnboarding mine) {
+  Widget _tiles() {
     Widget soon(IconData icon, String label) => IconTile(
       icon: icon,
       label: label,
@@ -271,7 +295,7 @@ class _EmployeeHomeState extends State<EmployeeHome>
             key: const Key('tile-documents'),
             icon: AppIcons.fileText,
             label: appWords.documents,
-            onTap: () => _documents(mine),
+            onTap: _documents,
           ),
         ),
         Expanded(child: soon(AppIcons.landmark, appWords.bank)),
@@ -288,19 +312,29 @@ class _EmployeeHomeState extends State<EmployeeHome>
   }
 
   /// The Documents panel. The ID can be photographed from here; the other
-  /// three have no sending on the phone yet.
-  Future<void> _documents(MyOnboarding mine) => showAppSheet<void>(
+  /// three have no sending on the phone yet. It follows every reload, so what
+  /// HR decided while it was open shows, and an ID already with HR cannot be
+  /// sent again. While the company is paused nothing can be sent.
+  Future<void> _documents() => showAppSheet<void>(
     context,
-    builder: (_) => DocumentsPanel(
-      documents: mine.documents,
-      onAdd: (sheet, d) {
-        if (d.type != 'NATIONAL_ID') {
-          showComingSoon(sheet, DocumentsPanel.nameOf(d.type));
-          return;
-        }
-        Navigator.of(sheet).pop();
-        _takePhoto();
-      },
+    builder: (_) => ValueListenableBuilder<MyOnboarding?>(
+      valueListenable: _panel,
+      builder: (context, mine, _) => DocumentsPanel(
+        documents: mine?.documents,
+        canAdd: !_paused,
+        onRetry: () {
+          Navigator.of(context).pop();
+          _load();
+        },
+        onAdd: (sheet, d) {
+          if (d.type != 'NATIONAL_ID') {
+            showComingSoon(sheet, DocumentsPanel.nameOf(d.type));
+            return;
+          }
+          Navigator.of(sheet).pop();
+          _takePhoto();
+        },
+      ),
     ),
   );
 

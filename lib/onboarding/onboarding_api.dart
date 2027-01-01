@@ -82,7 +82,6 @@ class MyOnboarding {
     this.reason,
     this.othersOwed = false,
     this.documents = const [],
-    this.bankChangeWaiting = false,
   });
 
   final Notice notice;
@@ -106,9 +105,6 @@ class MyOnboarding {
   /// The four documents, in the server's order.
   final List<MyDocument> documents;
 
-  /// A bank change the person sent is still with HR.
-  final bool bankChangeWaiting;
-
   /// How many of the required documents are in, and how many are required.
   ({int done, int of}) get required => (
     done: documents.where((d) => d.required && d.isIn).length,
@@ -123,7 +119,6 @@ class MyOnboarding {
     due: due,
     reason: reason,
     othersOwed: othersOwed,
-    bankChangeWaiting: bankChangeWaiting,
     documents: [
       for (final d in documents)
         if (d.type == 'NATIONAL_ID' && id == IdState.withHr)
@@ -186,7 +181,6 @@ class OnboardingApi {
       due: me['documentsDue'] as String?,
       reason: _reason(list),
       documents: [for (final d in list) _document(d as Map)],
-      bankChangeWaiting: await _bankChangeWaiting(),
       othersOwed: list.any(
         (d) =>
             d['type'] != 'NATIONAL_ID' &&
@@ -197,8 +191,9 @@ class OnboardingApi {
   }
 
   /// Whether a bank change the person sent is still with HR. A route that
-  /// does not answer, or a person with no record there, means no row.
-  Future<bool> _bankChangeWaiting() async {
+  /// does not answer, or a person with no record there, means no row. Home
+  /// does not wait for this: the row comes when it comes.
+  Future<bool> bankChangeWaiting() async {
     try {
       final answer = await client.getJson('/v1/me/requests').timeout(timeout);
       return (answer['requests'] as List? ?? const []).any(
@@ -225,15 +220,21 @@ class OnboardingApi {
       type: '${d['type']}',
       required: d['required'] == true,
       state: state,
-      reason: back ? _plain(newest['reason']) : null,
-      returnedBy: back ? _plain(newest['returnedBy']) : null,
+      reason: back ? _words(newest['reason']) : null,
+      returnedBy: back ? _name(newest['returnedBy']) : null,
     );
   }
 
-  /// Words only: a name that is an email address is never shown.
-  static String? _plain(Object? v) {
+  /// HR's own words, as written.
+  static String? _words(Object? v) {
     final t = v is String ? v.trim() : '';
-    return t.isEmpty || t.contains('@') ? null : t;
+    return t.isEmpty ? null : t;
+  }
+
+  /// HR's name: one that is an email address is never shown.
+  static String? _name(Object? v) {
+    final t = _words(v);
+    return t == null || t.contains('@') ? null : t;
   }
 
   Future<void> accept(String version) async {

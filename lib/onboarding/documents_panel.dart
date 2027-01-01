@@ -8,13 +8,23 @@ import 'words.dart';
 /// approved prototype draws them. The same panel opens from Home and from Me.
 ///
 /// Only a document the person still has to send, or that HR sent back, can be
-/// tapped. [onAdd] is given the type; null means there is nothing behind it
-/// yet and the row says so.
+/// tapped, and only when [canAdd] (not while the company is paused). [onAdd]
+/// is given the document; null means there is nothing behind it yet and the
+/// row says so. With no answer yet ([documents] null) it says so and offers
+/// another try.
 class DocumentsPanel extends StatelessWidget {
-  const DocumentsPanel({super.key, required this.documents, this.onAdd});
+  const DocumentsPanel({
+    super.key,
+    required this.documents,
+    this.canAdd = true,
+    this.onAdd,
+    this.onRetry,
+  });
 
-  final List<MyDocument> documents;
+  final List<MyDocument>? documents;
+  final bool canAdd;
   final void Function(BuildContext context, MyDocument document)? onAdd;
+  final VoidCallback? onRetry;
 
   static String nameOf(String type) => switch (type) {
     'NATIONAL_ID' => onboardingWords.idShort,
@@ -44,28 +54,37 @@ class DocumentsPanel extends StatelessWidget {
             style: AppText.title(context).copyWith(fontSize: 22),
           ),
         ),
-        AppList(
-          children: [
-            for (final d in documents)
-              AppListItem(
-                key: Key('doc-${d.type}'),
-                icon: _icon(d.type),
-                title: nameOf(d.type),
-                subtitle: _line(d),
-                trailing: switch (d.state) {
-                  DocState.withHr => StatusChip(onboardingWords.withHr),
-                  DocState.accepted => StatusChip(
-                    onboardingWords.accepted,
-                    icon: AppIcons.check,
-                    color: c.accentInk,
-                  ),
-                  DocState.notUploaded => StatusChip(onboardingWords.add),
-                  DocState.sentBack => StatusChip(onboardingWords.sentBack),
-                },
-                onTap: d.isIn ? null : () => _add(context, d),
-              ),
-          ],
-        ),
+        if (documents == null) ...[
+          Text(onboardingWords.offline, style: AppText.body(context)),
+          if (onRetry != null)
+            BigButton(
+              label: onboardingWords.tryAgain,
+              style: BigButtonStyle.quiet,
+              onPressed: onRetry,
+            ),
+        ] else
+          AppList(
+            children: [
+              for (final d in documents!)
+                AppListItem(
+                  key: Key('doc-${d.type}'),
+                  icon: _icon(d.type),
+                  title: nameOf(d.type),
+                  subtitle: _line(d),
+                  trailing: switch (d.state) {
+                    DocState.withHr => StatusChip(onboardingWords.withHr),
+                    DocState.accepted => StatusChip(
+                      onboardingWords.accepted,
+                      icon: AppIcons.check,
+                      color: c.ok,
+                    ),
+                    DocState.notUploaded => StatusChip(onboardingWords.add),
+                    DocState.sentBack => StatusChip(onboardingWords.sentBack),
+                  },
+                  onTap: d.isIn || !canAdd ? null : () => _add(context, d),
+                ),
+            ],
+          ),
       ],
     );
   }
