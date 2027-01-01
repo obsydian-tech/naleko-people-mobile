@@ -14,7 +14,7 @@ import 'search_runner.dart';
 
 /// The Help tab, as the prototype draws it: "How can we help?", a search box,
 /// the company's suggested answers, your questions, "Something private", and
-/// "Ask HR a question" pinned at the bottom.
+/// "Ask HR a question" after the list.
 class HelpTab extends StatefulWidget {
   const HelpTab({
     super.key,
@@ -198,7 +198,6 @@ class _HelpTabState extends State<HelpTab> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final typing = _box.text.trim().isNotEmpty;
-    final bottom = MediaQuery.paddingOf(context).bottom;
     final content = widget.page([
       SearchBox(
         label: helpWords.search,
@@ -210,28 +209,14 @@ class _HelpTabState extends State<HelpTab> with WidgetsBindingObserver {
         onSubmitted: _search.submit,
       ),
       ...(typing ? _results() : _home()),
-      // Room under the list for the button that stands over it.
-      const SizedBox(height: 70),
+      BigButton(
+        label: helpWords.askQuestion,
+        icon: AppIcons.send,
+        onPressed: () => _ask(),
+      ),
     ], _store.loadHome);
     // Question titles and statuses are not left in the phone's list of open
     // apps.
-    return PrivacyCover(
-      child: Stack(
-        children: [
-          Positioned.fill(child: content),
-          Positioned(
-            left: 18,
-            right: 18,
-            // Over the iPhone's floating bar; just above Android's normal one.
-            bottom: bottom + (context.isCupertinoLook ? 92 : 16),
-            child: BigButton(
-              label: helpWords.askQuestion,
-              icon: AppIcons.send,
-              onPressed: () => _ask(),
-            ),
-          ),
-        ],
-      ),
-    );
+    return PrivacyCover(child: content);
   }
 }

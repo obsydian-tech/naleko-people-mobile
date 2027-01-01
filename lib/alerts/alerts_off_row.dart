@@ -20,16 +20,19 @@ class AlertsOffRow extends StatelessWidget {
       listenable: alerts,
       builder: (context, _) {
         if (!alerts.showOffRow) return const SizedBox.shrink();
-        return AppList(
-          children: [
-            AppListItem(
-              key: const Key('alerts-off'),
-              icon: AppIcons.bell,
-              title: alertsWords.off,
-              subtitle: alertsWords.turnOn,
-              onTap: alerts.openSettings,
-            ),
-          ],
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: AppList(
+            children: [
+              AppListItem(
+                key: const Key('alerts-off'),
+                icon: AppIcons.bell,
+                title: alertsWords.off,
+                subtitle: alertsWords.turnOn,
+                onTap: alerts.openSettings,
+              ),
+            ],
+          ),
         );
       },
     );

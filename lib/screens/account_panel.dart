@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
@@ -17,7 +18,11 @@ class AccountPanel extends StatefulWidget {
     required this.user,
     required this.look,
     this.alerts,
+    required this.company,
   });
+
+  /// The company's name, under the person's; the email until it is read.
+  final ValueListenable<String?> company;
 
   final AuthController auth;
   final SignedInUser user;
@@ -51,10 +56,13 @@ class _AccountPanelState extends State<AccountPanel>
                   children: [
                     if (user.fullName.isNotEmpty)
                       Text(user.fullName, style: AppText.strong(context)),
-                    Text(
-                      user.email,
-                      key: const Key('home-email'),
-                      style: AppText.small(context),
+                    ValueListenableBuilder(
+                      valueListenable: widget.company,
+                      builder: (context, company, _) => Text(
+                        company ?? user.email,
+                        key: const Key('home-email'),
+                        style: AppText.small(context),
+                      ),
                     ),
                   ],
                 ),
@@ -87,8 +95,8 @@ class LookAndSignOut extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 14,
     children: [
+      // Brings its own space below, so a hidden row leaves no gap.
       AlertsOffRow(alerts: alerts),
       ValueListenableBuilder(
         valueListenable: look,
@@ -102,6 +110,7 @@ class LookAndSignOut extends StatelessWidget {
           onChanged: look.choose,
         ),
       ),
+      const SizedBox(height: 14),
       BigButton(
         key: const Key('sign-out'),
         label: appWords.signOut,

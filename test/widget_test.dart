@@ -173,6 +173,46 @@ void main() {
     expect(find.text('test@example.com'), findsNothing);
   });
 
+  testWidgets('Account shows the company under the name', (tester) async {
+    final g = FakeGateway(
+      fakeIdToken(
+        groups: ['employee'],
+        expires: expires,
+        firstName: 'Zodwa',
+        lastName: 'Ngcobo',
+      ),
+    );
+    final auth = AuthController(
+      gateway: g,
+      store: MemorySessionStore(),
+      lock: const NoLock(),
+    );
+    await tester.pumpWidget(
+      NalekoPeopleApp(
+        config: _config,
+        auth: auth,
+        camera: FakePhotos(),
+        onboardingApi:
+            (FakeServer()
+                  ..consented = true
+                  ..idState = 'ACCEPTED')
+                .api,
+        httpClient: MockClient(
+          (request) async => request.url.path == '/v1/company'
+              ? http.Response('{"name":"Kestrel Freight"}', 200)
+              : http.Response('{}', 404),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await auth.signIn('test@example.com', 'pw');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('account')));
+    await tester.pumpAndSettle();
+    expect(find.text('Kestrel Freight'), findsOneWidget);
+    expect(find.text('test@example.com'), findsNothing);
+  });
+
   testWidgets('a wrong password shows the web words', (tester) async {
     final (_, g) = await start(tester);
     g.signInFails = SignInProblem.wrong;

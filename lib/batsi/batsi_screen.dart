@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +19,7 @@ Future<void> openBatsi(
   required String firstName,
   required String fullName,
   String initials = '',
+  ValueListenable<String?>? company,
 }) => Navigator.of(context).push<void>(
   MaterialPageRoute<void>(
     builder: (_) => BatsiScreen(
@@ -25,6 +27,7 @@ Future<void> openBatsi(
       firstName: firstName,
       fullName: fullName,
       initials: initials,
+      company: company,
     ),
   ),
 );
@@ -37,7 +40,11 @@ class BatsiScreen extends StatefulWidget {
     required this.firstName,
     required this.fullName,
     this.initials = '',
+    this.company,
   });
+
+  /// The company's name, for the drawer's foot. Null until it is read.
+  final ValueListenable<String?>? company;
 
   final BatsiHolder holder;
   final String firstName;
@@ -102,6 +109,7 @@ class _BatsiScreenState extends State<BatsiScreen> {
           chat: _chat,
           fullName: widget.fullName,
           initials: widget.initials,
+          company: widget.company,
           onPick: (head) {
             Navigator.of(context).pop();
             _follow = true;
@@ -230,8 +238,9 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+    padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
     child: Row(
+      spacing: 8,
       children: [
         RoundButton(
           icon: AppIcons.chevronLeft,
@@ -249,11 +258,11 @@ class _TopBar extends StatelessWidget {
             child: Text(
               batsiWords.title,
               textAlign: TextAlign.center,
-              style: AppText.heading(context),
+              style: AppText.body(context)
+                  .copyWith(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
         ),
-        const SizedBox(width: 44),
         RoundButton(
           icon: AppIcons.write,
           label: batsiWords.newChat,
@@ -308,15 +317,15 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) => SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: box.maxHeight - 42),
+        constraints: BoxConstraints(minHeight: box.maxHeight - 24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const BrandMark(size: 0.7),
-            const SizedBox(height: 18),
+            const BrandMark(),
+            const SizedBox(height: 14),
             Semantics(
               header: true,
               child: Text(
@@ -324,10 +333,9 @@ class _Empty extends StatelessWidget {
                 style: AppText.title(context),
               ),
             ),
-            const SizedBox(height: 24),
             for (final q in cards)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(top: 14),
                 child: Pressable(
                   onTap: disabled ? null : () => onAsk(q),
                   radius: 18,
@@ -504,6 +512,7 @@ class _Composer extends StatelessWidget {
 class _Drawer extends StatefulWidget {
   const _Drawer({
     this.initials = '',
+    this.company,
     required this.chat,
     required this.fullName,
     required this.onPick,
@@ -513,6 +522,7 @@ class _Drawer extends StatefulWidget {
   final BatsiController chat;
   final String fullName;
   final String initials;
+  final ValueListenable<String?>? company;
   final ValueChanged<ChatHead> onPick;
   final VoidCallback onNew;
 
@@ -655,18 +665,31 @@ class _DrawerState extends State<_Drawer> {
                   ),
           ),
           if (widget.fullName.isNotEmpty)
+            // As the prototype's last row: 16 from the sides, 10 above and
+            // below, a 44 picture, the company under the name.
             Padding(
-              padding: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Row(
-                spacing: 12,
+                spacing: 14,
                 children: [
                   if (widget.initials.isNotEmpty)
-                    ExcludeSemantics(child: Avatar(widget.initials, size: 40)),
+                    ExcludeSemantics(child: Avatar(widget.initials)),
                   Expanded(
-                    child: Text(
-                      widget.fullName,
-                      style: AppText.body(context)
-                          .copyWith(fontWeight: FontWeight.w700),
+                    child: ValueListenableBuilder(
+                      valueListenable:
+                          widget.company ?? const AlwaysStoppedAnimation(null),
+                      builder: (context, company, _) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.fullName,
+                            style: AppText.body(context)
+                                .copyWith(fontWeight: FontWeight.w600),
+                          ),
+                          if (company != null)
+                            Text(company, style: AppText.small(context)),
+                        ],
+                      ),
                     ),
                   ),
                 ],

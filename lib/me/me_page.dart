@@ -87,7 +87,7 @@ class _MePageState extends State<MePage> with WidgetsBindingObserver {
         final job = page?.details.jobTitle;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 20,
+          spacing: 14,
           children: [
             Column(
               spacing: 8,

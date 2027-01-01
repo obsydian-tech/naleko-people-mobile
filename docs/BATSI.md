@@ -58,8 +58,6 @@ screen is covered in the app switcher, and no read starts while the app is locke
 
 ## Not done here, and why
 
-- **The drawer's foot shows the person's name only.** The company's name has no
-  read yet.
 - **"Is {name} ready to start on {day}?"** has no source yet, so the card does not
   show (the controller takes a `starter` when NH-545 step B gives one).
 - **Opened from a person's record** (`BatsiController.looking`) is ready, but no
