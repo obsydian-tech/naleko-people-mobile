@@ -47,7 +47,6 @@ jobs:
 
   changes:
     name: Did iPhone files change?
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -58,7 +57,9 @@ jobs:
           fetch-depth: 0
       - id: diff
         env:
-          BEFORE: ${{ github.event.before }}
+          # A push compares with what was there before; a pull request with
+          # the branch it goes into (NH-529, D-529.10).
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- ios pubspec.yaml pubspec.lock .github/workflows/checks.yml 2>/dev/null; then
             echo "ios=false" >> "$GITHUB_OUTPUT"
@@ -69,7 +70,9 @@ jobs:
   iphone:
     name: iPhone build (unsigned)
     needs: changes
-    if: github.ref == 'refs/heads/main' && needs.changes.outputs.ios == 'true'
+    # On main after a merge, and on a pull request that changes iPhone files.
+    # Not a required check: the repository's rules name the required ones.
+    if: (github.ref == 'refs/heads/main' || github.event_name == 'pull_request') && needs.changes.outputs.ios == 'true'
     runs-on: macos-26
     timeout-minutes: 30
     steps:

@@ -61,6 +61,18 @@ class ApiClient {
     return _decode(response);
   }
 
+  Future<Map<String, dynamic>> putJson(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final response = await _http.put(
+      _uri(path),
+      headers: await _headers(),
+      body: jsonEncode(body),
+    );
+    return _decode(response);
+  }
+
   /// A change, with extra headers such as an `Idempotency-Key`.
   Future<Map<String, dynamic>> patchJson(
     String path,

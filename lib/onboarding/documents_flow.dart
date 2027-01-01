@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
+import '../alerts/protected_work.dart';
 import '../auth/auth_controller.dart';
 import '../device/camera.dart';
 import '../device/files.dart';
@@ -30,6 +31,7 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     this.viewfinder,
     this.files,
     this.paused = false,
+    this.work,
   }) {
     WidgetsBinding.instance.addObserver(this);
   }
@@ -41,6 +43,9 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
   /// Only tests set these: the live camera and the phone's Files.
   final Viewfinder? viewfinder;
   final FileChooser? files;
+
+  /// What an alert tap must wait for: the whole "Take photo" flow.
+  final ProtectedWork? work;
 
   MyOnboarding? mine;
   Exception? failed;
@@ -124,9 +129,60 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// The tap's own read (NH-529): a fresh answer, or null when it failed. The
+  /// screen takes the same answer. Not the ordinary refresh, which keeps old
+  /// data when a read fails and drops the first of two reads.
+  Future<MyOnboarding?> readNow() async {
+    final ask = ++_asked;
+    MyOnboarding? answer;
+    Exception? error;
+    try {
+      answer = await api.load();
+    } on Paused {
+      nowPaused();
+      loading = false;
+      notifyListeners();
+      return null;
+    } on Exception catch (e) {
+      error = e;
+    } catch (_) {
+      error = const NotReached();
+    }
+    if (_dead) return null;
+    if (answer != null) {
+      // Kept even when an ordinary refresh began after this read: the tap
+      // opens on its own answer, and a later refresh simply replaces it.
+      final fresh = _withSent(answer);
+      loading = false;
+      mine = fresh;
+      failed = null;
+      notifyListeners();
+      return fresh;
+    }
+    // A failed read ends the spinner with the usual message, as the first load
+    // would have; a screen that already has an answer keeps it.
+    if (ask == _asked || mine == null) {
+      loading = false;
+      failed = mine == null ? error : null;
+      notifyListeners();
+    }
+    return null;
+  }
+
+  /// HR's reason, while the ID is sent back: shown on the camera, including
+  /// from "Retake".
+  String? get _reason {
+    final m = mine;
+    return m != null && m.id == IdState.sentBack ? m.reason : null;
+  }
+
+  /// Something here is open that a tapped alert must not close.
+  bool get isOpening => _opening;
+
   Future<ChosenFile?> _camera(BuildContext context) => openCamera(
     context,
     title: onboardingWords.idCard,
+    reason: _reason,
     viewfinder: viewfinder ?? PhoneViewfinder(files: camera),
     photos: camera,
     files: files ?? PhoneFiles(),
@@ -141,10 +197,11 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
   /// camera, then the check and the sending. [context] is the screen it was
   /// started from; if that screen is gone by the time a step ends, the flow
   /// stops there.
-  Future<void> takePhoto(BuildContext context) async {
-    final start = mine;
+  Future<void> takePhoto(BuildContext context, {MyOnboarding? from}) async {
+    final start = from ?? mine;
     if (_opening || start == null) return;
     _opening = true;
+    final hold = work?.hold();
     try {
       if (!start.consented) {
         final accepted = await _push<bool>(
@@ -188,6 +245,7 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
       if (!_dead) await load();
     } finally {
       _opening = false;
+      hold?.release();
     }
   }
 

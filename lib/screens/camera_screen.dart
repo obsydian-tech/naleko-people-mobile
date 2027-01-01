@@ -17,6 +17,7 @@ Future<ChosenFile?> openCamera(
   required Viewfinder viewfinder,
   required Camera photos,
   required FileChooser files,
+  String? reason,
 }) {
   return Navigator.of(context, rootNavigator: true).push<ChosenFile>(
     MaterialPageRoute(
@@ -26,6 +27,7 @@ Future<ChosenFile?> openCamera(
         viewfinder: viewfinder,
         photos: photos,
         files: files,
+        reason: reason,
       ),
     ),
   );
@@ -42,9 +44,13 @@ class CameraScreen extends StatefulWidget {
     required this.viewfinder,
     required this.photos,
     required this.files,
+    this.reason,
   });
 
   final String title;
+
+  /// HR's reason for asking for a new photo, when this is one.
+  final String? reason;
   final Viewfinder viewfinder;
 
   /// The phone's photo library.
@@ -207,6 +213,7 @@ class _CameraScreenState extends State<CameraScreen>
         child: Scaffold(
           body: CameraLayout(
             title: widget.title,
+            reason: widget.reason,
             hint: words,
             chooseLabel: 'Choose a file',
             shutterLabel: 'Take photo',

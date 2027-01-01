@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
+import '../alerts/protected_work.dart';
 import '../auth/auth_controller.dart';
 import '../device/privacy_cover.dart';
 import '../onboarding/onboarding_api.dart';
@@ -12,10 +13,13 @@ import 'reveal_controller.dart';
 
 /// Everything a panel needs to know about the signed-in person.
 class MeScope {
-  const MeScope({required this.auth, required this.holder});
+  const MeScope({required this.auth, required this.holder, this.work});
 
   final AuthController auth;
   final MyDetailsHolder holder;
+
+  /// What a tapped alert waits for: a details form with changes in it.
+  final ProtectedWork? work;
 }
 
 Widget _heading(BuildContext context, String text) =>
@@ -376,6 +380,7 @@ class _PhoneAddressPanelState extends State<_PhoneAddressPanel>
   late bool _closed;
   late bool _paused;
   bool _saving = false;
+  Hold? _hold;
   String? _problem;
   String? _phoneError;
   String? _addressError;
@@ -387,8 +392,9 @@ class _PhoneAddressPanelState extends State<_PhoneAddressPanel>
     _version = d.version;
     _openPhone = d.phone ?? '';
     _openAddress = d.address ?? '';
-    _phone = TextEditingController(text: _openPhone);
-    _address = TextEditingController(text: _openAddress);
+    _phone = TextEditingController(text: _openPhone)..addListener(_syncHold);
+    _address = TextEditingController(text: _openAddress)
+      ..addListener(_syncHold);
     final h = widget.scope.holder;
     _closed = d.closed || h.closedFound;
     _paused = (widget.scope.auth.user?.companyPaused ?? false) || h.pausedFound;
@@ -396,9 +402,26 @@ class _PhoneAddressPanelState extends State<_PhoneAddressPanel>
 
   @override
   void dispose() {
+    _hold?.release();
+    _hold = null;
     _phone.dispose();
     _address.dispose();
     super.dispose();
+  }
+
+  /// A field that differs from what was saved, or a save on its way, is not
+  /// closed by a tapped alert (NH-529, 5.4).
+  void _syncHold() {
+    final changed =
+        _phone.text.trim() != _openPhone.trim() ||
+        _address.text.trim() != _openAddress.trim();
+    final need = _saving || changed;
+    if (need && _hold == null) {
+      _hold = widget.scope.work?.hold();
+    } else if (!need && _hold != null) {
+      _hold!.release();
+      _hold = null;
+    }
   }
 
   bool get _canSave => !_closed && !_paused;
@@ -419,6 +442,7 @@ class _PhoneAddressPanelState extends State<_PhoneAddressPanel>
       _problem = _phoneError = _addressError = null;
     });
     widget.busy.value = true;
+    _syncHold();
     final holder = widget.scope.holder;
     Object? failure;
     MyDetails? saved;
@@ -477,6 +501,7 @@ class _PhoneAddressPanelState extends State<_PhoneAddressPanel>
       _saving = false;
       _problem = problem;
     });
+    _syncHold();
   }
 
   /// The record already holds what was typed (a lost answer, tried again).

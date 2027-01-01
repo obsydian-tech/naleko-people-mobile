@@ -29,9 +29,14 @@ class CameraLayout extends StatelessWidget {
     required this.onShoot,
     this.preview,
     this.action,
+    this.reason,
   });
 
   final String title;
+
+  /// HR's own words for why a new photo is needed, above the hint: two lines
+  /// at most, then "…" (NH-529). Null: no line.
+  final String? reason;
 
   /// "Fit all four corners".
   final String hint;
@@ -103,6 +108,15 @@ class CameraLayout extends StatelessWidget {
                       child: Column(
                         spacing: 18,
                         children: [
+                          if (reason != null && reason!.isNotEmpty)
+                            Text(
+                              reason!,
+                              key: const Key('camera-reason'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: words,
+                            ),
                           Semantics(
                             liveRegion: true,
                             child: Text(

@@ -7,10 +7,56 @@ import 'welcome_layout.dart';
 
 /// The sign-in screen for a kept session (NH-523), as in the approved
 /// prototype: "Welcome", one unlock button low down and "Use password".
-class UnlockScreen extends StatelessWidget {
+class UnlockScreen extends StatefulWidget {
   const UnlockScreen({super.key, required this.auth});
 
   final AuthController auth;
+
+  @override
+  State<UnlockScreen> createState() => _UnlockScreenState();
+}
+
+class _UnlockScreenState extends State<UnlockScreen>
+    with WidgetsBindingObserver {
+  AuthController get auth => widget.auth;
+
+  /// The alert tap the check was started for, so it starts once per tap.
+  Object? _startedFor;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    auth.addListener(_maybeStart);
+    _maybeStart();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _maybeStart();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    auth.removeListener(_maybeStart);
+    super.dispose();
+  }
+
+  /// A tapped alert is waiting: the check starts by itself (NH-529, 5.3).
+  void _maybeStart() {
+    if (!auth.alertWaits || auth.checking) return;
+    // Only once the app is in front: the phone may refuse a prompt before,
+    // and a refusal would sign the person out.
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life != null && life != AppLifecycleState.resumed) return;
+    final mark = auth.waitingAlertId ?? 'tap';
+    if (_startedFor == mark) return;
+    _startedFor = mark;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !auth.checking) auth.unlock();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +86,7 @@ class UnlockScreen extends StatelessWidget {
               ],
             ),
           ),
-          if (auth.checking) _Checking(icon: icon),
+          if (auth.checking) CheckingPanel(icon: icon),
         ],
       ),
     );
@@ -48,10 +94,11 @@ class UnlockScreen extends StatelessWidget {
 }
 
 /// The panel shown while the phone checks. It goes when the phone answers.
-class _Checking extends StatelessWidget {
-  const _Checking({required this.icon});
+/// Also over the open app when a tapped alert asks for face or fingerprint.
+class CheckingPanel extends StatelessWidget {
+  const CheckingPanel({super.key, this.icon});
 
-  final IconData icon;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -72,7 +119,14 @@ class _Checking extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: 18,
               children: [
-                Icon(icon, size: 64, color: context.colors.accentInk),
+                Icon(
+                  icon ??
+                      (context.isCupertinoLook
+                          ? AppIcons.scanFace
+                          : AppIcons.fingerprint),
+                  size: 64,
+                  color: context.colors.accentInk,
+                ),
                 Semantics(
                   liveRegion: true,
                   child: Text(

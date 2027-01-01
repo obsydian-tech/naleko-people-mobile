@@ -18,6 +18,7 @@ class EmployeeHome extends StatefulWidget {
     this.openMe,
     this.openBank,
     this.refresh,
+    this.onIdWithHr,
   });
 
   final DocumentsFlow flow;
@@ -31,16 +32,37 @@ class EmployeeHome extends StatefulWidget {
   /// Where pulling the page down finds this Home's reload.
   final HomeRefresh? refresh;
 
+  /// The first time the ID shows as with HR (the alerts question comes then).
+  final bool Function()? onIdWithHr;
+
   @override
   State<EmployeeHome> createState() => _EmployeeHomeState();
 }
 
 class _EmployeeHomeState extends State<EmployeeHome> {
   DocumentsFlow get _flow => widget.flow;
+  bool _told = false;
+
+  bool _queued = false;
+
+  void _watch() {
+    if (_told || _queued || _flow.loading) return;
+    if (_flow.mine?.id != IdState.withHr) return;
+    _queued = true;
+    // After this frame: nothing is asked in the middle of drawing. While a
+    // screen is still on top (the photo check shows "With HR." before "Done")
+    // nothing is asked and it is tried again at the next change, so the
+    // question comes once the person is back on Home.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _queued = false;
+      if (mounted && (widget.onIdWithHr?.call() ?? true)) _told = true;
+    });
+  }
 
   @override
   void initState() {
     super.initState();
+    _flow.addListener(_watch);
     // A photo left by an app that was closed in the middle goes now.
     _flow.camera.sweep();
     widget.refresh?.run = _flow.load;
@@ -49,6 +71,7 @@ class _EmployeeHomeState extends State<EmployeeHome> {
 
   @override
   void dispose() {
+    _flow.removeListener(_watch);
     if (widget.refresh?.run == _flow.load) widget.refresh?.run = null;
     super.dispose();
   }

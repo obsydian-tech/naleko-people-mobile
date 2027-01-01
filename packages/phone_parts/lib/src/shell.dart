@@ -12,11 +12,23 @@ class ShellTab {
   final Widget Function(BuildContext context, ValueChanged<int> open) builder;
 }
 
+/// Lets something outside the shell choose a tab (an alert that opens Home, or
+/// later the Help tab).
+class ShellController {
+  ValueChanged<int>? _open;
+
+  /// Goes to the tab at [index]; nothing happens before the shell is built.
+  void open(int index) => _open?.call(index);
+}
+
 /// The frame every signed-in screen sits in: the screen, and the bottom tabs.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.tabs});
+  const AppShell({super.key, required this.tabs, this.controller});
 
   final List<ShellTab> tabs;
+
+  /// Only set by a screen that must choose a tab from outside.
+  final ShellController? controller;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -26,6 +38,27 @@ class _AppShellState extends State<AppShell> {
   int _index = 0;
 
   void _open(int i) => setState(() => _index = i);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller?._open = _open;
+  }
+
+  @override
+  void didUpdateWidget(AppShell old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      if (old.controller?._open == _open) old.controller?._open = null;
+      widget.controller?._open = _open;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.controller?._open == _open) widget.controller?._open = null;
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

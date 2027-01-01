@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -43,6 +44,7 @@ class FakeServer {
   bool storageFails = false;
 
   final calls = <String>[];
+  final holdNext = <Completer<void>?>[];
   Map<String, dynamic>? linkAsked;
   Uint8List? stored;
   Map<String, String>? storedHeaders;
@@ -72,6 +74,10 @@ class FakeServer {
   Future<http.Response> _answer(http.Request request) async {
     final path = request.url.path;
     calls.add('${request.method} $path');
+    if (path == '/v1/me/documents' && holdNext.isNotEmpty) {
+      final h = holdNext.removeAt(0);
+      if (h != null) await h.future;
+    }
     if (offline) throw http.ClientException('offline');
     final fail = fails[path];
     if (fail != null) return _json(fail.$1, {'error': fail.$2});

@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
-/// Every part on a real phone, for test builds only. Opened from "Phone test";
-/// it goes when that block goes. All names and words here are made up.
+/// Every part, for developers: `flutter run -t lib/dev/gallery.dart`. The app
+/// no longer opens it (the phone test block went with NH-529). All names and
+/// words here are made up.
 class PartsGallery extends StatelessWidget {
   const PartsGallery({super.key});
 
