@@ -1,7 +1,7 @@
 # Install the Naleko People test app
 
 This is a test app for the test system. It is not in the App Store or Google Play.
-Today the only tester is Iggie, on an iPhone.
+Today there is one tester, on an iPhone.
 
 ## iPhone (TestFlight)
 
