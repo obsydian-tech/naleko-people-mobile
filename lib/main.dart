@@ -17,6 +17,9 @@ import 'device/camera.dart';
 import 'device/files.dart';
 import 'device/viewfinder.dart';
 import 'device/lock.dart';
+
+import 'package:http/http.dart' as http;
+
 import 'device/links.dart';
 import 'help/help_api.dart';
 import 'me/my_details.dart';
@@ -49,9 +52,8 @@ void main() {
           : AlertsController(
               auth: auth,
               phone: ApplePhone(),
-              apiFor: (token) => PhonesApi(
-                ApiClient(config: config, tokenProvider: token),
-              ),
+              apiFor: (token) =>
+                  PhonesApi(ApiClient(config: config, tokenProvider: token)),
             ),
     ),
   );
@@ -74,6 +76,7 @@ class NalekoPeopleApp extends StatefulWidget {
     this.look,
     this.companyColour,
     this.alerts,
+    this.httpClient,
   });
 
   final AppConfig config;
@@ -104,6 +107,10 @@ class NalekoPeopleApp extends StatefulWidget {
   final Viewfinder? viewfinder;
   final FileChooser? files;
 
+  /// Only tests set this: the one connection every call of the signed-in app
+  /// uses, so a test can see every call that leaves the phone.
+  final http.Client? httpClient;
+
   static const name = 'Naleko People';
 
   @override
@@ -116,6 +123,9 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
   late final _look = widget.look ?? LookController();
   final _routes = _Routes();
   var _wasSignedIn = false;
+
+  /// Who, which company and which rights the open app is for.
+  String? _identity;
   CompanyColour? _colour;
 
   AuthController? get auth => widget.auth;
@@ -136,7 +146,11 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
         fetch:
             widget.companyColour ??
             fetchCompanyColour(
-              ApiClient(config: widget.config, tokenProvider: auth.idToken),
+              ApiClient(
+                config: widget.config,
+                tokenProvider: auth.idToken,
+                httpClient: widget.httpClient,
+              ),
             ),
       );
     }
@@ -153,7 +167,16 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
   /// However the session ends, no screen opened inside it stays on top.
   void _onAuth() {
     final signedIn = auth!.status == AuthStatus.signedIn;
-    if (_wasSignedIn && !signedIn) {
+    final identity = signedIn ? auth!.user?.identity : null;
+    // Another person, company or set of rights while the app is open: every
+    // screen and panel above Home closes, and Home starts afresh (NH-554).
+    final changed =
+        signedIn &&
+        _identity != null &&
+        identity != null &&
+        identity != _identity;
+    _identity = identity;
+    if ((_wasSignedIn && !signedIn) || changed) {
       // Removed, not popped: a closing animation would show them for a moment.
       for (final route in _routes.above.reversed.toList()) {
         _navigator.currentState?.removeRoute(route);
@@ -254,6 +277,7 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
               camera: widget.camera,
               viewfinder: widget.viewfinder,
               files: widget.files,
+              httpClient: widget.httpClient,
             ),
     );
   }
@@ -304,6 +328,7 @@ class AuthGate extends StatefulWidget {
     this.camera,
     this.viewfinder,
     this.files,
+    this.httpClient,
   });
 
   final AuthController auth;
@@ -321,6 +346,7 @@ class AuthGate extends StatefulWidget {
   final Camera? camera;
   final Viewfinder? viewfinder;
   final FileChooser? files;
+  final http.Client? httpClient;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -366,7 +392,8 @@ class _AuthGateState extends State<AuthGate> {
     }
     final user = widget.auth.user!;
     return HomeScreen(
-      key: ValueKey(('home', user.email)),
+      // The person, the company and every right: any change starts afresh.
+      key: ValueKey(('home', user.identity)),
       auth: widget.auth,
       user: user,
       look: widget.look,
@@ -380,6 +407,7 @@ class _AuthGateState extends State<AuthGate> {
       camera: widget.camera,
       viewfinder: widget.viewfinder,
       files: widget.files,
+      httpClient: widget.httpClient,
     );
   }
 }

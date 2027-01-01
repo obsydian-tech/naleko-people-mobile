@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
@@ -20,6 +21,7 @@ import '../device/links.dart';
 import '../help/compose_screen.dart';
 import '../help/help_api.dart';
 import '../help/help_scope.dart';
+import '../help/help_store.dart';
 import '../help/help_tab.dart';
 import '../hr/hr_documents_api.dart';
 import '../hr/hr_home.dart';
@@ -28,6 +30,10 @@ import '../onboarding/documents_flow.dart';
 import '../onboarding/employee_home.dart';
 import '../onboarding/onboarding_api.dart';
 import '../look.dart';
+import '../manager/needs_controller.dart';
+import '../manager/needs_item.dart';
+import '../manager/needs_reads.dart';
+import '../manager/needs_view.dart';
 import '../me/details_holder.dart';
 import '../me/me_page.dart';
 import '../me/my_details.dart';
@@ -39,12 +45,11 @@ class HomeRefresh {
   Future<void> Function()? run;
 }
 
-/// One document client per sign-in, made once and not on every redraw.
-final _documentApis = Expando<HrDocumentsApi>();
-final _refreshes = Expando<HomeRefresh>();
-
-/// The signed-in frame, one per role: an employee gets Home, Me and Help; HR
-/// gets Home, Search, Batsi and Me. A tab with nothing behind it yet says so.
+/// The signed-in frame, one per set of rights (NH-554): HR gets Home, Search,
+/// Batsi and Me; everyone else gets Home and Me, and Help when they are an
+/// employee or a manager and the company has opened it. A tab with nothing
+/// behind it yet says so. Tabs are chosen and opened by their id, never by
+/// their place.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -61,6 +66,7 @@ class HomeScreen extends StatefulWidget {
     this.helpApi,
     this.links,
     this.alerts,
+    this.httpClient,
   });
 
   final AuthController auth;
@@ -83,11 +89,16 @@ class HomeScreen extends StatefulWidget {
   final HelpApi? helpApi;
   final LinkOpener? links;
 
+  /// Only tests set this: the one connection every call of this screen uses.
+  final http.Client? httpClient;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
+class _HomeScreenState extends State<HomeScreen>
+    with WidgetsBindingObserver
+    implements AlertScreens {
   AuthController get auth => widget.auth;
   SignedInUser get user => widget.user;
   AppConfig get config => widget.config;
@@ -96,11 +107,23 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
   /// The last answer for Me and Bank: one per sign-in, kept here because the
   /// shell throws a tab away on every switch. Emptied on sign-out.
   late final MyDetailsHolder _holder = MyDetailsHolder(
-    widget.detailsApi ??
-        MyDetailsApi(
-          client: ApiClient(config: config, tokenProvider: auth.idToken),
-        ),
+    widget.detailsApi ?? MyDetailsApi(client: _client(config)),
   );
+
+  /// Every call of this screen begins for the person, company and rights it
+  /// was drawn for. If any of them changes first, the call stops before it
+  /// leaves the phone (NH-554, A-23).
+  ApiClient _client(AppConfig forConfig) => ApiClient(
+    config: forConfig,
+    tokenProvider: () => auth.idTokenFor(user.identity),
+    httpClient: widget.httpClient,
+  );
+
+  /// Still the same person, company and rights that this screen was made for.
+  bool _stillMine() =>
+      mounted &&
+      auth.status == AuthStatus.signedIn &&
+      auth.user?.identity == user.identity;
 
   MeScope get _scope =>
       MeScope(auth: auth, holder: _holder, work: widget.alerts?.work);
@@ -110,13 +133,10 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
 
   /// The employee's documents: one per sign-in, so the panel that opens from
   /// Home and the one that opens from Me are the same.
-  late final DocumentsFlow _flow = DocumentsFlow(
+  DocumentsFlow? _flowMade;
+  DocumentsFlow get _flow => _flowMade ??= DocumentsFlow(
     auth: auth,
-    api:
-        widget.api ??
-        OnboardingApi(
-          client: ApiClient(config: config, tokenProvider: auth.idToken),
-        ),
+    api: widget.api ?? OnboardingApi(client: _client(config)),
     camera: widget.camera ?? PhoneCamera(),
     viewfinder: widget.viewfinder,
     files: widget.files,
@@ -124,11 +144,34 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
     work: widget.alerts?.work,
   );
 
+  /// What pulling down Home runs; one per sign-in, never shared with the next.
+  final _refresh = HomeRefresh();
+
+  /// HR's document client, made once and not on every redraw.
+  late final HrDocumentsApi? _hrDocuments = config.documentApiBaseUrl.isEmpty
+      ? null
+      : HrDocumentsApi(client: _client(config.forDocuments));
+
+  /// The list on a manager's, an admin's or an approver's Home.
+  late final NeedsController? _needs = user.rights.hasNeedsList
+      ? NeedsController(
+          reads: NeedsReads(
+            main: _client(config),
+            recruitment: config.hasRecruitmentAddress
+                ? _client(config.forRecruitment)
+                : null,
+          ),
+          rights: user.rights,
+          stillMine: _stillMine,
+        )
+      : null;
+
   @override
   void initState() {
     super.initState();
     auth.addListener(_authChanged);
     widget.alerts?.attach(this);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   // ------------------------------------------------- what an alert can open
@@ -137,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
   void goHome() {
     if (!mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
-    _shell.open(0);
+    _shell.open('home');
   }
 
   @override
@@ -183,9 +226,9 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
   @override
   void refreshHome() {
     if (!mounted) return;
-    if (user.role == AppRole.hr) {
+    if (user.rights.isHr) {
       _hrHandle.reload?.call();
-    } else if (!_flow.isOpening) {
+    } else if (user.rights.isEmployee && !_flow.isOpening) {
       _flow.load();
     }
   }
@@ -200,34 +243,48 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
     return true;
   }
 
+  /// Signed out, or another person, company or set of rights: nothing kept
+  /// stays, at once, not when the screen is thrown away a moment later
+  /// (NH-554, A-19). A pause alone is not a change.
   void _authChanged() {
-    if (auth.status != AuthStatus.signedIn) _holder.clear();
+    if (auth.status != AuthStatus.signedIn ||
+        auth.user?.identity != user.identity) {
+      _dropKept();
+    }
+  }
+
+  void _dropKept() {
+    _holder.clear();
+    _flowMade?.forget();
+    _needs?.forget();
+  }
+
+  /// The app is back in front: the waiting list is read again (A-17).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _stillMine()) _needs?.load();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.alerts?.detach(this);
     auth.removeListener(_authChanged);
     _holder.dispose();
-    if (user.role != AppRole.hr) _flow.dispose();
+    _flowMade?.dispose();
+    _needs?.dispose();
     super.dispose();
   }
 
-  /// HR's document routes on their own server address; null when the build
-  /// was given none.
-  HrDocumentsApi? _documentsApi() => config.documentApiBaseUrl.isEmpty
-      ? null
-      : _documentApis[auth] ??= HrDocumentsApi(
-          client: ApiClient(
-            config: config.forDocuments,
-            tokenProvider: auth.idToken,
-          ),
-        );
+  /// A button on the waiting list. The screens behind them are other cards
+  /// (NH-544, NH-546, NH-549): until one is built, today's words.
+  void _openNeed(NeedItem item) => showAppToast(context, comingSoon);
 
   @override
   Widget build(BuildContext context) {
-    final hr = user.role == AppRole.hr;
-    final refresh = _refreshes[auth] ??= HomeRefresh();
+    final rights = user.rights;
+    final hr = rights.isHr;
+    final refresh = _refresh;
     void account() => showAppSheet<void>(
       context,
       builder: (_) => AccountPanel(
@@ -237,6 +294,8 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
         alerts: widget.alerts,
       ),
     );
+    // The round initials button belongs to an employee's pages only.
+    final initials = !hr && rights.isEmployee ? user.initials : null;
     AppPage page({
       String? title,
       bool mark = false,
@@ -246,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
       onRefresh: onRefresh,
       title: title,
       mark: mark,
-      initials: hr ? null : user.initials,
+      initials: initials,
       accountLabel: appWords.account,
       onAccount: account,
       children: children,
@@ -255,15 +314,22 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
         ? appWords.home
         : '${appWords.hi} ${user.firstName}';
     final me = ShellTab(
+      id: _meId,
       tab: AppTab(label: appWords.me, icon: AppIcons.user),
       builder: (context, _) => page(
         children: [
           if (hr) ...[
             _Who(user),
             const _NotYet(),
-          ] else
-            MePage(auth: auth, user: user, holder: _holder, documents: _flow),
-          if (hr) LookAndSignOut(auth: auth, look: look, alerts: widget.alerts),
+            LookAndSignOut(auth: auth, look: look, alerts: widget.alerts),
+          ] else if (rights.isEmployee)
+            MePage(auth: auth, user: user, holder: _holder, documents: _flow)
+          else ...[
+            // A manager or an admin with no employee record: who they are,
+            // the look, Sign out. No details, pay, bank or alerts test.
+            _Who(user),
+            LookAndSignOut(auth: auth, look: look),
+          ],
         ],
       ),
     );
@@ -272,25 +338,28 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
         controller: _shell,
         tabs: [
           ShellTab(
+            id: _homeId,
             tab: AppTab(label: appWords.home, icon: AppIcons.house),
             builder: (_, _) => HrHome(
               // A new person starts afresh.
-              key: ValueKey(user.email),
+              key: ValueKey(user.identity),
               auth: auth,
               work: widget.alerts?.work,
               handle: _hrHandle,
               onFirstList: () => _askAboutAlerts(),
-              api: widget.hrApi ?? _documentsApi(),
+              api: widget.hrApi ?? _hrDocuments,
               page: (title, children) =>
                   page(title: title, mark: true, children: children),
             ),
           ),
           ShellTab(
+            id: 'search',
             tab: AppTab(label: appWords.search, icon: AppIcons.search),
             builder: (_, _) =>
                 page(title: appWords.search, children: const [_NotYet()]),
           ),
           ShellTab(
+            id: 'batsi',
             tab: AppTab(label: appWords.batsi, icon: AppIcons.sparkles),
             builder: (_, _) =>
                 page(title: appWords.batsi, children: const [_NotYet()]),
@@ -300,76 +369,116 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
       );
     }
     final links = widget.links ?? const PhoneLinks();
-    return HelpScope(
-      // A new person starts afresh.
-      key: ValueKey(('help', user.email)),
-      api:
-          widget.helpApi ??
-          HelpApi(
-            client: ApiClient(config: config, tokenProvider: auth.idToken),
-          ),
-      builder: (context, help) {
-        // Help is there unless the company has said it is closed.
-        final helpOpen = help.open != false;
-        const helpPlace = 2;
-        return AppShell(
-          controller: _shell,
-          tabs: [
-            ShellTab(
-              tab: AppTab(label: appWords.home, icon: AppIcons.house),
-              builder: (context, open) {
-                void ask() => openCompose(
-                  context,
-                  store: help,
-                  links: links,
-                  afterSend: () => open(helpPlace),
-                );
-                return page(
-                  title: greeting,
-                  mark: true,
-                  onRefresh: () async {
-                    // Pulling down also asks whether Help is open (at most
-                    // once a minute after a "closed").
-                    help.checkOpen();
-                    await refresh.run?.call();
-                  },
-                  children: [
-                    HelpDoor(
-                      ask: helpOpen ? ask : null,
-                      child: EmployeeHome(
-                        // A new person starts afresh.
-                        key: ValueKey(user.email),
-                        flow: _flow,
-                        openMe: () => open(1),
-                        openBank: () => showBankPanel(context, _scope),
-                        refresh: refresh,
-                        onIdWithHr: _askAboutAlerts,
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            me,
-            if (helpOpen)
-              ShellTab(
-                tab: AppTab(label: appWords.help, icon: AppIcons.messageCircle),
-                builder: (context, _) => HelpTab(
-                  store: help,
-                  links: links,
-                  page: (children, onRefresh) => page(
-                    title: appWords.helpTitle,
-                    onRefresh: onRefresh,
+    final needs = _needs;
+    // Only someone an employee or a manager may ask HR; an admin alone makes
+    // no help call at all (R-4).
+    final wantsHelp = rights.isEmployee || rights.isManager;
+    // An admin with nothing else: the one line "Company settings are on the
+    // web." under "Nothing needs you".
+    final adminOnly =
+        rights.isAdmin &&
+        !rights.isEmployee &&
+        !rights.isManager &&
+        !rights.canApproveOffers;
+
+    Widget frame(HelpStore? help) {
+      // Help is there unless the company has said it is closed.
+      final helpOpen = help != null && help.open != false;
+      return AppShell(
+        controller: _shell,
+        tabs: [
+          ShellTab(
+            id: _homeId,
+            tab: AppTab(label: appWords.home, icon: AppIcons.house),
+            builder: (context, open) {
+              if (!rights.isEmployee) {
+                // No employee Home: the waiting list is the whole Home.
+                return NeedsView(
+                  // A new person starts afresh.
+                  key: ValueKey(('needs', user.identity)),
+                  controller: needs!,
+                  onItem: _openNeed,
+                  adminOnly: adminOnly,
+                  page: (title, children) => page(
+                    title: title,
+                    mark: true,
                     children: children,
+                    onRefresh: needs.load,
                   ),
+                );
+              }
+              void ask() => openCompose(
+                context,
+                store: help!,
+                links: links,
+                afterSend: () => open(_helpId),
+              );
+              return page(
+                title: greeting,
+                mark: true,
+                onRefresh: () async {
+                  // Pulling down also asks whether Help is open (at most
+                  // once a minute after a "closed"), and reads both parts
+                  // of an employee who also has a list.
+                  help!.checkOpen();
+                  await Future.wait([?refresh.run?.call(), ?needs?.load()]);
+                },
+                children: [
+                  HelpDoor(
+                    ask: helpOpen ? ask : null,
+                    child: EmployeeHome(
+                      // A new person starts afresh.
+                      key: ValueKey(user.identity),
+                      flow: _flow,
+                      openMe: () => open(_meId),
+                      openBank: () => showBankPanel(context, _scope),
+                      refresh: refresh,
+                      onIdWithHr: _askAboutAlerts,
+                    ),
+                  ),
+                  if (needs != null)
+                    NeedsSection(
+                      key: ValueKey(('needs', user.identity)),
+                      controller: needs,
+                      onItem: _openNeed,
+                      adminOnly: false,
+                    ),
+                ],
+              );
+            },
+          ),
+          me,
+          if (helpOpen)
+            ShellTab(
+              id: _helpId,
+              tab: AppTab(label: appWords.help, icon: AppIcons.messageCircle),
+              builder: (context, _) => HelpTab(
+                store: help,
+                links: links,
+                page: (children, onRefresh) => page(
+                  title: appWords.helpTitle,
+                  onRefresh: onRefresh,
+                  children: children,
                 ),
               ),
-          ],
-        );
-      },
+            ),
+        ],
+      );
+    }
+
+    if (!wantsHelp) return frame(null);
+    return HelpScope(
+      // A new person starts afresh.
+      key: ValueKey(('help', user.identity)),
+      api: widget.helpApi ?? HelpApi(client: _client(config)),
+      builder: (context, help) => frame(help),
     );
   }
 }
+
+const _homeId = 'home';
+const _meId = 'me';
+const _helpId = 'help';
 
 /// Top of Me: the person, centred.
 class _Who extends StatelessWidget {

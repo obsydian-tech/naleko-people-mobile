@@ -16,6 +16,7 @@ env:
   COGNITO_USER_POOL_ID: ${{ vars.COGNITO_USER_POOL_ID }}
   COGNITO_CLIENT_ID: ${{ vars.COGNITO_CLIENT_ID }}
   DOCUMENT_API_BASE_URL: ${{ vars.DOCUMENT_API_BASE_URL }}
+  TALENT_FLOW_API_BASE_URL: ${{ vars.TALENT_FLOW_API_BASE_URL }}
 
 jobs:
   setup:
@@ -58,6 +59,9 @@ jobs:
           # Only HR's phone needs this one, so a missing value warns and does not stop the build.
           if [ -z "$DOCUMENT_API_BASE_URL" ]; then echo "::warning::Repository variable DOCUMENT_API_BASE_URL is not set. HR cannot open documents in this build."; fi
           defines+=("--dart-define=DOCUMENT_API_BASE_URL=$DOCUMENT_API_BASE_URL")
+          # Only managers and admins need this one, so a missing value warns and does not stop the build.
+          if [ -z "$TALENT_FLOW_API_BASE_URL" ]; then echo "::warning::Repository variable TALENT_FLOW_API_BASE_URL is not set. Managers cannot see interview feedback or offers in this build."; fi
+          defines+=("--dart-define=TALENT_FLOW_API_BASE_URL=$TALENT_FLOW_API_BASE_URL")
           flutter build ios --release --no-codesign --build-number "$BUILD_NUMBER" "${defines[@]}"
       - name: Archive
         env:

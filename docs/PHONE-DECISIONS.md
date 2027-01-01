@@ -10,7 +10,7 @@ Newest at the bottom. Iggie can change any of them.
 | 2026-12-31 | NH-522 | New words: "You were signed out. Sign in again." (session ran out); button "Sign in"; "Sign out"; fields "Email", "Password". | Short, plain. |
 | 2026-12-31 | NH-522 | Forgot password is out of NH-522. | Keeps the card medium; a later card can add it. |
 | 2026-12-31 | NH-522 | A person in two companies, or in none, is refused with "This account can't use Naleko People yet. Ask your HR team." | The server leaves tenant_id out for them; no way to choose yet. |
-| 2026-12-31 | NH-522 | admin-only and manager logins are refused for now. | Only HR staff and employees have a home in milestone 1. |
+| 2026-12-31 | NH-522 | admin-only and manager logins are refused for now. Replaced on 2027-01-01 by NH-554 (below). | Only HR staff and employees had a home in milestone 1. |
 | 2026-12-31 | NH-522 | Both network failure codes the library gives (NetworkError, Unknown error) show the no-connection words. | The library names every network failure one of the two. |
 | 2026-12-31 | NH-521 | First Home words: "Nothing to do now", button "Ask HR". Corrected by NH-537: the prototype says "You're all set for today", and the app now does too. | The first version was wrongly logged as prototype wording. |
 | 2026-12-31 | NH-521 | Tab names stop growing at 1.3 times text size so three tabs always fit; all other text follows the phone's size. | Tabs overflowed at the largest size in a test. |
@@ -88,3 +88,11 @@ Newest at the bottom. Iggie can change any of them.
 | 2027-01-01 | NH-529 |  | Two checks for one tap would be a fault. |
 | 2027-01-01 | NH-529 |  | A phone with no face or fingerprint set up is never stuck. |
 | 2027-01-01 | NH-529 |  | Nothing unsent is thrown away. |
+| 2027-01-01 | NH-554 | Managers and admins can sign in. Tabs: manager Home, Me, Help (Search comes in step B); admin alone Home, Me; HR with any other role keeps HR's four. | D-554.2, D-554.3. The web's rights, exact group names. |
+| 2027-01-01 | NH-554 | A manager, an admin or someone who may approve offers sees a list of what waits for them on Home: feedback owed, candidates waiting for their decision, offers to approve, employees' change requests. An employee with an extra role keeps their own Home first, the list under it. | D-554.5. The web gives these rights. |
+| 2027-01-01 | NH-554 | Home never says "Nothing needs you" while anything could not be read. It says "Some things could not be loaded." with Try again. | D-554.6. Phone rule from NH-545. |
+| 2027-01-01 | NH-554 | New words: "Waiting for your decision.", the button "Decide" (the web's word) and "Company settings are on the web." under "Nothing needs you" for an admin alone. The buttons say "This is coming soon." until their screens are built. | D-554.9, D-554.10. Rule 7a; Iggie can change them. |
+| 2027-01-01 | NH-554 | No "My details", pay, bank or alerts test for a person who is not an employee. | D-554.4. The web has none either. |
+| 2027-01-01 | NH-554 | A change of person, company or any right starts the app afresh on Home. A pause alone does not. A call begun before the change is never sent. | D-554.7, D-554.11. |
+| 2027-01-01 | NH-554 | The recruitment server's address (`TALENT_FLOW_API_BASE_URL`) is optional and https only. Without it a manager's list says some things could not be loaded. | Same variable NH-545 needs. Owed by Iggie. |
+| 2027-01-01 | NH-554 | `AppRole` stays only for the phone alerts (HR's or the employee's), drawn from the rights; nothing else asks it. | Keeps the alert tests as they are. |

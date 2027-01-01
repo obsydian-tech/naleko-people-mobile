@@ -20,6 +20,16 @@ class SignOutCopy {
   final AuthTokens tokens;
 }
 
+/// A call that began for one sign-in was about to leave the phone under
+/// another: the person, the company or a right changed, or the person went
+/// (NH-554, A-23). It is never sent.
+class SignInChanged implements Exception {
+  const SignInChanged();
+
+  @override
+  String toString() => 'SignInChanged';
+}
+
 /// Who is signed in, and the one place that renews the session.
 class AuthController extends ChangeNotifier {
   AuthController({
@@ -314,6 +324,21 @@ class AuthController extends ChangeNotifier {
     return renewed?.idToken;
   }
 
+  /// The ID token for a call that began for the sign-in named [identity]
+  /// ([SignedInUser.identity]). If that is no longer the sign-in, now or once
+  /// a renewal has finished, nothing is given and the call stops with
+  /// [SignInChanged] before any request is made. Giving "no token" instead
+  /// would let the request go out without one.
+  Future<String?> idTokenFor(String identity) async {
+    if (_user?.identity != identity) throw const SignInChanged();
+    final epoch = _epoch;
+    final token = await idToken();
+    if (_epoch != epoch || _user?.identity != identity) {
+      throw const SignInChanged();
+    }
+    return token;
+  }
+
   Future<AuthTokens?> _renew(AuthTokens old, int epoch) async {
     try {
       final fresh = await gateway.refresh(old.username, old.refreshToken);
@@ -339,8 +364,8 @@ class AuthController extends ChangeNotifier {
       return;
     }
     // The server names one company in the token. No company (none, or more
-    // than one) or no home for this role yet: refuse, keep nothing.
-    if (user.tenantId == null || user.role == null) {
+    // than one) or no role at all: refuse, keep nothing.
+    if (user.tenantId == null || !user.rights.hasRole) {
       await _end(SignInProblem.noAccess);
       return;
     }

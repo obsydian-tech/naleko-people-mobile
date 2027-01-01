@@ -4,21 +4,26 @@ import 'motion.dart';
 import 'tab_bar.dart';
 import 'theme.dart';
 
-/// One tab and the screen it opens. [open] goes to another tab by its place.
+/// One tab and the screen it opens. [id] names the tab for good: a tab is
+/// chosen and opened by it, never by its place, because tabs come and go
+/// (Help closing, Search arriving). [open] goes to another tab by its id.
 class ShellTab {
-  const ShellTab({required this.tab, required this.builder});
+  const ShellTab({required this.id, required this.tab, required this.builder});
 
+  final String id;
   final AppTab tab;
-  final Widget Function(BuildContext context, ValueChanged<int> open) builder;
+  final Widget Function(BuildContext context, ValueChanged<String> open)
+  builder;
 }
 
 /// Lets something outside the shell choose a tab (an alert that opens Home, or
 /// later the Help tab).
 class ShellController {
-  ValueChanged<int>? _open;
+  ValueChanged<String>? _open;
 
-  /// Goes to the tab at [index]; nothing happens before the shell is built.
-  void open(int index) => _open?.call(index);
+  /// Goes to the tab with this [id]; nothing happens before the shell is built
+  /// or when no such tab is there.
+  void open(String id) => _open?.call(id);
 }
 
 /// The frame every signed-in screen sits in: the screen, and the bottom tabs.
@@ -35,9 +40,18 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  int _index = 0;
+  /// The chosen tab, kept by its id. When it has gone the first one shows.
+  String? _id;
 
-  void _open(int i) => setState(() => _index = i);
+  int get _index {
+    final at = widget.tabs.indexWhere((t) => t.id == _id);
+    return at < 0 ? 0 : at;
+  }
+
+  void _open(String id) {
+    if (widget.tabs.every((t) => t.id != id)) return;
+    setState(() => _id = id);
+  }
 
   @override
   void initState() {
@@ -64,7 +78,8 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     // A tab that has gone (Help, when the company has not opened it) sends
     // the person to the first one.
-    if (_index >= widget.tabs.length) _index = 0;
+    final index = _index;
+    if (_id != null && widget.tabs[index].id != _id) _id = null;
     final cupertino = context.isCupertinoLook;
     final body = AnimatedSwitcher(
       duration: Motion.of(context, const Duration(milliseconds: 250)),
@@ -76,14 +91,14 @@ class _AppShellState extends State<AppShell> {
         ),
       ),
       child: KeyedSubtree(
-        key: ValueKey(_index),
-        child: widget.tabs[_index].builder(context, _open),
+        key: ValueKey(widget.tabs[index].id),
+        child: widget.tabs[index].builder(context, _open),
       ),
     );
     final bar = AppTabBar(
       tabs: [for (final t in widget.tabs) t.tab],
-      index: _index,
-      onChanged: _open,
+      index: index,
+      onChanged: (i) => _open(widget.tabs[i].id),
     );
     return Scaffold(
       backgroundColor: context.colors.background,

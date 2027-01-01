@@ -1,6 +1,10 @@
 import 'dart:convert';
 
-/// Which home a signed-in person lands on.
+import 'rights.dart';
+
+/// The one line the phone alerts need (HR's or the employee's), taken from
+/// [Rights] and nothing else. Everything that decides what is drawn or called
+/// uses [Rights] itself (NH-554).
 enum AppRole { employee, hr }
 
 /// Why a token could not be turned into a person for this app.
@@ -79,13 +83,20 @@ class SignedInUser {
   final bool companyPaused;
   final DateTime expiresAt;
 
-  /// The home this person gets, or null when this app has none for them yet
-  /// (only HR staff and employees do in milestone 1).
-  AppRole? get role {
-    if (groups.contains('hr_staff')) return AppRole.hr;
-    if (groups.contains('employee')) return AppRole.employee;
-    return null;
-  }
+  /// What this person may do, from the groups in the token.
+  Rights get rights => Rights.fromGroups(groups);
+
+  /// Who and what this sign-in is for: the person, the company and every right
+  /// (NH-554, A-19). A pause is not part of it.
+  String get identity => '$email|${tenantId ?? ''}|${rights.key}';
+
+  /// HR's or the employee's line for the phone alerts; null for anyone else.
+  /// HR wins when the roles are mixed (R-3).
+  AppRole? get role => rights.isHr
+      ? AppRole.hr
+      : rights.isEmployee
+      ? AppRole.employee
+      : null;
 
   bool expiresWithin(Duration margin, DateTime now) =>
       !expiresAt.isAfter(now.add(margin));

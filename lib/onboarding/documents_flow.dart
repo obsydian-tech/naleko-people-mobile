@@ -76,9 +76,23 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// The person, the company or a right changed: nothing kept stays, at once.
+  void forget() {
+    _asked++;
+    mine = null;
+    failed = null;
+    // The screen is still up for a moment: it shows "loading", not a hole.
+    loading = true;
+    bankChange = false;
+    _sent.clear();
+    if (!_dead) notifyListeners();
+  }
+
   Map<String, int> get _sent => _justSent[auth] ??= {};
 
-  String get _person => auth.user?.email ?? '';
+  /// The person and the company together: a kept "just sent" never crosses
+  /// to another company or another set of rights (NH-554, A-19).
+  String get _person => auth.user?.identity ?? '';
 
   Future<void> load() async {
     final ask = ++_asked;

@@ -169,6 +169,7 @@ void main() {
           tabs: [
             for (final n in ['Home', 'Me', 'Help'])
               ShellTab(
+                id: n,
                 tab: AppTab(label: n, icon: AppIcons.house),
                 builder: (_, _) => const SizedBox(),
               ),

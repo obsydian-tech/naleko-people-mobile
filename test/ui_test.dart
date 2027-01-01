@@ -6,6 +6,7 @@ AppShell shell({int count = 3}) => AppShell(
   tabs: [
     for (final name in ['Home', 'Me', 'Help', 'More'].take(count))
       ShellTab(
+        id: name,
         tab: AppTab(label: name, icon: AppIcons.house),
         builder: (context, _) => AppPage(
           title: '$name screen',
