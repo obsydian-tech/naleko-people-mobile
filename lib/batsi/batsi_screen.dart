@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +19,7 @@ Future<void> openBatsi(
   required String firstName,
   required String fullName,
   String initials = '',
+  ValueListenable<String?>? company,
 }) => Navigator.of(context).push<void>(
   MaterialPageRoute<void>(
     builder: (_) => BatsiScreen(
@@ -25,6 +27,7 @@ Future<void> openBatsi(
       firstName: firstName,
       fullName: fullName,
       initials: initials,
+      company: company,
     ),
   ),
 );
@@ -37,7 +40,11 @@ class BatsiScreen extends StatefulWidget {
     required this.firstName,
     required this.fullName,
     this.initials = '',
+    this.company,
   });
+
+  /// The company's name, for the drawer's foot. Null until it is read.
+  final ValueListenable<String?>? company;
 
   final BatsiHolder holder;
   final String firstName;
@@ -102,6 +109,7 @@ class _BatsiScreenState extends State<BatsiScreen> {
           chat: _chat,
           fullName: widget.fullName,
           initials: widget.initials,
+          company: widget.company,
           onPick: (head) {
             Navigator.of(context).pop();
             _follow = true;
@@ -504,6 +512,7 @@ class _Composer extends StatelessWidget {
 class _Drawer extends StatefulWidget {
   const _Drawer({
     this.initials = '',
+    this.company,
     required this.chat,
     required this.fullName,
     required this.onPick,
@@ -513,6 +522,7 @@ class _Drawer extends StatefulWidget {
   final BatsiController chat;
   final String fullName;
   final String initials;
+  final ValueListenable<String?>? company;
   final ValueChanged<ChatHead> onPick;
   final VoidCallback onNew;
 
@@ -655,18 +665,31 @@ class _DrawerState extends State<_Drawer> {
                   ),
           ),
           if (widget.fullName.isNotEmpty)
+            // As the prototype's last row: 16 from the sides, 10 above and
+            // below, a 44 picture, the company under the name.
             Padding(
-              padding: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Row(
-                spacing: 12,
+                spacing: 14,
                 children: [
                   if (widget.initials.isNotEmpty)
-                    ExcludeSemantics(child: Avatar(widget.initials, size: 40)),
+                    ExcludeSemantics(child: Avatar(widget.initials)),
                   Expanded(
-                    child: Text(
-                      widget.fullName,
-                      style: AppText.body(context)
-                          .copyWith(fontWeight: FontWeight.w700),
+                    child: ValueListenableBuilder(
+                      valueListenable:
+                          widget.company ?? const AlwaysStoppedAnimation(null),
+                      builder: (context, company, _) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.fullName,
+                            style: AppText.body(context)
+                                .copyWith(fontWeight: FontWeight.w600),
+                          ),
+                          if (company != null)
+                            Text(company, style: AppText.small(context)),
+                        ],
+                      ),
                     ),
                   ),
                 ],

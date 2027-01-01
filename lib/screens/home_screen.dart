@@ -339,15 +339,20 @@ class _HomeScreenState extends State<HomeScreen>
     final rights = user.rights;
     final hr = rights.isHr;
     final refresh = _refresh;
-    void account() => showAppSheet<void>(
-      context,
-      builder: (_) => AccountPanel(
-        auth: auth,
-        user: user,
-        look: look,
-        alerts: widget.alerts,
-      ),
-    );
+    void account() {
+      unawaited(_readCompany());
+      showAppSheet<void>(
+        context,
+        builder: (_) => AccountPanel(
+          auth: auth,
+          user: user,
+          look: look,
+          alerts: widget.alerts,
+          company: _company,
+        ),
+      );
+    }
+
     // The round initials button belongs to an employee's pages only.
     final initials = !hr && rights.isEmployee ? user.initials : null;
     AppPage page({
@@ -432,13 +437,17 @@ class _HomeScreenState extends State<HomeScreen>
               tab: AppTab(label: appWords.batsi, icon: AppIcons.sparkles),
               onSelect: batsi == null
                   ? null
-                  : () => openBatsi(
-                      context,
-                      holder: batsi,
-                      firstName: user.firstName,
-                      fullName: user.fullName,
-                      initials: user.initials,
-                    ),
+                  : () {
+                      unawaited(_readCompany());
+                      openBatsi(
+                        context,
+                        holder: batsi,
+                        firstName: user.firstName,
+                        fullName: user.fullName,
+                        initials: user.initials,
+                        company: _company,
+                      );
+                    },
               builder: (_, _) =>
                   page(title: appWords.batsi, children: const [_NotYet()]),
             ),

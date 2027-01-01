@@ -33,7 +33,7 @@ Newest at the bottom. Iggie can change any of them.
 | 2026-12-31 | NH-536 | "Forgot password?" is shown and says "This is coming soon." until NH-538. | In the prototype, but nothing behind it yet. |
 | 2026-12-31 | NH-537 | HR signs out on the Me tab, with Auto/Light/Dark there too. HR Home stays as drawn. | Iggie chose this on 31 December. |
 | 2026-12-31 | NH-537 | A tab, tile or button with nothing behind it yet says "This is coming soon." | Nothing is made up to fill a screen. |
-| 2026-12-31 | NH-537 | The account panel shows the email where the prototype shows the company name. | The sign-in does not give the phone a company name. |
+| 2026-12-31 | NH-537 | ~~The account panel shows the email where the prototype shows the company name.~~ Replaced on 2027-01-01 (NH-540 line below). | The sign-in does not give the phone a company name. |
 | 2026-12-31 | NH-537 | Not on screen yet because no data is behind them: the progress ring and bank row on Home, the rows on Me, the search and answers on Help, the + on HR Home. | Left out, not faked. Their own cards bring them. |
 | 2026-12-31 | NH-537 | The gentle pulse on the main button runs three times and stops. | Movement that never ends is tiring; the prototype repeats it. |
 | 2026-12-31 | NH-550 | The camera screen follows the prototype: "Fit all four corners", "Choose a file", four corners, round shutter, no flash. The live picture fills the screen behind the frame. | Prototype is the spec. |
@@ -109,7 +109,7 @@ Newest at the bottom. Iggie can change any of them.
 | 2027-01-01 | NH-547 | Batsi's server address is the optional build value `AGENT_API_BASE_URL` (https only). Without it the Batsi tab says "This is coming soon." and calls nothing. With it, the tab is there only while the company has Ask Batsi on. | Spec 3 and 4.1. The same value NH-546 uses. Owed by Iggie as a repository variable. |
 | 2027-01-01 | NH-547 | The answer types in on the phone after the whole masked answer has arrived: 0.06 s a word, at most 6 seconds, a tap shows all, reduce motion shows all at once, a screen reader hears it once. | D-547.1. No change to the server or to number hiding. |
 | 2027-01-01 | NH-547 | Stop is not listened to for the first third of a second after Send, so a quick second tap on the same button cannot stop the question it just sent. | Two fast taps on Send must make one call (AC-6). |
-| 2027-01-01 | NH-547 | The drawer's foot shows the person's name. The company's name is not there yet: the phone has no read that gives it. | Spec 4.7 asks for both. Comes with NH-545 step B. |
+| 2027-01-01 | NH-547 | ~~The drawer's foot shows the person's name. The company's name is not there yet: the phone has no read that gives it.~~ Replaced on 2027-01-01 (NH-540 line below). | Spec 4.7 asks for both. Comes with NH-545 step B. |
 | 2027-01-01 | NH-547 | "Is {name} ready to start on {day}?" has no source yet, so the card does not show. | Spec 4.2: no starter, no such card. Comes with NH-545 step B. |
 | 2027-01-01 | NH-547 | "No chats match." shows in the chats drawer when the search finds nothing. | New wording under rule 7(a). |
 | 2027-01-01 | NH-547 | The register-draft line "Nobody was added. Add a person on the web." shows only at the onboarding door. The recruitment door keeps its own suggestion text. | Review S-3. |
@@ -142,3 +142,7 @@ Newest at the bottom. Iggie can change any of them.
 | 2027-01-01 | NH-537 | Coordinator's call, not Iggie's: the greeting stays where the app has it, 28 px above the prototype's on Home and HR Home. | The prototype's small logo still takes up a large box. Side-by-side check, difference 5. |
 | 2027-01-01 | NH-536 | Coordinator's call, not Iggie's: the sign-in and "Reset password" boxes start empty, with "Email" and "Password", where the prototype shows an example filled in. | A real app has nothing to fill them with. Side-by-side check, difference 13. |
 | 2027-01-01 | NH-543 | "Ask HR a question" follows straight after the list on Help, as the prototype. It is no longer pinned at the bottom. | The prototype is the spec. Trial side-by-side. |
+| 2027-01-01 | NH-540 | The company's name is under the person's name in the Account panel and at the foot of Batsi's chats drawer, as the prototype. If it cannot be read, Account keeps the email and the drawer shows the name alone. | HR's Me already reads it. Replaces the NH-537 and NH-547 lines that left it out. |
+| 2027-01-01 | NH-543 | Something private has the heading "People you can speak to" over the people, and "Go to the CCMA website" under the CCMA line. The prototype has neither as drawn. | Spec NH-543 (section 4, new word W-4). |
+| 2027-01-01 | NH-543 | HR's messages carry the sender's name and time under them. The prototype does not. | Spec NH-543, the chat. |
+| 2027-01-01 | NH-547 | "Delete all my chats" is at the end of the chats drawer. It is not in the prototype. | Spec NH-547: the web has it, and people own their chats. |

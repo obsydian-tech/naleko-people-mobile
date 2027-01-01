@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
@@ -17,7 +18,11 @@ class AccountPanel extends StatefulWidget {
     required this.user,
     required this.look,
     this.alerts,
+    required this.company,
   });
+
+  /// The company's name, under the person's; the email until it is read.
+  final ValueListenable<String?> company;
 
   final AuthController auth;
   final SignedInUser user;
@@ -51,10 +56,13 @@ class _AccountPanelState extends State<AccountPanel>
                   children: [
                     if (user.fullName.isNotEmpty)
                       Text(user.fullName, style: AppText.strong(context)),
-                    Text(
-                      user.email,
-                      key: const Key('home-email'),
-                      style: AppText.small(context),
+                    ValueListenableBuilder(
+                      valueListenable: widget.company,
+                      builder: (context, company, _) => Text(
+                        company ?? user.email,
+                        key: const Key('home-email'),
+                        style: AppText.small(context),
+                      ),
                     ),
                   ],
                 ),
