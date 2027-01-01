@@ -230,8 +230,9 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+    padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
     child: Row(
+      spacing: 8,
       children: [
         RoundButton(
           icon: AppIcons.chevronLeft,
@@ -249,11 +250,11 @@ class _TopBar extends StatelessWidget {
             child: Text(
               batsiWords.title,
               textAlign: TextAlign.center,
-              style: AppText.heading(context),
+              style: AppText.body(context)
+                  .copyWith(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
         ),
-        const SizedBox(width: 44),
         RoundButton(
           icon: AppIcons.write,
           label: batsiWords.newChat,
@@ -308,15 +309,15 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) => SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: box.maxHeight - 42),
+        constraints: BoxConstraints(minHeight: box.maxHeight - 24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const BrandMark(size: 0.7),
-            const SizedBox(height: 18),
+            const BrandMark(),
+            const SizedBox(height: 14),
             Semantics(
               header: true,
               child: Text(
@@ -324,10 +325,9 @@ class _Empty extends StatelessWidget {
                 style: AppText.title(context),
               ),
             ),
-            const SizedBox(height: 24),
             for (final q in cards)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(top: 14),
                 child: Pressable(
                   onTap: disabled ? null : () => onAsk(q),
                   radius: 18,

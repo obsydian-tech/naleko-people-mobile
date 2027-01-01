@@ -87,8 +87,8 @@ class LookAndSignOut extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 14,
     children: [
+      // Brings its own space below, so a hidden row leaves no gap.
       AlertsOffRow(alerts: alerts),
       ValueListenableBuilder(
         valueListenable: look,
@@ -102,6 +102,7 @@ class LookAndSignOut extends StatelessWidget {
           onChanged: look.choose,
         ),
       ),
+      const SizedBox(height: 14),
       BigButton(
         key: const Key('sign-out'),
         label: appWords.signOut,

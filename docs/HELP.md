@@ -4,7 +4,7 @@ What an employee sees, and what the code does. The alert when HR replies (NH-557
 
 ## Screens
 
-- **Help tab** (`lib/help/help_tab.dart`): "How can we help?", a search box, the company's suggested answers as pills, your questions with a status, "Something private", and "Ask HR a question" pinned at the bottom. Pull down to refresh.
+- **Help tab** (`lib/help/help_tab.dart`): "How can we help?", a search box, the company's suggested answers as pills, your questions with a status, "Something private", and "Ask HR a question" straight after the list. Pull down to refresh.
 - **Answer** (`answer_sheet.dart`): the company's words, "Open the link" or "Open the file" (https only; the file link is asked for at the tap), "That helps".
 - **Ask HR** (`compose_screen.dart`): the box, a matching answer shown while typing, who will read it, the question "Is this private, or about someone in HR?" with "No, send it to HR" and "Yes", and "Send to HR". Nothing is chosen at first; with no answer Send sends nothing and says "This is required". Choosing Yes wipes the words and leaves one button, "Something private". The answer lives in this screen only (NH-565).
 - **Chat** (`chat_screen.dart`): your words right, HR's left, the server's own sentence about the wait under the newest message. Refreshes every 30 seconds while on screen.
