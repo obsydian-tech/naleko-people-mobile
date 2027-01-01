@@ -1003,7 +1003,11 @@ class AppPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
+              // With nothing in it the header is 4 shorter, as in the
+              // prototype.
+              constraints: BoxConstraints(
+                minHeight: mark || initials != null ? 44 : 40,
+              ),
               child: Row(
                 children: [
                   if (mark) const BrandMark(size: 0.42),
