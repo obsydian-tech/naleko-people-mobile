@@ -32,7 +32,7 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     this.files,
     this.paused = false,
     this.work,
-  }) {
+  }) : _tokenPaused = paused {
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -53,6 +53,19 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The token says the company is paused, or a server answer did.
   bool paused;
+
+  /// What the sign-in said last about a pause.
+  bool _tokenPaused;
+
+  /// A renewal brought a pause value (NH-554, A-19). It is used at once when
+  /// it CHANGED from what the sign-in said before; a renewal that says the
+  /// same again never undoes a pause a server answer told us about.
+  void followPause(bool tokenPaused) {
+    if (tokenPaused == _tokenPaused) return;
+    _tokenPaused = tokenPaused;
+    paused = tokenPaused;
+    if (!_dead) notifyListeners();
+  }
 
   /// A bank change the person sent is still with HR.
   bool bankChange = false;

@@ -70,7 +70,7 @@ class FakeMeServer {
         cognitoClientId: 'c',
       ),
       tokenProvider: () async => 'token',
-      httpClient: MockClient(_answer),
+      httpClient: MockClient(answer),
     ),
   );
 
@@ -86,7 +86,8 @@ class FakeMeServer {
     headers: {'content-type': 'application/json'},
   );
 
-  Future<http.Response> _answer(http.Request request) async {
+  /// Also used by other test servers that hand the employee's routes on.
+  Future<http.Response> answer(http.Request request) async {
     final key = '${request.method} ${request.url.path}';
     calls.add(key);
     if (offline) throw http.ClientException('offline');

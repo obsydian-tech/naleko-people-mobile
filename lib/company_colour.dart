@@ -135,8 +135,32 @@ class CompanyColour extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Who, which company and which rights the colour on show is for.
+  String? _identity;
+
   void _onAuth() {
     final signedIn = auth.status == AuthStatus.signedIn;
+    final identity = signedIn ? auth.user?.identity : null;
+    // Another company or other rights while signed in (NH-554, A-22): a read
+    // still on its way for the first is dropped, and the new one is read.
+    if (signedIn &&
+        _wasSignedIn &&
+        _identity != null &&
+        identity != null &&
+        identity != _identity) {
+      _epoch++;
+      _lastGood = null;
+      _retry = false;
+      _readingEpoch = null;
+      // A kept colour of another company goes at once; rights alone keep it.
+      _checkTenant();
+      _identity = identity;
+      _wasSignedIn = true;
+      notifyListeners();
+      unawaited(_read());
+      return;
+    }
+    _identity = identity;
     if (!signedIn) {
       _epoch++;
       _lastGood = null;

@@ -108,7 +108,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// shell throws a tab away on every switch. Emptied on sign-out.
   late final MyDetailsHolder _holder = MyDetailsHolder(
     widget.detailsApi ?? MyDetailsApi(client: _client(config)),
-  );
+  )..followPause(user.companyPaused);
 
   /// Every call of this screen begins for the person, company and rights it
   /// was drawn for. If any of them changes first, the call stops before it
@@ -250,7 +250,12 @@ class _HomeScreenState extends State<HomeScreen>
     if (auth.status != AuthStatus.signedIn ||
         auth.user?.identity != user.identity) {
       _dropKept();
+      return;
     }
+    // Same person, company and rights: a pause that changed is used at once.
+    final paused = auth.user!.companyPaused;
+    _holder.followPause(paused);
+    _flowMade?.followPause(paused);
   }
 
   void _dropKept() {
@@ -470,6 +475,7 @@ class _HomeScreenState extends State<HomeScreen>
     return HelpScope(
       // A new person starts afresh.
       key: ValueKey(('help', user.identity)),
+      auth: auth,
       api: widget.helpApi ?? HelpApi(client: _client(config)),
       builder: (context, help) => frame(help),
     );

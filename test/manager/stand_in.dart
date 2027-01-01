@@ -8,9 +8,11 @@ import 'package:http/testing.dart';
 import 'package:people_mobile/auth/auth_controller.dart';
 import 'package:people_mobile/auth/session_store.dart';
 import 'package:people_mobile/config/app_config.dart';
+import 'package:people_mobile/hr/hr_documents_api.dart';
 import 'package:people_mobile/main.dart';
 
 import '../auth/fakes.dart';
+import '../me/fake_me_server.dart';
 import '../onboarding/fake_server.dart';
 
 const apiHost = 'api.test';
@@ -43,6 +45,9 @@ class StandIn {
   /// Path prefixes that never answer.
   final hang = <String>{};
 
+  /// The employee's own details routes, when a test needs them.
+  FakeMeServer? me;
+
   /// What the help desk's "today" says: 200 open, 403 closed.
   int helpStatus = 200;
 
@@ -65,6 +70,13 @@ class StandIn {
       200,
       headers: {'content-type': 'application/json'},
     );
+    if (me != null &&
+        (path == '/v1/me/details' ||
+            path.startsWith('/v1/me/details/') ||
+            path == '/v1/me/requests' ||
+            path == '/v1/me/documents')) {
+      return me!.answer(request);
+    }
     if (path == '/v1/company') return ok({});
     if (path == '/v1/company/modules') {
       final m = modules;
@@ -194,6 +206,7 @@ class Harness {
     FakeServer? mine,
     Size size = const Size(1170, 2532),
     String? tenant = 'ten_aaaaaaaaaaaaaaaaaaaaaaaaaa',
+    HrDocumentsApi? hrApi,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 3;
@@ -214,6 +227,7 @@ class Harness {
         auth: auth,
         httpClient: server.client,
         onboardingApi: mine?.api,
+        hrApi: hrApi,
       ),
     );
     await tester.pumpAndSettle();

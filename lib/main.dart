@@ -145,13 +145,19 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
         store: auth.store,
         fetch:
             widget.companyColour ??
-            fetchCompanyColour(
-              ApiClient(
-                config: widget.config,
-                tokenProvider: auth.idToken,
-                httpClient: widget.httpClient,
-              ),
-            ),
+            () {
+              // Each read is bound to the sign-in it begins for: if the
+              // company or a right changes first, it stops before it is sent.
+              final who = auth.user?.identity;
+              if (who == null) return Future.value(const ColourFailed());
+              return fetchCompanyColour(
+                ApiClient(
+                  config: widget.config,
+                  tokenProvider: () => auth.idTokenFor(who),
+                  httpClient: widget.httpClient,
+                ),
+              )();
+            },
       );
     }
   }
