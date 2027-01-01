@@ -4,6 +4,7 @@ import 'package:phone_parts/phone_parts.dart';
 import '../auth/auth_controller.dart';
 import '../auth/signed_in_user.dart';
 import '../device/privacy_cover.dart';
+import '../onboarding/documents_flow.dart';
 import 'details_holder.dart';
 import 'me_words.dart';
 import 'my_details.dart';
@@ -18,11 +19,15 @@ class MePage extends StatefulWidget {
     required this.auth,
     required this.user,
     required this.holder,
+    required this.documents,
   });
 
   final AuthController auth;
   final SignedInUser user;
   final MyDetailsHolder holder;
+
+  /// The Documents panel and what it draws from: the same as on Home.
+  final DocumentsFlow documents;
 
   @override
   State<MePage> createState() => _MePageState();
@@ -152,13 +157,11 @@ class _MePageState extends State<MePage> with WidgetsBindingObserver {
             subtitle: dots(d.idNumber, '•••••'),
             onTap: () => showIdAndTaxPanel(context, _scope),
           ),
-          // NH-525 owns the Documents panel; until it is in, this row says so
-          // and has no second line.
           AppListItem(
             key: const Key('row-documents'),
             icon: AppIcons.fileText,
             title: meWords.documents,
-            onTap: () => showComingSoon(context, meWords.documents),
+            onTap: () => widget.documents.openPanel(context),
           ),
         ],
       ),

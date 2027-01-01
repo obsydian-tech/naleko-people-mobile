@@ -32,6 +32,11 @@ class FakeServer {
   /// Another required document the person still owes.
   bool bankOwed = true;
 
+  /// Extra documents the server lists after the ID and the bank letter, and
+  /// whether a bank change is with HR.
+  final otherDocs = <Map<String, dynamic>>[];
+  bool bankChangeWaiting = false;
+
   /// Path to a status and error words to answer with instead.
   final fails = <String, (int, String)>{};
   bool offline = false;
@@ -113,11 +118,23 @@ class FakeServer {
               'files': idFiles,
             },
             {
-              'type': 'BANK_LETTER',
+              'type': 'BANK_CONFIRMATION',
               'required': true,
               'state': bankOwed ? 'NOT_UPLOADED' : 'ACCEPTED',
               'files': <Object>[],
             },
+            ...otherDocs,
+          ],
+        });
+      case '/v1/me/requests':
+        return _json(200, {
+          'requests': [
+            if (bankChangeWaiting)
+              {
+                'request_id': 'r1',
+                'request_type': 'bank_account',
+                'status': 'waiting',
+              },
           ],
         });
       case '/v1/me/documents/upload-url':

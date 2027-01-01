@@ -52,6 +52,7 @@ void main() {
     bool noLock = false,
     List<String> groups = const ['employee'],
     bool meTab = true,
+    FakeServer? onboarding,
   }) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
@@ -82,9 +83,10 @@ void main() {
         config: _config,
         auth: auth,
         onboardingApi:
-            (FakeServer()
-                  ..consented = true
-                  ..idState = 'ACCEPTED')
+            (onboarding ??
+                    (FakeServer()
+                      ..consented = true
+                      ..idState = 'ACCEPTED'))
                 .api,
         detailsApi: server.api,
         camera: FakePhotos(),
@@ -951,17 +953,95 @@ void main() {
       expect(page.documents, isNull);
       expect(page.details.displayName, 'Zodwa Ngcobo');
     });
-    testWidgets('the row opens "coming soon" with no second line', (
+    void back(WidgetTester tester) {
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+    }
+
+    testWidgets('the row opens the Documents panel, not "coming soon"', (
       tester,
     ) async {
       await start(tester);
       expect(find.text('2 of 2 required'), findsNothing);
       await tap(tester, key('row-documents'));
-      expect(find.text('This is coming soon.'), findsOneWidget);
+      expect(key('doc-NATIONAL_ID'), findsOneWidget);
+      expect(key('doc-BANK_CONFIRMATION'), findsOneWidget);
+      expect(find.text('This is coming soon.'), findsNothing);
+    });
+
+    testWidgets('an ID still owed goes to the camera from Me', (tester) async {
+      final owed = FakeServer()..consented = true;
+      await start(tester, onboarding: owed);
+      await tap(tester, key('row-documents'));
+      await tap(tester, key('doc-NATIONAL_ID'));
+      expect(find.text('Fit all four corners'), findsOneWidget);
+    });
+
+    testWidgets('the panel opened from Me follows a refresh', (tester) async {
+      final owed = FakeServer()..consented = true;
+      await start(tester, onboarding: owed);
+      await tap(tester, key('row-documents'));
+      owed.catchUp('WITH_HR');
+      back(tester);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: key('doc-NATIONAL_ID'),
+          matching: find.text('With HR'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(key('doc-NATIONAL_ID'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('Fit all four corners'), findsNothing);
+    });
+
+    testWidgets('a paused company sends nothing from Me', (tester) async {
+      final owed = FakeServer()..consented = true;
+      await start(tester, onboarding: owed, paused: true);
+      await tap(tester, key('row-documents'));
+      await tester.tap(key('doc-NATIONAL_ID'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('Fit all four corners'), findsNothing);
+      expect(find.text('This is coming soon.'), findsNothing);
+    });
+
+    testWidgets('with no answer it says so and offers Try again', (
+      tester,
+    ) async {
+      final down = FakeServer()..offline = true;
+      await start(tester, onboarding: down);
+      await tap(tester, key('row-documents'));
+      expect(find.text(_offline), findsWidgets);
+      expect(find.text('Try again'), findsWidgets);
+      expect(key('doc-NATIONAL_ID'), findsNothing);
     });
   });
 
   group('AC-14 Home\'s Bank tile and HR\'s Me', () {
+    testWidgets('the Bank change row opens the same Bank panel', (
+      tester,
+    ) async {
+      final waiting = FakeServer()
+        ..consented = true
+        ..idState = 'ACCEPTED'
+        ..bankChangeWaiting = true;
+      await start(tester, meTab: false, onboarding: waiting);
+      expect(find.text('Bank change'), findsOneWidget);
+      await tester.tap(find.text('Bank change'));
+      await tester.pumpAndSettle();
+      expect(find.text('•••• 2233'), findsOneWidget);
+      expect(find.text('This is coming soon.'), findsNothing);
+    });
+
     testWidgets('the tile opens the same panel before Me was ever opened', (
       tester,
     ) async {

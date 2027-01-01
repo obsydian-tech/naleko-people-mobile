@@ -28,7 +28,11 @@ class HelpTab extends StatefulWidget {
   final LinkOpener links;
 
   /// Puts blocks into the app's page frame, under the tab's title.
-  final Widget Function(List<Widget> children) page;
+  final Widget Function(
+    List<Widget> children,
+    Future<void> Function() onRefresh,
+  )
+  page;
   final Duration searchDelay;
 
   @override
@@ -208,15 +212,13 @@ class _HelpTabState extends State<HelpTab> with WidgetsBindingObserver {
       ...(typing ? _results() : _home()),
       // Room under the list for the button that stands over it.
       const SizedBox(height: 70),
-    ]);
+    ], _store.loadHome);
     // Question titles and statuses are not left in the phone's list of open
     // apps.
     return PrivacyCover(
       child: Stack(
         children: [
-          Positioned.fill(
-            child: RefreshIndicator(onRefresh: _store.loadHome, child: content),
-          ),
+          Positioned.fill(child: content),
           Positioned(
             left: 18,
             right: 18,

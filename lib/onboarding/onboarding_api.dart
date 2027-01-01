@@ -39,6 +39,39 @@ class Notice {
 /// Where the person's own ID document stands.
 enum IdState { notNeeded, notUploaded, sentBack, withHr, accepted }
 
+/// Where one of the person's own documents stands, as the person sees it. A
+/// file still being read counts as sent.
+enum DocState { notUploaded, sentBack, withHr, accepted }
+
+/// One of the four documents: the real type, whether it is required, where it
+/// stands, and for a sent-back one HR's reason and name (never an email).
+class MyDocument {
+  const MyDocument({
+    required this.type,
+    required this.required,
+    required this.state,
+    this.reason,
+    this.returnedBy,
+  });
+
+  final String type;
+  final bool required;
+  final DocState state;
+  final String? reason;
+  final String? returnedBy;
+
+  /// In: sent, or already accepted.
+  bool get isIn => state == DocState.withHr || state == DocState.accepted;
+
+  MyDocument withState(DocState state) => MyDocument(
+    type: type,
+    required: required,
+    state: state,
+    reason: reason,
+    returnedBy: returnedBy,
+  );
+}
+
 class MyOnboarding {
   const MyOnboarding({
     required this.notice,
@@ -48,6 +81,7 @@ class MyOnboarding {
     this.due,
     this.reason,
     this.othersOwed = false,
+    this.documents = const [],
   });
 
   final Notice notice;
@@ -68,6 +102,15 @@ class MyOnboarding {
   /// started reading it, a little after it arrived.
   final int idFiles;
 
+  /// The four documents, in the server's order.
+  final List<MyDocument> documents;
+
+  /// How many of the required documents are in, and how many are required.
+  ({int done, int of}) get required => (
+    done: documents.where((d) => d.required && d.isIn).length,
+    of: documents.where((d) => d.required).length,
+  );
+
   MyOnboarding withId(IdState id) => MyOnboarding(
     notice: notice,
     consented: consented,
@@ -76,6 +119,13 @@ class MyOnboarding {
     due: due,
     reason: reason,
     othersOwed: othersOwed,
+    documents: [
+      for (final d in documents)
+        if (d.type == 'NATIONAL_ID' && id == IdState.withHr)
+          d.withState(DocState.withHr)
+        else
+          d,
+    ],
   );
 }
 
@@ -130,6 +180,7 @@ class OnboardingApi {
       idFiles: _idFiles(list),
       due: me['documentsDue'] as String?,
       reason: _reason(list),
+      documents: [for (final d in list) _document(d as Map)],
       othersOwed: list.any(
         (d) =>
             d['type'] != 'NATIONAL_ID' &&
@@ -137,6 +188,53 @@ class OnboardingApi {
             (d['state'] == 'NOT_UPLOADED' || d['state'] == 'SENT_BACK'),
       ),
     );
+  }
+
+  /// Whether a bank change the person sent is still with HR. A route that
+  /// does not answer, or a person with no record there, means no row. Home
+  /// does not wait for this: the row comes when it comes.
+  Future<bool> bankChangeWaiting() async {
+    try {
+      final answer = await client.getJson('/v1/me/requests').timeout(timeout);
+      return (answer['requests'] as List? ?? const []).any(
+        (r) =>
+            r is Map &&
+            r['request_type'] == 'bank_account' &&
+            r['status'] == 'waiting',
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static MyDocument _document(Map d) {
+    final state = switch (d['state']) {
+      'WITH_HR' => DocState.withHr,
+      'ACCEPTED' => DocState.accepted,
+      'SENT_BACK' => DocState.sentBack,
+      _ => DocState.notUploaded,
+    };
+    final newest = (d['files'] as List?)?.firstOrNull;
+    final back = state == DocState.sentBack && newest is Map;
+    return MyDocument(
+      type: '${d['type']}',
+      required: d['required'] == true,
+      state: state,
+      reason: back ? _words(newest['reason']) : null,
+      returnedBy: back ? _name(newest['returnedBy']) : null,
+    );
+  }
+
+  /// HR's own words, as written.
+  static String? _words(Object? v) {
+    final t = v is String ? v.trim() : '';
+    return t.isEmpty ? null : t;
+  }
+
+  /// HR's name: one that is an email address is never shown.
+  static String? _name(Object? v) {
+    final t = _words(v);
+    return t == null || t.contains('@') ? null : t;
   }
 
   Future<void> accept(String version) async {

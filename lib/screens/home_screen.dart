@@ -17,6 +17,7 @@ import '../help/help_scope.dart';
 import '../help/help_tab.dart';
 import '../hr/hr_documents_api.dart';
 import '../hr/hr_home.dart';
+import '../onboarding/documents_flow.dart';
 import '../onboarding/employee_home.dart';
 import '../onboarding/onboarding_api.dart';
 import '../look.dart';
@@ -27,8 +28,14 @@ import '../me/panels.dart';
 import 'account_panel.dart';
 import 'phone_test.dart';
 
+/// What Home runs when the page is pulled down: set by the employee's Home.
+class HomeRefresh {
+  Future<void> Function()? run;
+}
+
 /// One document client per sign-in, made once and not on every redraw.
 final _documentApis = Expando<HrDocumentsApi>();
+final _refreshes = Expando<HomeRefresh>();
 
 /// The signed-in frame, one per role: an employee gets Home, Me and Help; HR
 /// gets Home, Search, Batsi and Me. A tab with nothing behind it yet says so.
@@ -85,6 +92,23 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
   );
 
+  MeScope get _scope => MeScope(auth: auth, holder: _holder);
+
+  /// The employee's documents: one per sign-in, so the panel that opens from
+  /// Home and the one that opens from Me are the same.
+  late final DocumentsFlow _flow = DocumentsFlow(
+    auth: auth,
+    api:
+        widget.api ??
+        OnboardingApi(
+          client: ApiClient(config: config, tokenProvider: auth.idToken),
+        ),
+    camera: widget.camera ?? PhoneCamera(),
+    viewfinder: widget.viewfinder,
+    files: widget.files,
+    paused: user.companyPaused,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -99,6 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     auth.removeListener(_authChanged);
     _holder.dispose();
+    if (user.role != AppRole.hr) _flow.dispose();
     super.dispose();
   }
 
@@ -116,6 +141,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final hr = user.role == AppRole.hr;
+    final refresh = _refreshes[auth] ??= HomeRefresh();
     void account() => showAppSheet<void>(
       context,
       builder: (_) => AccountPanel(auth: auth, user: user, look: look),
@@ -124,7 +150,9 @@ class _HomeScreenState extends State<HomeScreen> {
       String? title,
       bool mark = false,
       required List<Widget> children,
+      Future<void> Function()? onRefresh,
     }) => AppPage(
+      onRefresh: onRefresh,
       title: title,
       mark: mark,
       initials: hr ? null : user.initials,
@@ -143,7 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _Who(user),
             const _NotYet(),
           ] else
-            MePage(auth: auth, user: user, holder: _holder),
+            MePage(auth: auth, user: user, holder: _holder, documents: _flow),
           PhoneTest(push: ApplePush(), camera: widget.camera ?? PhoneCamera()),
           if (hr) LookAndSignOut(auth: auth, look: look),
         ],
@@ -204,34 +232,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 return page(
                   title: greeting,
                   mark: true,
+                  onRefresh: () async {
+                    // Pulling down also asks whether Help is open (at most
+                    // once a minute after a "closed").
+                    help.checkOpen();
+                    await refresh.run?.call();
+                  },
                   children: [
                     HelpDoor(
                       ask: helpOpen ? ask : null,
                       child: EmployeeHome(
                         // A new person starts afresh.
                         key: ValueKey(user.email),
-                        auth: auth,
-                        api:
-                            widget.api ??
-                            OnboardingApi(
-                              client: ApiClient(
-                                config: config,
-                                tokenProvider: auth.idToken,
-                              ),
-                            ),
-                        camera: widget.camera ?? PhoneCamera(),
-                        viewfinder: widget.viewfinder,
-                        files: widget.files,
-                        paused: user.companyPaused,
+                        flow: _flow,
+                        openMe: () => open(1),
+                        openBank: () => showBankPanel(context, _scope),
+                        refresh: refresh,
                       ),
-                    ),
-                    _Shortcuts(
-                      openMe: () => open(1),
-                      openBank: () => showBankPanel(
-                        context,
-                        MeScope(auth: auth, holder: _holder),
-                      ),
-                      ask: helpOpen ? ask : null,
                     ),
                   ],
                 );
@@ -244,8 +261,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 builder: (context, _) => HelpTab(
                   store: help,
                   links: links,
-                  page: (children) =>
-                      page(title: appWords.helpTitle, children: children),
+                  page: (children, onRefresh) => page(
+                    title: appWords.helpTitle,
+                    onRefresh: onRefresh,
+                    children: children,
+                  ),
                 ),
               ),
           ],
@@ -283,48 +303,6 @@ class _Who extends StatelessWidget {
       ),
     ],
   );
-}
-
-/// Everyday jobs, one tap from Home.
-class _Shortcuts extends StatelessWidget {
-  const _Shortcuts({
-    required this.openMe,
-    required this.openBank,
-    required this.ask,
-  });
-
-  final VoidCallback openMe;
-  final VoidCallback openBank;
-
-  /// Null: Help is not open, so there is no Ask HR tile.
-  final VoidCallback? ask;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget soon(IconData icon, String label) => IconTile(
-      icon: icon,
-      label: label,
-      onTap: () => showComingSoon(context, label),
-    );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
-      children: [
-        for (final tile in [
-          soon(AppIcons.fileText, appWords.documents),
-          IconTile(
-            icon: AppIcons.landmark,
-            label: appWords.bank,
-            onTap: openBank,
-          ),
-          if (ask != null)
-            IconTile(icon: AppIcons.send, label: appWords.askHr, onTap: ask),
-          IconTile(icon: AppIcons.phone, label: appWords.myInfo, onTap: openMe),
-        ])
-          Expanded(child: tile),
-      ],
-    );
-  }
 }
 
 class _NotYet extends StatelessWidget {

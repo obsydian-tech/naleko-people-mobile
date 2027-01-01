@@ -1,196 +1,168 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
-import '../auth/auth_controller.dart';
-import '../help/help_scope.dart';
 import '../auth/auth_words.dart';
-import '../device/camera.dart';
-import '../device/files.dart';
-import '../device/viewfinder.dart';
-import '../screens/camera_screen.dart';
-import 'consent_screen.dart';
-import 'id_check_screen.dart';
+import '../help/help_scope.dart';
+import '../screens/home_screen.dart' show HomeRefresh;
+import 'documents_flow.dart';
 import 'onboarding_api.dart';
 import 'words.dart';
 
-/// The employee's Home: the one thing needed now.
+/// The employee's Home: the one thing needed now, then how far the documents
+/// are, the four tiles and a waiting bank change. What it draws and does comes
+/// from the [DocumentsFlow] of the sign-in.
 class EmployeeHome extends StatefulWidget {
   const EmployeeHome({
     super.key,
-    required this.auth,
-    required this.api,
-    required this.camera,
-    this.viewfinder,
-    this.files,
-    this.paused = false,
+    required this.flow,
+    this.openMe,
+    this.openBank,
+    this.refresh,
   });
 
-  final AuthController auth;
-  final OnboardingApi api;
-  final Camera camera;
+  final DocumentsFlow flow;
 
-  /// Only tests set these: the live camera and the phone's Files.
-  final Viewfinder? viewfinder;
-  final FileChooser? files;
+  /// The "My info" tile: opens the Me tab.
+  final VoidCallback? openMe;
 
-  /// The token says the company is paused.
-  final bool paused;
+  /// The Bank tile and the Bank change row: open the Bank panel.
+  final VoidCallback? openBank;
+
+  /// Where pulling the page down finds this Home's reload.
+  final HomeRefresh? refresh;
 
   @override
   State<EmployeeHome> createState() => _EmployeeHomeState();
 }
 
-/// A sent ID the server does not list yet, per signed-in person: the number of
-/// ID files it listed before. Kept outside the screen, which is rebuilt when
-/// the person changes tabs. As on the web, it shows as With HR at once, so
-/// nobody is asked to send it twice.
-final _justSent = Expando<Map<String, int>>();
-
 class _EmployeeHomeState extends State<EmployeeHome> {
-  MyOnboarding? _mine;
-  Exception? _failed;
-  bool _loading = true;
-  int _asked = 0;
-  bool _opening = false;
-  late bool _paused = widget.paused;
+  DocumentsFlow get _flow => widget.flow;
 
   @override
   void initState() {
     super.initState();
     // A photo left by an app that was closed in the middle goes now.
-    widget.camera.sweep();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final ask = ++_asked;
-    setState(() {
-      _loading = _mine == null;
-      _failed = null;
-    });
-    MyOnboarding? mine;
-    Exception? failed;
-    try {
-      mine = await widget.api.load();
-    } on Exception catch (e) {
-      failed = e;
-    } catch (_) {
-      // An answer the app cannot read.
-      failed = const NotReached();
-    }
-    if (!mounted || ask != _asked) return;
-    setState(() {
-      _loading = false;
-      _mine = mine == null ? _mine : _withSent(mine);
-      _failed = failed;
-    });
-  }
-
-  Map<String, int> get _sent => _justSent[widget.auth] ??= {};
-
-  String get _person => widget.auth.user?.email ?? '';
-
-  /// The server's answer, with a just sent ID shown until the server has it.
-  MyOnboarding _withSent(MyOnboarding mine) {
-    final before = _sent[_person];
-    if (before == null) return mine;
-    if (mine.idFiles > before) {
-      _sent.remove(_person);
-      return mine;
-    }
-    return mine.withId(IdState.withHr);
-  }
-
-  Future<ChosenFile?> _camera() => openCamera(
-    context,
-    title: onboardingWords.idCard,
-    viewfinder: widget.viewfinder ?? PhoneViewfinder(files: widget.camera),
-    photos: widget.camera,
-    files: widget.files ?? PhoneFiles(),
-  );
-
-  Future<T?> _push<T>(Widget screen) => Navigator.of(
-    context,
-    rootNavigator: true,
-  ).push<T>(MaterialPageRoute(builder: (_) => screen));
-
-  /// "Take photo": the privacy notice if it is still to be accepted, the
-  /// camera, then the check and the sending.
-  Future<void> _takePhoto() async {
-    if (_opening) return;
-    _opening = true;
-    try {
-      final mine = _mine!;
-      if (!mine.consented) {
-        final accepted = await _push<bool>(
-          ConsentScreen(
-            auth: widget.auth,
-            api: widget.api,
-            notice: mine.notice,
-            onPaused: _nowPaused,
-          ),
-        );
-        if (!mounted) return;
-        if (accepted != true) {
-          await _load();
-          return;
-        }
-      }
-      final first = await _camera();
-      if (first == null || !mounted) {
-        if (mounted) await _load();
-        return;
-      }
-      final before = mine.idFiles;
-      final sent = _sent;
-      final person = _person;
-      await _push<void>(
-        IdCheckScreen(
-          auth: widget.auth,
-          api: widget.api,
-          first: first,
-          takeAnother: _camera,
-          onPaused: _nowPaused,
-          // Also when the screen was closed while the photo was still going.
-          onSent: () {
-            sent[person] = before;
-            if (mounted) _load();
-          },
-        ),
-      );
-      if (mounted) await _load();
-    } finally {
-      _opening = false;
-    }
-  }
-
-  void _nowPaused() {
-    if (mounted) setState(() => _paused = true);
+    _flow.camera.sweep();
+    widget.refresh?.run = _flow.load;
+    _flow.load();
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (_loading) {
+  void dispose() {
+    if (widget.refresh?.run == _flow.load) widget.refresh?.run = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: _flow, builder: (context, _) => _body());
+
+  Widget _body() {
+    if (_flow.loading) {
       return const Padding(
         padding: EdgeInsets.all(32),
         child: Center(child: AppSpinner()),
       );
     }
-    final failed = _failed;
+    final failed = _flow.failed;
     if (failed != null) {
-      return _Message(
-        failed is Refused ? failed.words : onboardingWords.offline,
-        onRetry: failed is Refused ? null : _load,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          _Message(
+            failed is Refused ? failed.words : onboardingWords.offline,
+            onRetry: failed is Refused ? null : _flow.load,
+          ),
+          _tiles(),
+        ],
       );
     }
-    final mine = _mine!;
+    final mine = _flow.mine!;
     final content = _content(mine);
-    if (!_paused) return content;
+    if (_flow.paused) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          const _Message(null),
+          if (mine.id == IdState.withHr || mine.id == IdState.accepted) content,
+          _tiles(),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
       children: [
-        const _Message(null),
-        if (mine.id == IdState.withHr || mine.id == IdState.accepted) content,
+        content,
+        if (mine.required.of > 0)
+          ProgressCard(
+            key: const Key('required-ring'),
+            done: mine.required.done,
+            of: mine.required.of,
+            title: requiredWords(mine.required.done, mine.required.of),
+            detail: onboardingWords.beforeFirstDay,
+            onTap: () => _flow.openPanel(context),
+          ),
+        _tiles(),
+        if (_flow.bankChange)
+          AppList(
+            children: [
+              AppListItem(
+                key: const Key('bank-change'),
+                icon: AppIcons.landmark,
+                title: onboardingWords.bankChange,
+                subtitle: onboardingWords.withHr,
+                onTap: widget.openBank,
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  /// Everyday jobs, one tap from Home. A tile whose screen is not built yet
+  /// says so.
+  Widget _tiles() {
+    final door = HelpDoor.maybeOf(context);
+    final hasDoor = door != null;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Expanded(
+          child: IconTile(
+            key: const Key('tile-documents'),
+            icon: AppIcons.fileText,
+            label: appWords.documents,
+            onTap: () => _flow.openPanel(context),
+          ),
+        ),
+        Expanded(
+          child: IconTile(
+            key: const Key('tile-bank'),
+            icon: AppIcons.landmark,
+            label: appWords.bank,
+            onTap: widget.openBank,
+          ),
+        ),
+        // No Ask HR tile when the company has not opened Help.
+        if (!hasDoor || door.ask != null)
+          Expanded(
+            child: IconTile(
+              icon: AppIcons.send,
+              label: appWords.askHr,
+              onTap: door?.ask ?? () => showComingSoon(context, appWords.askHr),
+            ),
+          ),
+        Expanded(
+          child: IconTile(
+            icon: AppIcons.phone,
+            label: appWords.myInfo,
+            onTap: widget.openMe,
+          ),
+        ),
       ],
     );
   }
@@ -221,7 +193,7 @@ class _EmployeeHomeState extends State<EmployeeHome> {
     buttonIcon: AppIcons.camera,
     pulse: true,
     icon: AppIcons.idCard,
-    onPressed: _takePhoto,
+    onPressed: () => _flow.takePhoto(context),
   );
 }
 

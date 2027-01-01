@@ -1124,5 +1124,19 @@ void main() {
         expect(find.text('Try again'), findsOneWidget);
       },
     );
+    testWidgets(
+      'review round 2 Home pull-down also asks whether Help is open',
+      (t) async {
+        await h.start(t);
+        expect(h.help.count('GET /v1/help-desk/today'), 1);
+        await t.fling(
+          find.byType(SingleChildScrollView).first,
+          const Offset(0, 500),
+          1000,
+        );
+        await t.pumpAndSettle();
+        expect(h.help.count('GET /v1/help-desk/today'), 2);
+      },
+    );
   });
 }
