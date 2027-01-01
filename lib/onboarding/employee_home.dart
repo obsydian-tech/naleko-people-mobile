@@ -261,6 +261,7 @@ class _EmployeeHomeState extends State<EmployeeHome> {
       buttonLabel: onboardingWords.takePhoto,
       buttonIcon: AppIcons.camera,
       pulse: true,
+      busy: _flow.reading,
       icon: icon,
       onPressed: () => _flow.openOwed(context),
     );

@@ -200,7 +200,7 @@ class _IdCheckScreenState extends State<IdCheckScreen>
         children: [AppListItem(title: _file.name, icon: AppIcons.fileText)],
       );
     }
-    return PhotoCard(
+    final card = PhotoCard(
       key: const Key('id-photo'),
       // The upright copy once it is made; the camera's own until then.
       image: MemoryImage(_prepared?.jpeg ?? _file.bytes),
@@ -208,6 +208,8 @@ class _IdCheckScreenState extends State<IdCheckScreen>
       scanning: scanning,
       shape: isPage(widget.type) ? letterShape : idCardShape,
     );
+    // An upright page is tall: it takes what the words leave, no more.
+    return isPage(widget.type) ? FlowPicture(child: card) : card;
   }
 
   Widget _retakeButton({
@@ -222,6 +224,7 @@ class _IdCheckScreenState extends State<IdCheckScreen>
   );
 
   Widget _previewPage(BuildContext context) => FlowPage(
+    key: const Key('preview-page'),
     title: documentTitle(widget.type),
     centred: true,
     onBack: () => Navigator.of(context).maybePop(),
@@ -268,6 +271,7 @@ class _IdCheckScreenState extends State<IdCheckScreen>
     final done = _ticked && _sent;
     final stopped = _ticked && (_problem != null || failedCheck);
     return FlowPage(
+      key: const Key('checking-page'),
       footer: [
         if (done)
           BigButton(

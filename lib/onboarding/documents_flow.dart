@@ -241,6 +241,9 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
 
   bool _reading = false;
 
+  /// The Home card's read at the tap is running: the button shows it.
+  bool get reading => _reading;
+
   /// The Home card's button: a fresh read first, because HR or the web may
   /// have changed what is owed, then the journey that read points to. A sent
   /// back ID always goes first and alone. The run of several documents is a
@@ -249,11 +252,13 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> openOwed(BuildContext context) async {
     if (_reading || _opening) return;
     _reading = true;
+    notifyListeners();
     final MyOnboarding? fresh;
     try {
       fresh = await readNow();
     } finally {
       _reading = false;
+      if (!_dead) notifyListeners();
     }
     if (_dead || !context.mounted) return;
     if (fresh == null) {

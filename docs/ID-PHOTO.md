@@ -8,7 +8,7 @@ Numbered so the reviewer can tick each line. The screens follow the approved pro
 4. "Can you read it?": "Yes, send it" or "Retake". A PDF shows its name instead.
 5. "Checking your photo": the photo is turned upright, shrunk to 2000 pixels, saved as JPEG with no place or camera details, and ticked for "Light enough" then "Sharp". A check that did not run shows no tick. A dark photo shows "Too dark"; a failed check says "Move to better light and try again." and nothing is sent. Closing the camera after "Retake" goes Home.
 6. A PDF up to 10 MB is sent as it is, with no ticks.
-7. Sending uses `POST /v1/me/documents/upload-url` (NATIONAL_ID only), then `PUT` to the signed link. The sign-in token never goes to storage. It ends with "With HR." and "Done".
+7. Sending uses `POST /v1/me/documents/upload-url` (the document's own type: `NATIONAL_ID`, `BANK_CONFIRMATION`, `MATRIC_CERTIFICATE` or `TERTIARY_QUALIFICATION`), then `PUT` to the signed link. The sign-in token never goes to storage. It ends with "With HR." and "Done".
 8. Camera refused: the camera screen says where to turn it on, and a file can still be chosen. No connection: the file stays on screen (in memory only) and "Try again" asks for a new link.
 9. Nothing is saved to the gallery, and the phone's temporary copies (pictures and PDFs) are deleted. The camera and check screens are covered as soon as the app is not in use, and Android keeps no picture of the app in the recent apps list (before Android 13 this also stops screenshots).
 10. A sent ID counts as With HR at once. Home says "You're all set for today" only when nothing required is owed; the row "National ID, With HR" is gone (NH-541), the card for what is owed says the rest.
@@ -21,7 +21,9 @@ A letter or a certificate is an upright page, not a card:
 - the camera frame and the photo preview are upright A4 (`letterShape`, 1 to 1.414);
 - the camera opens at its highest setting (`Viewfinder.start(highest: true)`);
 - the photo keeps up to 4032 pixels on its longest side (the ID keeps 2000) and stays under 5 MB: quality comes down first, then size;
-- a photo from the library is still cut to 3000 pixels before the check.
+- a photo from the library is still cut to 3000 pixels before the check;
+- the page's picture on the preview and checking screens is never taller than the room the words, ticks and buttons leave (`FlowPicture`), so none of them is pushed off a small phone;
+- the camera darkens everything outside the frame and outlines the corners, so its words can be read over a white page.
 
 ## Differences from the prototype
 
