@@ -153,8 +153,9 @@ class HelpStore extends ChangeNotifier {
     _idValue = null;
   }
 
-  /// "Private": the typed words and their id are wiped so they cannot be sent
-  /// by mistake later.
+  /// Choosing "Yes" on "Is this private, or about someone in HR?" (and
+  /// "Something private" on the Help tab): the typed words and their id are
+  /// wiped so they cannot be sent by mistake later.
   void wipeDraft() {
     compose.clear();
     _idWords = null;

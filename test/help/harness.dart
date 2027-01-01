@@ -103,3 +103,18 @@ void comeBack(WidgetTester tester) {
     tester.binding.handleAppLifecycleStateChanged(s);
   }
 }
+
+/// The question before Send (NH-565): answers "No, send it to HR".
+Future<void> answerNo(WidgetTester tester) async {
+  final f = find.text('No, send it to HR').last;
+  await tester.ensureVisible(f);
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+/// Answers No, then taps "Send to HR". Every older test that sends goes
+/// through this one helper.
+Future<void> sendToHr(WidgetTester tester) async {
+  await answerNo(tester);
+  await tapText(tester, 'Send to HR');
+}

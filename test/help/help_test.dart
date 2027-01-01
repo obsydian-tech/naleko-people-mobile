@@ -318,7 +318,7 @@ void main() {
       await tester.pumpAndSettle();
       await typeIn(tester, 'My leave words');
       await tester.pumpAndSettle();
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
       expect(h.help.posted.single['after_item'], 'i1');
     });
   });
@@ -361,7 +361,7 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
       expect(find.text('Answer ready, no need to wait'), findsNothing);
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
       expect(h.help.count('POST /v1/help-desk/questions'), 1);
     });
 
@@ -382,7 +382,7 @@ void main() {
           Completer<void>();
       await compose(tester);
       await typeIn(tester, 'Hello HR');
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
       expect(h.help.count('POST /v1/help-desk/questions'), 0);
       gate.complete();
       await tester.pumpAndSettle();
@@ -391,7 +391,7 @@ void main() {
         find.text('Everyone on the HR team can read this question.'),
         findsOneWidget,
       );
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
       expect(h.help.count('POST /v1/help-desk/questions'), 1);
     });
 
@@ -400,7 +400,7 @@ void main() {
     ) async {
       await compose(tester);
       await typeIn(tester, '  Can I take Friday off?  ');
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
       expect(h.help.posted.single['words'], 'Can I take Friday off?');
       expect(h.help.posted.single['topic_id'], '');
       expect(h.help.posted.single['seen'], 'seen-1');
@@ -410,13 +410,13 @@ void main() {
 
     testWidgets('empty and too long', (tester) async {
       await compose(tester);
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
       expect(find.text('This is required'), findsOneWidget);
       await typeIn(tester, '😀' * 4001);
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
       expect(find.text('This is too long'), findsOneWidget);
       await typeIn(tester, '😀' * 4000);
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
       expect(h.help.count('POST /v1/help-desk/questions'), 1);
     });
 
@@ -425,6 +425,7 @@ void main() {
       await typeIn(tester, 'Only once');
       final gate = h.help.holds['POST /v1/help-desk/questions'] =
           Completer<void>();
+      await answerNo(tester);
       await tester.tap(find.text('Send to HR'));
       await tester.pump();
       await tester.tap(find.byType(BigButton).last, warnIfMissed: false);
@@ -440,7 +441,7 @@ void main() {
         await compose(tester);
         await typeIn(tester, 'Same words');
         h.help.loseNextAnswer = true;
-        await tapText(tester, 'Send to HR');
+        await sendToHr(tester);
         expect(
           find.text(
             "We can't connect right now. Check your connection and try again.",
@@ -454,7 +455,7 @@ void main() {
         h.help.names = ['Lindiwe'];
         await tapText(tester, 'Ask HR a question');
         await tester.pumpAndSettle();
-        await tapText(tester, 'Send to HR');
+        await sendToHr(tester);
         expect(h.help.posted.map((p) => p['request_id']).toSet().length, 1);
         expect(h.help.posted.last['seen'], 'seen-2');
         expect(h.help.asked, 1, reason: 'one question, not two');
@@ -465,11 +466,11 @@ void main() {
       await compose(tester);
       await typeIn(tester, 'First words');
       h.help.fails['POST /v1/help-desk/questions'] = (500, 'x');
-      await tapText(tester, 'Send to HR');
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
+      await sendToHr(tester);
       expect(h.help.posted.map((p) => p['request_id']).toSet().length, 1);
       await typeIn(tester, 'Other words');
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
       expect(h.help.posted.map((p) => p['request_id']).toSet().length, 2);
     });
 
@@ -499,7 +500,7 @@ void main() {
       await typeIn(tester, 'Keep me');
       for (final (status, code, words) in cases) {
         h.help.fails['POST /v1/help-desk/questions'] = (status, code);
-        await tapText(tester, 'Send to HR');
+        await sendToHr(tester);
         expect(find.text(words), findsOneWidget, reason: code);
         expect(find.text('Keep me'), findsOneWidget);
       }
@@ -511,7 +512,7 @@ void main() {
       await compose(tester);
       await typeIn(tester, 'Hello');
       h.help.fails['POST /v1/help-desk/questions'] = (403, 'NOT_OPEN');
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
       expect(
         find.text(
           'This could not be sent. Your changes are still here. Try again.',
@@ -519,7 +520,7 @@ void main() {
         findsOneWidget,
       );
       h.help.today = 403;
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
       expect(find.text('Send to HR'), findsNothing);
       expect(find.text('Help'), findsNothing);
       expect(find.text("You're all set for today"), findsOneWidget);
@@ -532,7 +533,7 @@ void main() {
       await h.openHelp(tester);
       await tapText(tester, 'Ask HR a question');
       await typeIn(tester, 'Question words');
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
     }
 
     testWidgets('sides, names, the server sentence last, writing back', (
@@ -635,7 +636,9 @@ void main() {
       await tapText(tester, 'Ask HR a question');
       await typeIn(tester, 'A private worry');
       final before = List.of(h.help.calls);
-      await tapText(tester, 'Private');
+      await tapText(tester, 'Yes');
+      expect(h.help.count('POST'), 0);
+      await tapText(tester, 'Something private');
       expect(
         h.help.calls
             .skip(before.length)
@@ -652,7 +655,7 @@ void main() {
       await h.openHelp(tester);
       await tapText(tester, 'Ask HR a question');
       await typeIn(tester, 'A private worry');
-      await tapText(tester, 'Private');
+      await tapText(tester, 'Yes');
       await tester.pump(const Duration(seconds: 5));
       expect(h.help.count('GET /v1/help-desk/search'), 0);
     });
@@ -795,7 +798,7 @@ void main() {
       await tester.tap(find.text('Ask HR').first);
       await tester.pumpAndSettle();
       await typeIn(tester, 'From home');
-      await tapText(tester, 'Send to HR');
+      await sendToHr(tester);
       await goBack(tester);
       expect(find.text('How can we help?'), findsOneWidget);
     });
@@ -852,7 +855,7 @@ void main() {
       await h.openHelp(t);
       await tapText(t, 'Ask HR a question');
       await typeIn(t, 'Question words');
-      await tapText(t, 'Send to HR');
+      await sendToHr(t);
     }
 
     testWidgets('review P4 words typed while a reply is sending stay', (
@@ -881,7 +884,7 @@ void main() {
         await goBack(t);
         await tapText(t, 'Ask HR a question');
         await typeIn(t, 'Something else');
-        await tapText(t, 'Send to HR');
+        await sendToHr(t);
         expect(h.help.posted.single.containsKey('after_item'), false);
       },
     );
@@ -903,6 +906,7 @@ void main() {
         await typeIn(t, 'Gone words');
         final g = h.help.holds['POST /v1/help-desk/questions'] =
             Completer<void>();
+        await answerNo(t);
         await t.tap(find.text('Send to HR'));
         await t.pump();
         await t.tap(find.bySemanticsLabel('Back').last);
@@ -914,16 +918,17 @@ void main() {
         expect(find.text('Gone words'), findsNothing);
       },
     );
-    testWidgets('review P9 Private while sending does nothing', (t) async {
+    testWidgets('review P9 Yes while sending does nothing', (t) async {
       await h.start(t);
       await h.openHelp(t);
       await tapText(t, 'Ask HR a question');
       await typeIn(t, 'Gone words');
       final g = h.help.holds['POST /v1/help-desk/questions'] =
           Completer<void>();
+      await answerNo(t);
       await t.tap(find.text('Send to HR'));
       await t.pump();
-      await t.tap(find.text('Private'));
+      await t.tap(find.text('Yes'));
       await t.pump();
       await t.pump(const Duration(seconds: 1));
       g.complete();
@@ -1049,7 +1054,7 @@ void main() {
       back();
       await t.pump();
       await typeIn(t, 'Words');
-      await tapText(t, 'Send to HR');
+      await sendToHr(t);
       // Chat
       away();
       await t.pump();
@@ -1087,7 +1092,7 @@ void main() {
           await typeIn(t, 'Hello');
           h.help.fails['POST /v1/help-desk/questions'] = (403, 'NOT_OPEN');
           h.help.today = 403;
-          await tapText(t, 'Send to HR');
+          await sendToHr(t);
           expect(find.text("You're all set for today"), findsOneWidget);
         },
       );
