@@ -18,6 +18,7 @@ Future<ChosenFile?> openCamera(
   required Camera photos,
   required FileChooser files,
   String? reason,
+  bool page = false,
 }) {
   return Navigator.of(context, rootNavigator: true).push<ChosenFile>(
     MaterialPageRoute(
@@ -28,6 +29,7 @@ Future<ChosenFile?> openCamera(
         photos: photos,
         files: files,
         reason: reason,
+        page: page,
       ),
     ),
   );
@@ -45,9 +47,14 @@ class CameraScreen extends StatefulWidget {
     required this.photos,
     required this.files,
     this.reason,
+    this.page = false,
   });
 
   final String title;
+
+  /// An upright page (a letter or a certificate), not a card: the frame is
+  /// upright and the camera takes its photo at the highest setting.
+  final bool page;
 
   /// HR's reason for asking for a new photo, when this is one.
   final String? reason;
@@ -111,7 +118,7 @@ class _CameraScreenState extends State<CameraScreen>
     });
     _State next;
     try {
-      await widget.viewfinder.start();
+      await widget.viewfinder.start(highest: widget.page);
       next = _State.live;
     } on CameraRefused {
       next = _State.refused;
@@ -214,6 +221,7 @@ class _CameraScreenState extends State<CameraScreen>
           body: CameraLayout(
             title: widget.title,
             reason: widget.reason,
+            shape: widget.page ? letterShape : idCardShape,
             hint: words,
             chooseLabel: 'Choose a file',
             shutterLabel: 'Take photo',

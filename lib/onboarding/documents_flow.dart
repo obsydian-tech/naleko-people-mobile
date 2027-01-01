@@ -13,15 +13,23 @@ import 'id_check_screen.dart';
 import 'onboarding_api.dart';
 import 'words.dart';
 
-/// A sent ID the server does not list yet, per signed-in person: the number of
-/// ID files it listed before. Kept outside the screens, which are rebuilt when
-/// the person changes tabs. As on the web, it shows as With HR at once, so
-/// nobody is asked to send it twice.
+/// A sent document the server does not list yet, per signed-in person and
+/// document: the number of files it listed before. Kept outside the screens,
+/// which are rebuilt when the person changes tabs. As on the web, it shows as
+/// With HR at once, so nobody is asked to send it twice.
 final _justSent = Expando<Map<String, int>>();
+
+/// Which document the Home card opens for [mine], or null when nothing is owed.
+/// A sent-back ID first and alone, else the first owed in the server's order.
+String? nextOwed(MyOnboarding mine) {
+  if (mine.id == IdState.sentBack) return idType;
+  final owed = mine.owed;
+  return owed.isEmpty ? null : owed.first.type;
+}
 
 /// The new starter's documents, in one place for the whole signed-in frame:
 /// what Home draws, what the Documents panel draws (it opens from Home and
-/// from Me), and the sending of the ID. One per sign-in, so a panel opened on
+/// from Me), and the sending of any one document. One per sign-in, so a panel opened on
 /// either tab shows the same answer and follows every refresh.
 class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
   DocumentsFlow({
@@ -139,15 +147,22 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// The server's answer, with a just sent ID shown until the server has it.
+  String _key(String type) => '$_person|$type';
+
+  /// The server's answer, with a just sent document shown as with HR until the
+  /// server lists it.
   MyOnboarding _withSent(MyOnboarding answer) {
-    final before = _sent[_person];
-    if (before == null) return answer;
-    if (answer.idFiles > before) {
-      _sent.remove(_person);
-      return answer;
+    var shown = answer;
+    for (final d in answer.documents) {
+      final before = _sent[_key(d.type)];
+      if (before == null) continue;
+      if (d.files > before) {
+        _sent.remove(_key(d.type));
+      } else {
+        shown = shown.withHr(d.type);
+      }
     }
-    return answer.withId(IdState.withHr);
+    return shown;
   }
 
   void nowPaused() {
@@ -168,6 +183,9 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     } on Paused {
       nowPaused();
       loading = false;
+      // With nothing loaded yet Home still has something to say: the paused
+      // line (review L-1 of NH-529).
+      if (mine == null) failed = const Paused();
       notifyListeners();
       return null;
     } on Exception catch (e) {
@@ -196,20 +214,21 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
-  /// HR's reason, while the ID is sent back: shown on the camera, including
+  /// HR's reason, while [type] is sent back: shown on the camera, including
   /// from "Retake".
-  String? get _reason {
-    final m = mine;
-    return m != null && m.id == IdState.sentBack ? m.reason : null;
+  String? _reason(String type) {
+    final d = mine?.of(type);
+    return d != null && d.state == DocState.sentBack ? d.reason : null;
   }
 
   /// Something here is open that a tapped alert must not close.
   bool get isOpening => _opening;
 
-  Future<ChosenFile?> _camera(BuildContext context) => openCamera(
+  Future<ChosenFile?> _camera(BuildContext context, String type) => openCamera(
     context,
-    title: onboardingWords.idCard,
-    reason: _reason,
+    title: documentTitle(type),
+    reason: _reason(type),
+    page: isPage(type),
     viewfinder: viewfinder ?? PhoneViewfinder(files: camera),
     photos: camera,
     files: files ?? PhoneFiles(),
@@ -220,11 +239,42 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     rootNavigator: true,
   ).push<T>(MaterialPageRoute(builder: (_) => screen));
 
+  bool _reading = false;
+
+  /// The Home card's button: a fresh read first, because HR or the web may
+  /// have changed what is owed, then the journey that read points to. A sent
+  /// back ID always goes first and alone. The run of several documents is a
+  /// later card (NH-541 part 2): for now the first one owed opens by itself,
+  /// and Home asks for the next when it is back.
+  Future<void> openOwed(BuildContext context) async {
+    if (_reading || _opening) return;
+    _reading = true;
+    final MyOnboarding? fresh;
+    try {
+      fresh = await readNow();
+    } finally {
+      _reading = false;
+    }
+    if (_dead || !context.mounted) return;
+    if (fresh == null) {
+      if (!paused) showAppToast(context, onboardingWords.offline);
+      return;
+    }
+    if (paused) return;
+    final type = nextOwed(fresh);
+    if (type == null) return;
+    await takePhoto(context, from: fresh, type: type);
+  }
+
   /// "Take photo": the privacy notice if it is still to be accepted, the
   /// camera, then the check and the sending. [context] is the screen it was
   /// started from; if that screen is gone by the time a step ends, the flow
-  /// stops there.
-  Future<void> takePhoto(BuildContext context, {MyOnboarding? from}) async {
+  /// stops there. [type] is the document; the ID unless another is given.
+  Future<void> takePhoto(
+    BuildContext context, {
+    MyOnboarding? from,
+    String type = idType,
+  }) async {
     final start = from ?? mine;
     if (_opening || start == null) return;
     _opening = true;
@@ -246,25 +296,26 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
           return;
         }
       }
-      final first = await _camera(context);
+      final first = await _camera(context, type);
       if (first == null || _dead || !context.mounted) {
         if (!_dead) await load();
         return;
       }
-      final before = start.idFiles;
+      final before = start.of(type)?.files ?? 0;
       final sent = _sent;
-      final person = _person;
+      final key = _key(type);
       await _push<void>(
         context,
         IdCheckScreen(
           auth: auth,
           api: api,
           first: first,
-          takeAnother: () => _camera(context),
+          type: type,
+          takeAnother: () => _camera(context, type),
           onPaused: nowPaused,
           // Also when the screen was closed while the photo was still going.
           onSent: () {
-            sent[person] = before;
+            sent[key] = before;
             if (!_dead) load();
           },
         ),
@@ -276,10 +327,10 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// The Documents panel. The ID can be photographed from here; the other
-  /// three have no sending on the phone yet. It follows every reload, so what
-  /// HR decided while it was open shows, and an ID already with HR cannot be
-  /// sent again. While the company is paused nothing can be sent.
+  /// The Documents panel. Any of the four can be photographed from here. It
+  /// follows every reload, so what HR decided while it was open shows, and a
+  /// document already with HR cannot be sent again. While the company is
+  /// paused nothing can be sent.
   Future<void> openPanel(BuildContext context) {
     if (mine == null && !loading) load();
     return showAppSheet<void>(
@@ -295,12 +346,8 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
             load();
           },
           onAdd: (sheetContext, d) {
-            if (d.type != 'NATIONAL_ID') {
-              showComingSoon(sheetContext, DocumentsPanel.nameOf(d.type));
-              return;
-            }
             Navigator.of(sheetContext).pop();
-            takePhoto(context);
+            takePhoto(context, type: d.type);
           },
         ),
       ),

@@ -48,7 +48,24 @@ const onboardingWords = (
   add: 'Add',
   sentBack: 'Sent back',
   from: 'From',
+  // The web's approved words for the card that asks for the next document
+  // (NH-541), and the prototype's line for documents HR is checking.
+  uploadDocuments: 'Upload your documents',
+  uploadBank: 'Upload bank letter',
+  uploadNewLetter: 'Upload a new letter',
+  uploadMatric: 'Upload matric',
+  uploadNewCertificate: 'Upload a new certificate',
+  uploadQualification: 'Upload qualification',
+  hrCheckingDocuments: 'HR is checking your documents.',
 );
+
+/// The title over the camera and the check for one document.
+String documentTitle(String type) => switch (type) {
+  'BANK_CONFIRMATION' => onboardingWords.bankLetter,
+  'MATRIC_CERTIFICATE' => onboardingWords.matric,
+  'TERTIARY_QUALIFICATION' => onboardingWords.otherQualifications,
+  _ => onboardingWords.idCard,
+};
 
 /// "1 of 2 required".
 String requiredWords(int done, int of) => '$done of $of required';

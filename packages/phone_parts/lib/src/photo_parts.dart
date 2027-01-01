@@ -11,6 +11,10 @@ import 'theme.dart';
 /// An ID card is this much wider than it is high.
 const idCardShape = 1.586;
 
+/// An upright A4 page is this much wider than it is high (1 to 1.414): the
+/// shape of a bank letter or a certificate (NH-541).
+const letterShape = 1 / 1.414;
+
 const _night = Color(0xFF050507);
 const _white = Color(0xFFFFFFFF);
 
@@ -30,9 +34,14 @@ class CameraLayout extends StatelessWidget {
     this.preview,
     this.action,
     this.reason,
+    this.shape = idCardShape,
   });
 
   final String title;
+
+  /// The frame's width over its height: [idCardShape], or [letterShape] for a
+  /// page, which fills as much of the room as fits.
+  final double shape;
 
   /// HR's own words for why a new photo is needed, above the hint: two lines
   /// at most, then "…" (NH-529). Null: no line.
@@ -85,13 +94,13 @@ class CameraLayout extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Center(
                       child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 26),
+                        padding: const EdgeInsets.symmetric(horizontal: 26),
                         child: AspectRatio(
-                          aspectRatio: idCardShape,
-                          child: _Corners(),
+                          aspectRatio: shape,
+                          child: const _Corners(),
                         ),
                       ),
                     ),
@@ -299,9 +308,13 @@ class PhotoCard extends StatefulWidget {
     required this.image,
     required this.label,
     this.scanning = false,
+    this.shape = idCardShape,
   });
 
   final ImageProvider image;
+
+  /// Width over height: [idCardShape], or [letterShape] for a page.
+  final double shape;
 
   /// Read out: "The photo you took".
   final String label;
@@ -348,7 +361,7 @@ class _PhotoCardState extends State<PhotoCard>
   Widget build(BuildContext context) {
     final accent = context.colors.accent;
     return AspectRatio(
-      aspectRatio: idCardShape,
+      aspectRatio: widget.shape,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: ColoredBox(

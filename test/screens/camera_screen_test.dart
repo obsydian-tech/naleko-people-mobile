@@ -27,7 +27,7 @@ class FakeViewfinder implements Viewfinder {
   int shots = 0;
 
   @override
-  Future<void> start() async {
+  Future<void> start({bool highest = false}) async {
     starts++;
     if (refuse) throw CameraRefused();
     if (broken > 0) {
