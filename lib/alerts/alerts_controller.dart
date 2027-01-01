@@ -444,7 +444,7 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
         notifyListeners();
         bool passed;
         try {
-          passed = await auth.lock.confirm();
+          passed = await auth.confirmFace();
         } finally {
           _checking = false;
           notifyListeners();
