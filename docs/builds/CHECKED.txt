@@ -1,0 +1,4 @@
+# Side-by-side checks that passed (docs/BUILD-CHECK.md).
+# One line each: <app files fingerprint> <date> <reviewer> <report file>
+# The fingerprint is the "App files" line from the check's report.
+# The timed TestFlight upload sends a build only when its fingerprint is here.
