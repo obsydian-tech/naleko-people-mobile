@@ -149,6 +149,27 @@ class _HomeScreenState extends State<HomeScreen>
     work: widget.alerts?.work,
   );
 
+  /// The company's name, for the line under HR's name on Me. Null until read;
+  /// a failed read is tried again the next time Me is drawn.
+  final _company = ValueNotifier<String?>(null);
+  bool _readingCompany = false;
+
+  Future<void> _readCompany() async {
+    if (_readingCompany || _company.value != null) return;
+    _readingCompany = true;
+    try {
+      final body = await _client(config).getJson('/v1/company');
+      final name = body['name'];
+      if (_stillMine() && name is String && name.isNotEmpty) {
+        _company.value = name;
+      }
+    } catch (_) {
+      // The email stays under the name.
+    } finally {
+      _readingCompany = false;
+    }
+  }
+
   /// What pulling down Home runs; one per sign-in, never shared with the next.
   final _refresh = HomeRefresh();
 
@@ -243,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void stayClosed() {
-    if (mounted) showAppToast(context, hrWords.stayClosed);
+    if (mounted) showAppToast(context, hrWords.stayClosed, done: false);
   }
 
   @override
@@ -286,6 +307,7 @@ class _HomeScreenState extends State<HomeScreen>
     _flowMade?.forget();
     _needs?.forget();
     _batsi?.forget();
+    _company.value = null;
   }
 
   /// The app is back in front: the waiting list is read again (A-17).
@@ -303,12 +325,14 @@ class _HomeScreenState extends State<HomeScreen>
     _flowMade?.dispose();
     _needs?.dispose();
     _batsi?.dispose();
+    _company.dispose();
     super.dispose();
   }
 
   /// A button on the waiting list. The screens behind them are other cards
   /// (NH-544, NH-546, NH-549): until one is built, today's words.
-  void _openNeed(NeedItem item) => showAppToast(context, comingSoon);
+  void _openNeed(NeedItem item) =>
+      showAppToast(context, comingSoon, done: false);
 
   @override
   Widget build(BuildContext context) {
@@ -349,8 +373,18 @@ class _HomeScreenState extends State<HomeScreen>
       builder: (context, _) => page(
         children: [
           if (hr) ...[
-            _Who(user),
-            const _NotYet(),
+            Builder(
+              builder: (context) {
+                unawaited(_readCompany());
+                return ValueListenableBuilder(
+                  valueListenable: _company,
+                  builder: (context, company, _) => _Who(
+                    user,
+                    line: company == null ? null : '${appWords.hr} · $company',
+                  ),
+                );
+              },
+            ),
             LookAndSignOut(auth: auth, look: look, alerts: widget.alerts),
           ] else if (rights.isEmployee)
             MePage(auth: auth, user: user, holder: _holder, documents: _flow)
@@ -533,9 +567,12 @@ const _helpId = 'help';
 
 /// Top of Me: the person, centred.
 class _Who extends StatelessWidget {
-  const _Who(this.user);
+  const _Who(this.user, {this.line});
 
   final SignedInUser user;
+
+  /// The line under the name; the email when there is none.
+  final String? line;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -552,7 +589,7 @@ class _Who extends StatelessWidget {
           ),
         ),
       Text(
-        user.email,
+        line ?? user.email,
         textAlign: TextAlign.center,
         style: AppText.body(context)
             .copyWith(fontSize: 16, color: context.colors.subtle),

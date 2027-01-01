@@ -165,6 +165,8 @@ void main() {
     expect(server.calls.where((c) => c.contains('/url')), isEmpty);
     expect(server.calls.where((c) => c.contains('storage')), isEmpty);
     expect(key('hr-id-photo'), findsNothing);
+    // It was not done, so no tick beside the message.
+    expect(find.byIcon(AppIcons.check), findsNothing);
     await toastGoes(tester);
   });
 
@@ -297,8 +299,10 @@ void main() {
     server.storageBody = Uint8List.fromList([1, 2, 3, 4]);
     await openFirst(tester);
     expect(find.text('This picture could not be shown.'), findsOneWidget);
-    expect(find.text('This file is a PDF. Open it on the web to see it.'),
-        findsNothing);
+    expect(
+      find.text('This file is a PDF. Open it on the web to see it.'),
+      findsNothing,
+    );
     expect(key('hr-accept'), findsNothing);
     expect(key('hr-ask-new'), findsNothing);
     expect(server.calls.where((c) => c.startsWith('PATCH')), isEmpty);
@@ -457,7 +461,11 @@ void main() {
       await expectLater(
         server.api.waiting(),
         throwsA(
-          isA<Refused>().having((e) => e.words, 'words', "You can't open this."),
+          isA<Refused>().having(
+            (e) => e.words,
+            'words',
+            "You can't open this.",
+          ),
         ),
       );
     });

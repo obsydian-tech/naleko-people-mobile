@@ -1372,8 +1372,9 @@ class AppSegments<T> extends StatelessWidget {
   }
 }
 
-/// A short notice above the tabs, gone after 2.6 seconds.
-void showAppToast(BuildContext context, String text) {
+/// A short notice above the tabs, gone after 2.6 seconds. The tick says
+/// something was done: pass [done] false when it was not.
+void showAppToast(BuildContext context, String text, {bool done = true}) {
   final overlay = Overlay.of(context);
   late final OverlayEntry entry;
   entry = OverlayEntry(
@@ -1396,8 +1397,10 @@ void showAppToast(BuildContext context, String text) {
                 ),
                 child: Row(
                   children: [
-                    Icon(AppIcons.check, size: 22, color: c.background),
-                    const SizedBox(width: 10),
+                    if (done) ...[
+                      Icon(AppIcons.check, size: 22, color: c.background),
+                      const SizedBox(width: 10),
+                    ],
                     Expanded(
                       child: Text(
                         text,

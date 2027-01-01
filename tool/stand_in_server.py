@@ -90,7 +90,7 @@ class H(BaseHTTPRequestHandler):
                            'tax_number': {'held': True, 'last4': '3210'}}})
         if path == '/v1/help-desk/home': return self._send(200, {'welcome': '', 'topics': [], 'often': []})
         if path == '/v1/help-desk/ask-form':
-            return self._send(200, {'topics': [], 'none': {'readers': [], 'seen': 'x'}})
+            return self._send(200, {'topics': [], 'none': {'readers': {'hr': True, 'names': []}, 'seen': 'x'}})
         if path == '/v1/help-desk/questions' and method == 'GET': return self._send(200, {'questions': [], 'more': False})
         if path == '/v1/help-desk/private-contacts': return self._send(200, {'people': [], 'outside': None})
         if path == '/v1/company': return self._send(200, {'name': 'Kestrel Freight'})

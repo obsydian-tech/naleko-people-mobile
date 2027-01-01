@@ -218,7 +218,7 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
         // A changed face set has already sent the person to the password
         // screen (NH-559); no second message there.
         if (mounted && widget.auth.status == AuthStatus.signedIn) {
-          showAppToast(context, hrWords.stayClosed);
+          showAppToast(context, hrWords.stayClosed, done: false);
         }
         return;
       }
@@ -233,14 +233,16 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
         file = got[0] as OpenedFile;
         comparisons = got[1] as List<Comparison>;
       } on Paused {
-        if (mounted) showAppToast(context, onboardingWords.paused);
+        if (mounted) showAppToast(context, onboardingWords.paused, done: false);
         return;
       } on Refused catch (e) {
-        if (mounted) showAppToast(context, e.words);
+        if (mounted) showAppToast(context, e.words, done: false);
         await _load();
         return;
       } catch (_) {
-        if (mounted) showAppToast(context, onboardingWords.offline);
+        if (mounted) {
+          showAppToast(context, onboardingWords.offline, done: false);
+        }
         return;
       }
       // Signed out while the file was coming: nothing opens, nothing is kept.

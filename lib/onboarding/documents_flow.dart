@@ -321,7 +321,7 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (_dead || !context.mounted) return;
     if (fresh == null) {
-      if (!paused) showAppToast(context, onboardingWords.offline);
+      if (!paused) showAppToast(context, onboardingWords.offline, done: false);
       return;
     }
     if (paused) return;
