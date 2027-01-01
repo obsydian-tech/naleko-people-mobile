@@ -211,6 +211,25 @@ void main() {
       expect(find.text("You're all set for today"), findsOneWidget);
     });
 
+    testWidgets('paused, sent-back ID not required: all set, no button', (
+      tester,
+    ) async {
+      server
+        ..idState = 'SENT_BACK'
+        ..idRequired = false
+        ..bankOwed = false
+        ..consented = false
+        ..fails['/v1/me/consent'] = (403, 'Company paused');
+      await start(tester);
+      await tap(tester, find.text('Take photo'));
+      await tap(tester, key('agree'));
+      await tap(tester, key('accept'));
+      expect(find.text('Changes are switched off for now.'), findsOneWidget);
+      expect(find.text("You're all set for today"), findsOneWidget);
+      expect(find.text('Take photo'), findsNothing);
+      expect(find.text('Upload your documents'), findsNothing);
+    });
+
     testWidgets('a paused read with nothing loaded shows the paused line', (
       tester,
     ) async {

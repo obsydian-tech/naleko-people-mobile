@@ -53,6 +53,25 @@ class _ComposeScreenState extends State<ComposeScreen> {
   bool _lineShown = false;
   String? _error;
 
+  /// "Is this private, or about someone in HR?": null until answered, true for
+  /// Yes. Lives in this screen only: not in the store, storage, a log or a
+  /// request (NH-565).
+  bool? _private;
+
+  /// The box's own lines and the question's line, each under its own part.
+  String? _boxError;
+  String? _askError;
+
+  /// Up by one for each refused tap, so a screen reader reads the line again.
+  int _refused = 0;
+
+  /// Up by one when Yes is chosen: a read or an open check that began earlier
+  /// is then too old to set a line (L-1).
+  int _gen = 0;
+
+  final _boxKey = GlobalKey();
+  final _askKey = GlobalKey();
+
   HelpStore get _store => widget.store;
 
   @override
@@ -83,7 +102,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
     if (now == _lastTyped) return;
     _lastTyped = now;
     _hint.typed(now);
-    if (_error != null) setState(() => _error = null);
+    if (_error != null || _boxError != null) {
+      setState(() {
+        _error = null;
+        _boxError = null;
+      });
+    }
   }
 
   void _changed() {
@@ -96,7 +120,14 @@ class _ComposeScreenState extends State<ComposeScreen> {
     setState(() {});
   }
 
+  /// While Yes is chosen no error line is stored.
+  void _setError(String? e) {
+    if (e != null && _private == true) return;
+    _error = e;
+  }
+
   Future<bool> _readForm({bool opening = false}) async {
+    final gen = _gen;
     try {
       final f = await _store.api.askForm();
       if (!mounted || _store.isClosed) return false;
@@ -105,9 +136,16 @@ class _ComposeScreenState extends State<ComposeScreen> {
     } catch (e) {
       if (!mounted) return false;
       final f = classify(e);
+      if (gen != _gen || _private == true) {
+        // No line now, but Help closed still takes the person to Home.
+        if (f == Failure.closed || f == Failure.gone) {
+          _store.checkOpen(force: true);
+        }
+        return false;
+      }
       // Nothing was sent: on opening it is only that the read went wrong.
       if (opening && (f == Failure.notSent || f == Failure.used)) {
-        setState(() => _error = helpWords.wrong);
+        setState(() => _setError(helpWords.wrong));
       } else {
         _fail(f);
       }
@@ -116,27 +154,82 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 
   void _fail(Failure f) {
+    final gen = _gen;
     if (f == Failure.closed || f == Failure.gone) {
       _store.checkOpen(force: true).then((_) {
-        if (!mounted) return;
+        if (!mounted || gen != _gen) return;
         // Closed: the store's listener takes the person to Home.
-        if (_store.open != false) setState(() => _error = helpWords.notSent);
+        if (_store.open != false) {
+          setState(() => _setError(helpWords.notSent));
+        }
       });
       return;
     }
-    setState(() => _error = failureWords(f));
+    setState(() => _setError(failureWords(f)));
+  }
+
+  void _choose(bool priv) {
+    if (_busy) return;
+    if (!priv) {
+      setState(() {
+        _private = false;
+        _askError = null;
+      });
+      return;
+    }
+    // Yes: as the old "Private" button did, then the words are gone.
+    _gen++;
+    _hint.stop();
+    _store.wipeDraft();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _private = true;
+      _error = null;
+      _boxError = null;
+      _askError = null;
+    });
+  }
+
+  /// A refused Send: the keyboard closes first, then the first wrong part is
+  /// scrolled to once the room is back.
+  void _refuse(GlobalKey first) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    var tries = 0;
+    void again(Duration _) {
+      if (!mounted) return;
+      final inset = MediaQuery.viewInsetsOf(context).bottom;
+      if (inset > 0 && tries++ < 30) {
+        SchedulerBinding.instance.addPostFrameCallback(again);
+        SchedulerBinding.instance.scheduleFrame();
+        return;
+      }
+      final ctx = first.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(ctx, duration: Duration.zero, alignment: 0);
+      }
+    }
+
+    SchedulerBinding.instance.addPostFrameCallback(again);
+    SchedulerBinding.instance.scheduleFrame();
   }
 
   Future<void> _send() async {
     if (_busy) return;
     final raw = _store.compose.text;
     final trimmed = raw.trim();
-    if (trimmed.isEmpty) {
-      setState(() => _error = helpWords.required);
-      return;
-    }
-    if (characters(trimmed) > 4000) {
-      setState(() => _error = helpWords.tooLong);
+    // The answer comes first: with none, nothing is sent and nothing is read.
+    final box = trimmed.isEmpty
+        ? helpWords.required
+        : characters(trimmed) > 4000
+        ? helpWords.tooLong
+        : null;
+    if (_private != false || box != null) {
+      setState(() {
+        _refused++;
+        _boxError = box;
+        _askError = _private == null ? helpWords.required : null;
+      });
+      _refuse(box != null ? _boxKey : _askKey);
       return;
     }
     // One tap is one question: busy from this moment.
@@ -192,19 +285,19 @@ class _ComposeScreenState extends State<ComposeScreen> {
     }
   }
 
-  void _private() {
-    // While a question is going out, Private and the hint do nothing.
+  void _openPrivate() {
     if (_busy) return;
-    _hint.stop();
-    _store.wipeDraft();
     showPrivate(context, store: _store, links: widget.links);
   }
 
   @override
   Widget build(BuildContext context) {
     final form = _store.form;
-    final lines = form == null ? const <String>[] : readersLines(form.readers);
-    if (form != null && !_lineShown) {
+    final lines = form == null || _private == true
+        ? const <String>[]
+        : readersLines(form.readers);
+    final yes = _private == true;
+    if (form != null && !_lineShown && !yes) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (mounted) _lineShown = true;
       });
@@ -223,71 +316,132 @@ class _ComposeScreenState extends State<ComposeScreen> {
             children: [
               BackBar(title: helpWords.askHr, backLabel: helpWords.back),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 12,
+                // What is left under the top bar, keyboard taken off: the
+                // lines and the button together never take more than this.
+                child: LayoutBuilder(
+                  builder: (context, room) => Column(
                     children: [
-                      LongAnswer(
-                        label: helpWords.typeQuestion,
-                        controller: _store.compose,
-                      ),
-                      if (hint != null)
-                        AppList(
-                          children: [
-                            AppListItem(
-                              key: const Key('hint'),
-                              title: hint.title,
-                              subtitle: helpWords.answerReady,
-                              icon: AppIcons.lifeBuoy,
-                              onTap: _busy
-                                  ? null
-                                  : () => showAnswer(
-                                      context,
-                                      store: _store,
-                                      links: widget.links,
-                                      id: hint.id,
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 12,
+                            children: [
+                              if (!yes) ...[
+                                KeyedSubtree(
+                                  key: _boxKey,
+                                  child: LongAnswer(
+                                    label: helpWords.typeQuestion,
+                                    controller: _store.compose,
+                                  ),
+                                ),
+                                if (_boxError != null)
+                                  Semantics(
+                                    key: ValueKey('box-error-$_refused'),
+                                    liveRegion: true,
+                                    child: Text(
+                                      _boxError!,
+                                      key: const Key('box-error'),
+                                      style: AppText.small(context)
+                                          .copyWith(color: context.colors.warn),
                                     ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-                child: _Bounded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 8,
-                    children: [
-                      for (final l in lines)
-                        Text(l, style: AppText.small(context)),
-                      if (_error != null)
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            _error!,
-                            key: const Key('error'),
-                            style: AppText.small(context)
-                                .copyWith(color: context.colors.warn),
+                                  ),
+                              ],
+                              if (!yes && hint != null)
+                                AppList(
+                                  children: [
+                                    AppListItem(
+                                      key: const Key('hint'),
+                                      title: hint.title,
+                                      subtitle: helpWords.answerReady,
+                                      icon: AppIcons.lifeBuoy,
+                                      onTap: _busy
+                                          ? null
+                                          : () => showAnswer(
+                                              context,
+                                              store: _store,
+                                              links: widget.links,
+                                              id: hint.id,
+                                            ),
+                                    ),
+                                  ],
+                                ),
+                              KeyedSubtree(
+                                key: _askKey,
+                                child: AppChoices<bool>(
+                                  label: helpWords.isPrivate,
+                                  chosen: _private,
+                                  onChanged: _busy ? null : _choose,
+                                  choices: [
+                                    AppChoice(
+                                      value: false,
+                                      title: helpWords.noSendIt,
+                                    ),
+                                    AppChoice(
+                                      value: true,
+                                      title: helpWords.yes,
+                                      subtitle: helpWords.showWho,
+                                    ),
+                                  ],
+                                  error: _askError,
+                                  errorTurn: _refused,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ButtonPair(
-                        mainWider: true,
-                        second: BigButton(
-                          label: helpWords.private,
-                          icon: AppIcons.lock,
-                          style: BigButtonStyle.quiet,
-                          onPressed: _private,
-                        ),
-                        main: BigButton(
-                          label: helpWords.sendToHr,
-                          icon: AppIcons.send,
-                          busy: _busy,
-                          onPressed: _send,
+                      ),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: room.maxHeight),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 8,
+                            children: [
+                              if (lines.isNotEmpty || _error != null)
+                                _Bounded(
+                                  room: room.maxHeight,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    spacing: 8,
+                                    children: [
+                                      for (final l in lines)
+                                        Text(l, style: AppText.small(context)),
+                                      if (_error != null)
+                                        Semantics(
+                                          key: ValueKey('error-$_refused'),
+                                          liveRegion: true,
+                                          child: Text(
+                                            _error!,
+                                            key: const Key('error'),
+                                            style: AppText.small(context)
+                                                .copyWith(
+                                                  color: context.colors.warn,
+                                                ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              if (yes)
+                                BigButton(
+                                  label: helpWords.somethingPrivate,
+                                  icon: AppIcons.lock,
+                                  onPressed: _openPrivate,
+                                )
+                              else
+                                BigButton(
+                                  label: helpWords.sendToHr,
+                                  icon: AppIcons.send,
+                                  busy: _busy,
+                                  onPressed: _send,
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -302,18 +456,20 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 }
 
-/// The bottom block never takes more than two fifths of the screen: at the
-/// largest text it scrolls instead of pushing the rest off.
+/// The lines above the button take at most a quarter of the room, or what is
+/// left after the button, whichever is less: at the largest text they scroll.
 class _Bounded extends StatelessWidget {
-  const _Bounded({required this.child});
+  const _Bounded({required this.room, required this.child});
 
+  /// The height the screen has left, with the keyboard taken off.
+  final double room;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: BoxConstraints(
-      maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+  Widget build(BuildContext context) => Flexible(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: room * 0.25),
+      child: SingleChildScrollView(child: child),
     ),
-    child: SingleChildScrollView(child: child),
   );
 }

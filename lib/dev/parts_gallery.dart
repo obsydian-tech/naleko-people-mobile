@@ -89,6 +89,7 @@ class _PartsPageState extends State<PartsPage> {
   final _message = TextEditingController();
   bool _ticked = true;
   int _look = 0;
+  bool? _private;
   String? _reason = 'Too dark';
   int? _score = 4;
   bool _leaving = false;
@@ -265,20 +266,20 @@ class _PartsPageState extends State<PartsPage> {
         readOut: (n) => '$n out of 5',
         onScore: (n) => setState(() => _score = n),
       ),
-      ButtonPair(
-        second: BigButton(
-          label: 'Private',
-          icon: AppIcons.lock,
-          style: BigButtonStyle.quiet,
-          onPressed: () {},
-        ),
-        main: BigButton(
-          label: 'Send to HR',
-          icon: AppIcons.send,
-          onPressed: () {},
-        ),
-        mainWider: true,
+      AppChoices<bool>(
+        label: 'Is this private, or about someone in HR?',
+        chosen: _private,
+        onChanged: (v) => setState(() => _private = v),
+        choices: const [
+          AppChoice(value: false, title: 'No, send it to HR'),
+          AppChoice(
+            value: true,
+            title: 'Yes',
+            subtitle: 'We show you who to speak to instead',
+          ),
+        ],
       ),
+      BigButton(label: 'Send to HR', icon: AppIcons.send, onPressed: () {}),
     ],
   );
 
