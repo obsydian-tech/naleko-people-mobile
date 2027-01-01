@@ -102,8 +102,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       final f = classify(e);
       if (f == Failure.gone) return _leave();
       if (f == Failure.closed) {
-        // Help may have been closed: ask, and the store sends us Home.
-        _store.checkOpen(force: true);
+        // Help may have been closed: ask, and the store sends us Home. If it
+        // is still open and there is nothing to show yet, say so.
+        await _store.checkOpen(force: true);
+        if (mounted && _store.open != false && _q == null) {
+          setState(() => _failed = true);
+        }
         return;
       }
       if (_q == null) setState(() => _failed = true);
@@ -181,11 +185,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         case Failure.closed:
           await _store.checkOpen(force: true);
           if (!mounted) return;
-          if (_store.open == false) {
-            Navigator.of(context).pop();
-          } else {
-            setState(() => _error = helpWords.notSent);
-          }
+          // Closed: the store's listener takes the person to Home.
+          if (_store.open != false) setState(() => _error = helpWords.notSent);
         default:
           setState(() => _error = failureWords(f));
       }

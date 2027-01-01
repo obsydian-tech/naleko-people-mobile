@@ -522,6 +522,7 @@ void main() {
       await tapText(tester, 'Send to HR');
       expect(find.text('Send to HR'), findsNothing);
       expect(find.text('Help'), findsNothing);
+      expect(find.text("You're all set for today"), findsOneWidget);
     });
   });
 
@@ -1073,5 +1074,55 @@ void main() {
       expect(r.results, isNotEmpty);
       r.dispose();
     });
+    for (final still in [true, false]) {
+      testWidgets(
+        'review round 2 P15 refused because Help closed while asking: Home shows, still $still',
+        (t) async {
+          await h.start(t);
+          if (!still) {
+            t.platformDispatcher.clearAccessibilityFeaturesTestValue();
+          }
+          await h.openHelp(t);
+          await tapText(t, 'Ask HR a question');
+          await typeIn(t, 'Hello');
+          h.help.fails['POST /v1/help-desk/questions'] = (403, 'NOT_OPEN');
+          h.help.today = 403;
+          await tapText(t, 'Send to HR');
+          expect(find.text("You're all set for today"), findsOneWidget);
+        },
+      );
+      testWidgets(
+        'review round 2 P16 the same when writing back in the chat, still $still',
+        (t) async {
+          await chat(t);
+          if (!still) {
+            t.platformDispatcher.clearAccessibilityFeaturesTestValue();
+          }
+          await typeIn(t, 'Hello');
+          h.help.fails['POST /v1/help-desk/questions/q1/reply'] = (
+            403,
+            'NOT_OPEN',
+          );
+          h.help.today = 403;
+          await t.tap(find.bySemanticsLabel('Send to HR').last);
+          await t.pumpAndSettle();
+          expect(find.text("You're all set for today"), findsOneWidget);
+        },
+      );
+    }
+    testWidgets(
+      'review round 2 P17 a chat whose first read is refused while Help is open says so',
+      (t) async {
+        h.help.questions = [h.help.line('q7')];
+        h.help.fails['GET /v1/help-desk/questions/q7'] = (403, 'Forbidden');
+        await h.start(t);
+        await h.openHelp(t);
+        await t.tap(find.text('Question q7'));
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        await t.pump(const Duration(seconds: 1));
+        expect(find.text('Try again'), findsOneWidget);
+      },
+    );
   });
 }

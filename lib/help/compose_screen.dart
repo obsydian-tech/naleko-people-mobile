@@ -119,11 +119,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
     if (f == Failure.closed || f == Failure.gone) {
       _store.checkOpen(force: true).then((_) {
         if (!mounted) return;
-        if (_store.open == false) {
-          Navigator.of(context).pop();
-        } else {
-          setState(() => _error = helpWords.notSent);
-        }
+        // Closed: the store's listener takes the person to Home.
+        if (_store.open != false) setState(() => _error = helpWords.notSent);
       });
       return;
     }
