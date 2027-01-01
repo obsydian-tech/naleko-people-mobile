@@ -144,8 +144,8 @@ class HrDocumentsApi {
     ];
   }
 
-  /// Asks for the 15 minute link and fetches the file. Only called once the
-  /// phone has checked face or fingerprint. Nothing is written to the phone.
+  /// Asks for the 15 minute link and fetches the file. Nothing is written to
+  /// the phone. (No face check of its own: NH-566.)
   Future<OpenedFile> open(WaitingDocument doc) async {
     final link = await _call(
       () => client.getJson('/v1/documents/${Uri.encodeComponent(doc.id)}/url'),

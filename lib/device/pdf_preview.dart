@@ -17,7 +17,7 @@ abstract class PdfPreview {
 
 /// One opened PDF. [close] lets go of it; call it when the panel closes.
 abstract class PdfPages {
-  /// How many pages will be shown (never more than [PdfPreview.mostPages]).
+  /// How many pages there are (never more than [PdfLimits.mostPages]).
   int get count;
 
   /// One page as a picture [width] pixels wide. Null when it cannot be drawn.
@@ -52,6 +52,10 @@ class PhonePdfPreview implements PdfPreview {
 
   static const channel = MethodChannel('com.naleko.peopleMobile/pdf');
 
+  /// Every opened document has its own number, so a late page or a late close
+  /// for an old document can never touch a newer one.
+  static int _last = 0;
+
   /// The iPhone build only.
   static PdfPreview forThisPhone() =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
@@ -64,10 +68,20 @@ class PhonePdfPreview implements PdfPreview {
   @override
   Future<PdfPages?> open(Uint8List bytes) async {
     if (bytes.isEmpty || bytes.length > PdfLimits.mostBytes) return null;
+    final id = ++_last;
     try {
-      final count = await channel.invokeMethod<int>('open', bytes);
+      final count = await channel.invokeMethod<int>('open', {
+        'id': id,
+        'bytes': bytes,
+      });
       if (count == null || count < 1) return null;
-      return _Pages(count.clamp(1, PdfLimits.mostPages));
+      // Too many pages is refused, never cut: HR must not decide on a
+      // document of which only the start was shown.
+      if (count > PdfLimits.mostPages) {
+        await _Pages(id, count).close();
+        return null;
+      }
+      return _Pages(id, count);
     } catch (_) {
       return null;
     }
@@ -75,7 +89,9 @@ class PhonePdfPreview implements PdfPreview {
 }
 
 class _Pages implements PdfPages {
-  _Pages(this.count);
+  _Pages(this.id, this.count);
+
+  final int id;
 
   @override
   final int count;
@@ -84,6 +100,7 @@ class _Pages implements PdfPages {
   Future<Uint8List?> page(int index, {required int width}) async {
     try {
       return await PhonePdfPreview.channel.invokeMethod<Uint8List>('page', {
+        'id': id,
         'index': index,
         'width': width.clamp(200, PdfLimits.widestPixels),
       });
@@ -95,7 +112,7 @@ class _Pages implements PdfPages {
   @override
   Future<void> close() async {
     try {
-      await PhonePdfPreview.channel.invokeMethod<void>('close');
+      await PhonePdfPreview.channel.invokeMethod<void>('close', {'id': id});
     } catch (_) {}
   }
 }

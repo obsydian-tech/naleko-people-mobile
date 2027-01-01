@@ -125,7 +125,16 @@ class FakeHrServer {
 /// A PDF drawn in memory, answered by the test. Counts what was asked so a
 /// test can see the document is let go when the panel closes.
 class FakePdfPreview implements PdfPreview {
-  FakePdfPreview({this.pages = 2, this.opens = true, this.failPage, this.gate});
+  FakePdfPreview({
+    this.pages = 2,
+    this.opens = true,
+    this.failPage,
+    this.gate,
+    this.garbage = false,
+  });
+
+  /// Page bytes that are not a picture, when set.
+  final bool garbage;
 
   /// Pages wait for this, when set.
   final Completer<void>? gate;
@@ -163,6 +172,7 @@ class _FakePages implements PdfPages {
     owner.pagesAsked.add(index);
     await owner.gate?.future;
     if (owner.failPage == index) return null;
+    if (owner.garbage) return Uint8List.fromList([1, 2, 3, 4, 5]);
     return testPhoto(width: 300);
   }
 

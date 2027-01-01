@@ -11,6 +11,9 @@ final class PdfPreviewBridge {
 
   private let queue = DispatchQueue(label: "com.naleko.peopleMobile.pdf")
   private var document: PDFDocument?
+  /// The number Dart gave the open document; a page or close for any other
+  /// number is ignored.
+  private var documentId = 0
   private let mostPages = 20
 
   func register(messenger: FlutterBinaryMessenger) {
@@ -24,7 +27,10 @@ final class PdfPreviewBridge {
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     switch call.method {
     case "open":
-      guard let typed = call.arguments as? FlutterStandardTypedData else {
+      guard let args = call.arguments as? [String: Any],
+        let id = args["id"] as? Int,
+        let typed = args["bytes"] as? FlutterStandardTypedData
+      else {
         result(nil)
         return
       }
@@ -32,17 +38,23 @@ final class PdfPreviewBridge {
       queue.async {
         // A new document lets go of the one before.
         self.document = nil
+        self.documentId = id
         // Password protected, broken or empty: nothing is shown.
-        guard let doc = PDFDocument(data: data), !doc.isLocked, doc.pageCount > 0 else {
+        // Too many pages is refused, not cut: HR must never decide on a
+        // document of which they saw only the start.
+        guard let doc = PDFDocument(data: data), !doc.isLocked, doc.pageCount > 0,
+          doc.pageCount <= self.mostPages
+        else {
           DispatchQueue.main.async { result(nil) }
           return
         }
         self.document = doc
-        let count = min(doc.pageCount, self.mostPages)
+        let count = doc.pageCount
         DispatchQueue.main.async { result(count) }
       }
     case "page":
       guard let args = call.arguments as? [String: Any],
+        let id = args["id"] as? Int,
         let index = args["index"] as? Int,
         let width = args["width"] as? Int
       else {
@@ -50,7 +62,10 @@ final class PdfPreviewBridge {
         return
       }
       queue.async {
-        let png = self.render(index: index, width: CGFloat(min(max(width, 200), 1600)))
+        let png =
+          id == self.documentId
+          ? self.render(index: index, width: CGFloat(min(max(width, 200), 1600)))
+          : nil
         DispatchQueue.main.async {
           if let png = png {
             result(FlutterStandardTypedData(bytes: png))
@@ -60,8 +75,11 @@ final class PdfPreviewBridge {
         }
       }
     case "close":
+      let id = (call.arguments as? [String: Any])?["id"] as? Int
       queue.async {
-        self.document = nil
+        // Only the document asked about: a late close for an old one leaves
+        // the newer one alone.
+        if id == self.documentId { self.document = nil }
         DispatchQueue.main.async { result(nil) }
       }
     default:
@@ -99,12 +117,20 @@ final class PdfPreviewBridge {
       // PDF pages are drawn upside down, and may be turned or cropped: the
       // drawing transform takes care of both.
       drawing.translateBy(x: 0, y: size.height)
-      drawing.scaleBy(x: 1, y: -1)
+      drawing.scaleBy(x: scale, y: -scale)
+      // The drawing transform never enlarges, so it is given a box of the
+      // page's own size (points) and the enlarging is done by the scale above.
       drawing.concatenate(
         cgPage.getDrawingTransform(
-          .cropBox, rect: CGRect(origin: .zero, size: size), rotate: 0,
-          preserveAspectRatio: true))
+          .cropBox, rect: CGRect(x: 0, y: 0, width: pageWidth, height: pageHeight),
+          rotate: 0, preserveAspectRatio: true))
       drawing.drawPDFPage(cgPage)
+      // Stamps, signatures and filled-in form boxes are annotations: draw them
+      // in the same page space, so what HR sees is what the employee sent.
+      for annotation in page.annotations where annotation.shouldDisplay {
+        if annotation.type == "Popup" { continue }
+        annotation.draw(with: .cropBox, in: drawing)
+      }
     }
     return image.pngData()
   }

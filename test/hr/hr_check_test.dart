@@ -110,6 +110,25 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// A PDF's pages are made ready one after the other, each decoded for real.
+  /// The spinner never settles, so pump by hand and settle at the end.
+  Future<void> pagesDrawn(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openPdf(WidgetTester tester) async {
+    await start(tester);
+    await tester.tap(find.text('Check').first);
+    await tester.pump(const Duration(milliseconds: 100));
+    await pagesDrawn(tester);
+  }
+
   Future<void> openFirst(WidgetTester tester) async {
     await start(tester);
     await tap(tester, find.text('Check').first);
@@ -280,8 +299,7 @@ void main() {
       final pdf = server.pdf = FakePdfPreview(pages: 2);
       server.contentType = 'application/pdf';
       server.storageBody = Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 1, 2]);
-      await openFirst(tester);
-      await drawn(tester);
+      await openPdf(tester);
       expect(pdf.openedWith, hasLength(1));
       expect(pdf.pagesAsked, [0, 1]);
       expect(key('hr-pdf-page-0'), findsOneWidget);
@@ -305,8 +323,7 @@ void main() {
     testWidgets('the document is let go when the panel closes', (tester) async {
       final pdf = server.pdf = FakePdfPreview();
       server.contentType = 'application/pdf';
-      await openFirst(tester);
-      await drawn(tester);
+      await openPdf(tester);
       expect(pdf.closed, 0);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
@@ -319,8 +336,7 @@ void main() {
     ) async {
       final pdf = server.pdf = FakePdfPreview(opens: false);
       server.contentType = 'application/pdf';
-      await openFirst(tester);
-      await drawn(tester);
+      await openPdf(tester);
       expect(find.text('This PDF could not be shown.'), findsOneWidget);
       expect(key('hr-accept'), findsNothing);
       expect(key('hr-ask-new'), findsNothing);
@@ -332,8 +348,7 @@ void main() {
     ) async {
       server.pdf = FakePdfPreview(pages: 3, failPage: 1);
       server.contentType = 'application/pdf';
-      await openFirst(tester);
-      await drawn(tester);
+      await openPdf(tester);
       expect(find.text('This PDF could not be shown.'), findsOneWidget);
       expect(key('hr-accept'), findsNothing);
       expect(server.calls.where((c) => c.startsWith('PATCH')), isEmpty);
@@ -346,24 +361,31 @@ void main() {
       server.pdf = FakePdfPreview(pages: 2, gate: gate);
       server.contentType = 'application/pdf';
       await start(tester);
-      // The spinner never settles, so pump by hand.
       await tester.tap(find.text('Check').first);
-      for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
         await tester.pump(const Duration(milliseconds: 100));
       }
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
       // The pages are still being drawn.
       expect(key('hr-accept'), findsNothing);
       expect(key('hr-pdf-pages'), findsOneWidget);
       gate.complete();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
-      );
-      await tester.pumpAndSettle();
+      await pagesDrawn(tester);
       expect(key('hr-accept'), findsOneWidget);
+    });
+
+    testWidgets('page bytes that are not a picture: broken, no decision', (
+      tester,
+    ) async {
+      server.pdf = FakePdfPreview(pages: 1, garbage: true);
+      server.contentType = 'application/pdf';
+      await openPdf(tester);
+      expect(find.text('This PDF could not be shown.'), findsOneWidget);
+      expect(key('hr-accept'), findsNothing);
+      expect(key('hr-ask-new'), findsNothing);
     });
   });
 

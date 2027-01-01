@@ -122,7 +122,25 @@ class _IdCheckPanelState extends State<IdCheckPanel>
         }
         return;
       }
-      setState(() => _pageImages.add(MemoryImage(png)));
+      final image = MemoryImage(png);
+      // A page counts as drawn only when the picture really decodes.
+      var decoded = true;
+      if (!mounted) {
+        image.evict();
+        return;
+      }
+      // ignore: use_build_context_synchronously
+      await precacheImage(image, context, onError: (_, _) => decoded = false);
+      if (_closed) {
+        image.evict();
+        return;
+      }
+      if (!decoded) {
+        image.evict();
+        if (mounted) setState(() => _broken = true);
+        return;
+      }
+      setState(() => _pageImages.add(image));
     }
     if (mounted) {
       setState(() {
