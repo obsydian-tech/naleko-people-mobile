@@ -23,7 +23,7 @@ class _OffLock implements DeviceLock {
   bool get isOn => false;
 
   @override
-  Future<bool> unlock() async => true;
+  Future<bool> unlock({String? reason, bool carryOnAway = true}) async => true;
 
   @override
   Future<bool> confirm() async {

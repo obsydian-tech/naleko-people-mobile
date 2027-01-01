@@ -10,16 +10,20 @@ import '../device/camera.dart';
 import '../device/files.dart';
 import '../device/viewfinder.dart';
 import '../device/push.dart';
-import '../hr/hr_documents_api.dart';
 import '../device/links.dart';
 import '../help/compose_screen.dart';
 import '../help/help_api.dart';
 import '../help/help_scope.dart';
 import '../help/help_tab.dart';
+import '../hr/hr_documents_api.dart';
 import '../hr/hr_home.dart';
 import '../onboarding/employee_home.dart';
 import '../onboarding/onboarding_api.dart';
 import '../look.dart';
+import '../me/details_holder.dart';
+import '../me/me_page.dart';
+import '../me/my_details.dart';
+import '../me/panels.dart';
 import 'account_panel.dart';
 import 'phone_test.dart';
 
@@ -28,7 +32,7 @@ final _documentApis = Expando<HrDocumentsApi>();
 
 /// The signed-in frame, one per role: an employee gets Home, Me and Help; HR
 /// gets Home, Search, Batsi and Me. A tab with nothing behind it yet says so.
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.auth,
@@ -40,6 +44,7 @@ class HomeScreen extends StatelessWidget {
     this.camera,
     this.viewfinder,
     this.files,
+    this.detailsApi,
     this.helpApi,
     this.links,
   });
@@ -57,8 +62,45 @@ class HomeScreen extends StatelessWidget {
   /// Only tests set these.
   final Viewfinder? viewfinder;
   final FileChooser? files;
+  final MyDetailsApi? detailsApi;
   final HelpApi? helpApi;
   final LinkOpener? links;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  AuthController get auth => widget.auth;
+  SignedInUser get user => widget.user;
+  AppConfig get config => widget.config;
+  LookController get look => widget.look;
+
+  /// The last answer for Me and Bank: one per sign-in, kept here because the
+  /// shell throws a tab away on every switch. Emptied on sign-out.
+  late final MyDetailsHolder _holder = MyDetailsHolder(
+    widget.detailsApi ??
+        MyDetailsApi(
+          client: ApiClient(config: config, tokenProvider: auth.idToken),
+        ),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    auth.addListener(_authChanged);
+  }
+
+  void _authChanged() {
+    if (auth.status != AuthStatus.signedIn) _holder.clear();
+  }
+
+  @override
+  void dispose() {
+    auth.removeListener(_authChanged);
+    _holder.dispose();
+    super.dispose();
+  }
 
   /// HR's document routes on their own server address; null when the build
   /// was given none.
@@ -97,9 +139,12 @@ class HomeScreen extends StatelessWidget {
       tab: AppTab(label: appWords.me, icon: AppIcons.user),
       builder: (context, _) => page(
         children: [
-          _Who(user),
-          const _NotYet(),
-          PhoneTest(push: ApplePush(), camera: camera ?? PhoneCamera()),
+          if (hr) ...[
+            _Who(user),
+            const _NotYet(),
+          ] else
+            MePage(auth: auth, user: user, holder: _holder),
+          PhoneTest(push: ApplePush(), camera: widget.camera ?? PhoneCamera()),
           if (hr) LookAndSignOut(auth: auth, look: look),
         ],
       ),
@@ -113,7 +158,7 @@ class HomeScreen extends StatelessWidget {
               // A new person starts afresh.
               key: ValueKey(user.email),
               auth: auth,
-              api: hrApi ?? _documentsApi(),
+              api: widget.hrApi ?? _documentsApi(),
               page: (title, children) =>
                   page(title: title, mark: true, children: children),
             ),
@@ -132,12 +177,12 @@ class HomeScreen extends StatelessWidget {
         ],
       );
     }
-    final links = this.links ?? const PhoneLinks();
+    final links = widget.links ?? const PhoneLinks();
     return HelpScope(
       // A new person starts afresh.
       key: ValueKey(('help', user.email)),
       api:
-          helpApi ??
+          widget.helpApi ??
           HelpApi(
             client: ApiClient(config: config, tokenProvider: auth.idToken),
           ),
@@ -167,21 +212,25 @@ class HomeScreen extends StatelessWidget {
                         key: ValueKey(user.email),
                         auth: auth,
                         api:
-                            api ??
+                            widget.api ??
                             OnboardingApi(
                               client: ApiClient(
                                 config: config,
                                 tokenProvider: auth.idToken,
                               ),
                             ),
-                        camera: camera ?? PhoneCamera(),
-                        viewfinder: viewfinder,
-                        files: files,
+                        camera: widget.camera ?? PhoneCamera(),
+                        viewfinder: widget.viewfinder,
+                        files: widget.files,
                         paused: user.companyPaused,
                       ),
                     ),
                     _Shortcuts(
                       openMe: () => open(1),
+                      openBank: () => showBankPanel(
+                        context,
+                        MeScope(auth: auth, holder: _holder),
+                      ),
                       ask: helpOpen ? ask : null,
                     ),
                   ],
@@ -238,9 +287,14 @@ class _Who extends StatelessWidget {
 
 /// Everyday jobs, one tap from Home.
 class _Shortcuts extends StatelessWidget {
-  const _Shortcuts({required this.openMe, required this.ask});
+  const _Shortcuts({
+    required this.openMe,
+    required this.openBank,
+    required this.ask,
+  });
 
   final VoidCallback openMe;
+  final VoidCallback openBank;
 
   /// Null: Help is not open, so there is no Ask HR tile.
   final VoidCallback? ask;
@@ -258,7 +312,11 @@ class _Shortcuts extends StatelessWidget {
       children: [
         for (final tile in [
           soon(AppIcons.fileText, appWords.documents),
-          soon(AppIcons.landmark, appWords.bank),
+          IconTile(
+            icon: AppIcons.landmark,
+            label: appWords.bank,
+            onTap: openBank,
+          ),
           if (ask != null)
             IconTile(icon: AppIcons.send, label: appWords.askHr, onTap: ask),
           IconTile(icon: AppIcons.phone, label: appWords.myInfo, onTap: openMe),

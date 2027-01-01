@@ -16,6 +16,7 @@ import 'device/viewfinder.dart';
 import 'device/lock.dart';
 import 'device/links.dart';
 import 'help/help_api.dart';
+import 'me/my_details.dart';
 import 'hr/hr_documents_api.dart';
 import 'onboarding/onboarding_api.dart';
 import 'screens/home_screen.dart';
@@ -51,13 +52,14 @@ class NalekoPeopleApp extends StatefulWidget {
     this.platform,
     this.onboardingApi,
     this.hrApi,
+    this.detailsApi,
+    this.helpApi,
+    this.links,
     this.camera,
     this.viewfinder,
     this.files,
     this.look,
     this.companyColour,
-    this.helpApi,
-    this.links,
   });
 
   final AppConfig config;
@@ -77,11 +79,12 @@ class NalekoPeopleApp extends StatefulWidget {
   /// Only tests set these: the server and the phone's camera.
   final OnboardingApi? onboardingApi;
   final HrDocumentsApi? hrApi;
+  final MyDetailsApi? detailsApi;
+  final HelpApi? helpApi;
+  final LinkOpener? links;
   final Camera? camera;
   final Viewfinder? viewfinder;
   final FileChooser? files;
-  final HelpApi? helpApi;
-  final LinkOpener? links;
 
   static const name = 'Naleko People';
 
@@ -223,11 +226,12 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
               onOpened: _colour?.opened,
               api: widget.onboardingApi,
               hrApi: widget.hrApi,
+              detailsApi: widget.detailsApi,
+              helpApi: widget.helpApi,
+              links: widget.links,
               camera: widget.camera,
               viewfinder: widget.viewfinder,
               files: widget.files,
-              helpApi: widget.helpApi,
-              links: widget.links,
             ),
     );
   }
@@ -271,11 +275,12 @@ class AuthGate extends StatefulWidget {
     this.onOpened,
     this.api,
     this.hrApi,
+    this.detailsApi,
+    this.helpApi,
+    this.links,
     this.camera,
     this.viewfinder,
     this.files,
-    this.helpApi,
-    this.links,
   });
 
   final AuthController auth;
@@ -286,11 +291,12 @@ class AuthGate extends StatefulWidget {
   final VoidCallback? onOpened;
   final OnboardingApi? api;
   final HrDocumentsApi? hrApi;
+  final MyDetailsApi? detailsApi;
+  final HelpApi? helpApi;
+  final LinkOpener? links;
   final Camera? camera;
   final Viewfinder? viewfinder;
   final FileChooser? files;
-  final HelpApi? helpApi;
-  final LinkOpener? links;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -342,11 +348,12 @@ class _AuthGateState extends State<AuthGate> {
       config: widget.config,
       api: widget.api,
       hrApi: widget.hrApi,
+      detailsApi: widget.detailsApi,
+      helpApi: widget.helpApi,
+      links: widget.links,
       camera: widget.camera,
       viewfinder: widget.viewfinder,
       files: widget.files,
-      helpApi: widget.helpApi,
-      links: widget.links,
     );
   }
 }
