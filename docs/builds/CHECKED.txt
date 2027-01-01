@@ -2,3 +2,4 @@
 # One line each: <app files fingerprint> <date> <reviewer> <report file>
 # The fingerprint is the "App files" line from the check's report.
 # The timed TestFlight upload sends a build only when its fingerprint is here.
+cb9b53833f4695ef 2027-01-01 independent-reviewer docs/builds/cb9b53833f4695ef.md
