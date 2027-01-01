@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show FontLoader;
 
 import 'dart:ui' show CheckedState;
 
@@ -28,6 +32,14 @@ void main() {
     await tapText(t, 'Send to HR');
   }
 
+  Future<void> tapTextNoSettle(WidgetTester t, String text) async {
+    final f = find.text(text).last;
+    await t.ensureVisible(f);
+    await t.tap(f);
+    await t.pump();
+    await t.pump();
+  }
+
   int sends() => h.help.count('POST /v1/help-desk/questions');
 
   group('AC-1 nothing goes before an answer', () {
@@ -53,6 +65,20 @@ void main() {
       await t.tap(find.text('Ask HR').first);
       await t.pumpAndSettle();
       await typeIn(t, 'From home');
+      await tapSend(t);
+      expect(sends(), 0);
+      expect(find.text('This is required'), findsOneWidget);
+    });
+
+    testWidgets('the "all set" button on Home', (t) async {
+      h.help.today = 200;
+      await h.start(t);
+      await t.tap(
+        find.widgetWithText(BigButton, 'Ask HR').first,
+        warnIfMissed: false,
+      );
+      await t.pumpAndSettle();
+      await typeIn(t, 'From the button');
       await tapSend(t);
       expect(sends(), 0);
       expect(find.text('This is required'), findsOneWidget);
@@ -183,15 +209,52 @@ void main() {
       expect(find.byKey(const Key('error')), findsNothing);
     });
 
-    testWidgets('a failed read after Yes: no line, also back on No', (t) async {
-      await openAsk(t);
+    // The read of who reads it is held, Yes is chosen, then it ends.
+    Future<Completer<void>> holdForm(WidgetTester t) async {
+      await h.start(t);
+      await h.openHelp(t);
+      final gate = h.help.holds['GET /v1/help-desk/ask-form'] =
+          Completer<void>();
+      await tapTextNoSettle(t, 'Ask HR a question');
       await typeIn(t, 'Words');
-      h.help.fails['GET /v1/help-desk/ask-form'] = (500, 'X');
       await t.tap(find.text('Yes'));
-      await t.pumpAndSettle();
-      await tapText(t, 'Something private');
+      await t.pump();
+      return gate;
+    }
+
+    testWidgets('T-1 a read that fails with 500 after Yes: no line', (t) async {
+      final gate = await holdForm(t);
+      h.help.fails['GET /v1/help-desk/ask-form'] = (500, 'X');
+      gate.complete();
       await t.pumpAndSettle();
       expect(find.byKey(const Key('error')), findsNothing);
+      await t.tap(find.text(no));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('error')), findsNothing);
+    });
+
+    testWidgets('T-1 a 403 after Yes with Help open: no line, also on No', (
+      t,
+    ) async {
+      final gate = await holdForm(t);
+      h.help.fails['GET /v1/help-desk/ask-form'] = (403, 'NOT_OPEN');
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('error')), findsNothing);
+      await t.tap(find.text(no));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('error')), findsNothing);
+      expect(find.text('Send to HR'), findsOneWidget);
+    });
+
+    testWidgets('T-1 a 403 after Yes with Help closed: Home (F-1)', (t) async {
+      final gate = await holdForm(t);
+      h.help.fails['GET /v1/help-desk/ask-form'] = (403, 'NOT_OPEN');
+      h.help.today = 403;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Something private'), findsNothing);
+      expect(find.text("You're all set for today"), findsOneWidget);
     });
 
     testWidgets('403 while Help is open: no line under Yes or on No', (
@@ -271,6 +334,24 @@ void main() {
     });
   });
 
+  group('F-2 the question line is read again', () {
+    testWidgets('each refused tap makes a new line node', (t) async {
+      final handle = t.ensureSemantics();
+      await openAsk(t);
+      await typeIn(t, 'Words');
+      await tapSend(t);
+      final first = t.getSemantics(find.byKey(const Key('choices-error'))).id;
+      await tapSend(t);
+      final second = t.getSemantics(find.byKey(const Key('choices-error'))).id;
+      expect(second, isNot(first));
+      expect(
+        t.getSemantics(find.text(ask)).label,
+        isNot(contains('This is required')),
+      );
+      handle.dispose();
+    });
+  });
+
   group('AC-7 while sending', () {
     testWidgets('Yes during a send does nothing', (t) async {
       await openAsk(t);
@@ -335,7 +416,24 @@ void main() {
       });
     }
 
-    for (final scale in [1.0, 2.0]) {
+    // Real letters, not the test's square ones: sizes are judged on these.
+    setUpAll(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final root = Platform.environment['FLUTTER_ROOT'];
+      if (root == null) return;
+      final r = FontLoader('Roboto');
+      for (final w in ['Regular', 'Medium', 'Bold']) {
+        final f = File(
+          '$root/bin/cache/artifacts/material_fonts/Roboto-$w.ttf',
+        );
+        if (f.existsSync()) {
+          r.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
+        }
+      }
+      await r.load();
+    });
+
+    for (final scale in [1.0, 2.0, 3.12]) {
       testWidgets('keyboard open, no answer, Send: keyboard closes, reachable '
           '(text x$scale)', (t) async {
         t.platformDispatcher.textScaleFactorTestValue = scale;
@@ -349,12 +447,6 @@ void main() {
         addTearDown(t.view.resetViewInsets);
         await t.enterText(find.byType(TextField), 'Some words');
         await t.pump();
-        final ex = t.takeException();
-        if (ex != null) {
-          debugPrint(
-            "OVERFLOW $ex back=${t.getRect(find.byType(BackBar))} send=${t.getRect(find.text("Send to HR"))} box=${t.getRect(find.byType(LongAnswer))} scroll=${t.getRect(find.byType(SingleChildScrollView).first)} all=${t.getRect(find.byType(Scaffold).first)}",
-          );
-        }
         expect(t.takeException(), isNull, reason: "keyboard open");
         await t.tap(find.text('Send to HR'));
         await t.pump();

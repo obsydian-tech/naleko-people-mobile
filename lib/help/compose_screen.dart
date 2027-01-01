@@ -135,8 +135,14 @@ class _ComposeScreenState extends State<ComposeScreen> {
       return true;
     } catch (e) {
       if (!mounted) return false;
-      if (gen != _gen || _private == true) return false;
       final f = classify(e);
+      if (gen != _gen || _private == true) {
+        // No line now, but Help closed still takes the person to Home.
+        if (f == Failure.closed || f == Failure.gone) {
+          _store.checkOpen(force: true);
+        }
+        return false;
+      }
       // Nothing was sent: on opening it is only that the read went wrong.
       if (opening && (f == Failure.notSent || f == Failure.used)) {
         setState(() => _setError(helpWords.wrong));
@@ -306,127 +312,143 @@ class _ComposeScreenState extends State<ComposeScreen> {
       backgroundColor: context.colors.background,
       body: PrivacyCover(
         child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, room) => Column(
-              children: [
-                BackBar(title: helpWords.askHr, backLabel: helpWords.back),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 12,
-                      children: [
-                        if (!yes) ...[
-                          KeyedSubtree(
-                            key: _boxKey,
-                            child: LongAnswer(
-                              label: helpWords.typeQuestion,
-                              controller: _store.compose,
-                            ),
-                          ),
-                          if (_boxError != null)
-                            Semantics(
-                              key: ValueKey('box-error-$_refused'),
-                              liveRegion: true,
-                              child: Text(
-                                _boxError!,
-                                key: const Key('box-error'),
-                                style: AppText.small(context)
-                                    .copyWith(color: context.colors.warn),
-                              ),
-                            ),
-                        ],
-                        if (!yes && hint != null)
-                          AppList(
+          child: Column(
+            children: [
+              BackBar(title: helpWords.askHr, backLabel: helpWords.back),
+              Expanded(
+                // What is left under the top bar, keyboard taken off: the
+                // lines and the button together never take more than this.
+                child: LayoutBuilder(
+                  builder: (context, room) => Column(
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 12,
                             children: [
-                              AppListItem(
-                                key: const Key('hint'),
-                                title: hint.title,
-                                subtitle: helpWords.answerReady,
-                                icon: AppIcons.lifeBuoy,
-                                onTap: _busy
-                                    ? null
-                                    : () => showAnswer(
-                                        context,
-                                        store: _store,
-                                        links: widget.links,
-                                        id: hint.id,
-                                      ),
+                              if (!yes) ...[
+                                KeyedSubtree(
+                                  key: _boxKey,
+                                  child: LongAnswer(
+                                    label: helpWords.typeQuestion,
+                                    controller: _store.compose,
+                                  ),
+                                ),
+                                if (_boxError != null)
+                                  Semantics(
+                                    key: ValueKey('box-error-$_refused'),
+                                    liveRegion: true,
+                                    child: Text(
+                                      _boxError!,
+                                      key: const Key('box-error'),
+                                      style: AppText.small(context)
+                                          .copyWith(color: context.colors.warn),
+                                    ),
+                                  ),
+                              ],
+                              if (!yes && hint != null)
+                                AppList(
+                                  children: [
+                                    AppListItem(
+                                      key: const Key('hint'),
+                                      title: hint.title,
+                                      subtitle: helpWords.answerReady,
+                                      icon: AppIcons.lifeBuoy,
+                                      onTap: _busy
+                                          ? null
+                                          : () => showAnswer(
+                                              context,
+                                              store: _store,
+                                              links: widget.links,
+                                              id: hint.id,
+                                            ),
+                                    ),
+                                  ],
+                                ),
+                              KeyedSubtree(
+                                key: _askKey,
+                                child: AppChoices<bool>(
+                                  label: helpWords.isPrivate,
+                                  chosen: _private,
+                                  onChanged: _busy ? null : _choose,
+                                  choices: [
+                                    AppChoice(
+                                      value: false,
+                                      title: helpWords.noSendIt,
+                                    ),
+                                    AppChoice(
+                                      value: true,
+                                      title: helpWords.yes,
+                                      subtitle: helpWords.showWho,
+                                    ),
+                                  ],
+                                  error: _askError,
+                                  errorTurn: _refused,
+                                ),
                               ),
                             ],
-                          ),
-                        KeyedSubtree(
-                          key: _askKey,
-                          child: AppChoices<bool>(
-                            label: helpWords.isPrivate,
-                            chosen: _private,
-                            onChanged: _busy ? null : _choose,
-                            choices: [
-                              AppChoice(
-                                value: false,
-                                title: helpWords.noSendIt,
-                              ),
-                              AppChoice(
-                                value: true,
-                                title: helpWords.yes,
-                                subtitle: helpWords.showWho,
-                              ),
-                            ],
-                            error: _askError,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 8,
-                    children: [
-                      if (lines.isNotEmpty || _error != null)
-                        _Bounded(
-                          room: room.maxHeight,
+                      ),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: room.maxHeight),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
                           child: Column(
+                            mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             spacing: 8,
                             children: [
-                              for (final l in lines)
-                                Text(l, style: AppText.small(context)),
-                              if (_error != null)
-                                Semantics(
-                                  key: ValueKey('error-$_refused'),
-                                  liveRegion: true,
-                                  child: Text(
-                                    _error!,
-                                    key: const Key('error'),
-                                    style: AppText.small(context)
-                                        .copyWith(color: context.colors.warn),
+                              if (lines.isNotEmpty || _error != null)
+                                _Bounded(
+                                  room: room.maxHeight,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    spacing: 8,
+                                    children: [
+                                      for (final l in lines)
+                                        Text(l, style: AppText.small(context)),
+                                      if (_error != null)
+                                        Semantics(
+                                          key: ValueKey('error-$_refused'),
+                                          liveRegion: true,
+                                          child: Text(
+                                            _error!,
+                                            key: const Key('error'),
+                                            style: AppText.small(context)
+                                                .copyWith(
+                                                  color: context.colors.warn,
+                                                ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
+                                ),
+                              if (yes)
+                                BigButton(
+                                  label: helpWords.somethingPrivate,
+                                  icon: AppIcons.lock,
+                                  onPressed: _openPrivate,
+                                )
+                              else
+                                BigButton(
+                                  label: helpWords.sendToHr,
+                                  icon: AppIcons.send,
+                                  busy: _busy,
+                                  onPressed: _send,
                                 ),
                             ],
                           ),
                         ),
-                      if (yes)
-                        BigButton(
-                          label: helpWords.somethingPrivate,
-                          icon: AppIcons.lock,
-                          onPressed: _openPrivate,
-                        )
-                      else
-                        BigButton(
-                          label: helpWords.sendToHr,
-                          icon: AppIcons.send,
-                          busy: _busy,
-                          onPressed: _send,
-                        ),
+                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -434,8 +456,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 }
 
-/// The lines above the button never take more than a quarter of the room: at
-/// the largest text they scroll, so the button and the question stay on screen.
+/// The lines above the button take at most a quarter of the room, or what is
+/// left after the button, whichever is less: at the largest text they scroll.
 class _Bounded extends StatelessWidget {
   const _Bounded({required this.room, required this.child});
 
@@ -444,8 +466,10 @@ class _Bounded extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: BoxConstraints(maxHeight: room * 0.25),
-    child: SingleChildScrollView(child: child),
+  Widget build(BuildContext context) => Flexible(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: room * 0.25),
+      child: SingleChildScrollView(child: child),
+    ),
   );
 }

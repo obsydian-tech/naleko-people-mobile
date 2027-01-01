@@ -365,6 +365,7 @@ class AppChoices<T> extends StatelessWidget {
     required this.onChanged,
     this.chosen,
     this.error,
+    this.errorTurn = 0,
   });
 
   /// Names the group above the rows.
@@ -378,11 +379,15 @@ class AppChoices<T> extends StatelessWidget {
   /// Shown under the rows in the warning colour and read out when it appears.
   final String? error;
 
+  /// Changes each time the same [error] is shown again, so it is read out again.
+  final int errorTurn;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       label: label,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -411,6 +416,8 @@ class AppChoices<T> extends StatelessWidget {
           ),
           if (error != null)
             Semantics(
+              key: ValueKey('choices-error-$errorTurn'),
+              container: true,
               liveRegion: true,
               child: Text(
                 error!,
@@ -476,7 +483,7 @@ class _ChoiceRow extends StatelessWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: selected ? c.accent : c.subtle,
+                          color: selected ? c.accentInk : c.subtle,
                           width: 2,
                         ),
                       ),
@@ -486,7 +493,7 @@ class _ChoiceRow extends StatelessWidget {
                               height: 10,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: c.accent,
+                                color: c.accentInk,
                               ),
                             )
                           : null,
