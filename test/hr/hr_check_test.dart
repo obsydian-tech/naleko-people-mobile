@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -143,46 +144,44 @@ void main() {
     expect(find.text('Check'), findsNothing);
   });
 
-  testWidgets('Check asks for face or fingerprint before anything opens', (
-    tester,
-  ) async {
-    lock.confirmOpens = false;
-    await start(tester);
-    await tap(tester, find.text('Check').first);
-    expect(lock.confirmed, 1);
-    expect(
-      find.text(
-        'The ID stays closed until your face or fingerprint is checked.',
-      ),
-      findsOneWidget,
-    );
-    expect(server.calls.where((c) => c.contains('/url')), isEmpty);
-    expect(server.calls.where((c) => c.contains('storage')), isEmpty);
-    expect(key('hr-id-photo'), findsNothing);
-    await toastGoes(tester);
-  });
+  testWidgets(
+    'Check opens the ID at once and asks for no face or fingerprint',
+    (tester) async {
+      // NH-566 (Iggie, 1 Jan): the phone asks when the app opens and after
+      // 5 minutes away; a Check on a document asks nothing more.
+      lock.confirmOpens = false;
+      await openFirst(tester);
+      expect(lock.confirmed, 0);
+      expect(key('hr-id-photo'), findsOneWidget);
+      expect(server.calls.where((c) => c.contains('/url')), hasLength(1));
+      expect(
+        find.text(
+          'The ID stays closed until your face or fingerprint is checked.',
+        ),
+        findsNothing,
+      );
+    },
+  );
 
-  testWidgets('an ID is asked for even when the app lock is off', (
-    tester,
-  ) async {
+  testWidgets('an ID opens the same with the app lock off', (tester) async {
     final off = _OffLock();
     await start(tester, appLock: off);
     await tap(tester, find.text('Check').first);
-    expect(off.confirmed, 1);
-    expect(server.calls.where((c) => c.contains('/url')), isEmpty);
-    expect(key('hr-id-photo'), findsNothing);
-    await toastGoes(tester);
+    await drawn(tester);
+    expect(off.confirmed, 0);
+    expect(key('hr-id-photo'), findsOneWidget);
   });
 
-  testWidgets('every Check asks again', (tester) async {
+  testWidgets('every Check opens without asking', (tester) async {
     await openFirst(tester);
-    expect(lock.confirmed, 1);
+    expect(lock.confirmed, 0);
     expect(key('hr-id-photo'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     await tap(tester, find.text('Check').first);
     await drawn(tester);
-    expect(lock.confirmed, 2);
+    expect(lock.confirmed, 0);
+    expect(key('hr-id-photo'), findsOneWidget);
   });
 
   testWidgets('the panel shows the person, the picture and the ticks', (
@@ -274,6 +273,100 @@ void main() {
     expect(find.text('Document accepted'), findsNothing);
   });
 
+  group('a PDF inside the app (NH-566)', () {
+    testWidgets('its pages are drawn in memory and HR can decide', (
+      tester,
+    ) async {
+      final pdf = server.pdf = FakePdfPreview(pages: 2);
+      server.contentType = 'application/pdf';
+      server.storageBody = Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 1, 2]);
+      await openFirst(tester);
+      await drawn(tester);
+      expect(pdf.openedWith, hasLength(1));
+      expect(pdf.pagesAsked, [0, 1]);
+      expect(key('hr-pdf-page-0'), findsOneWidget);
+      expect(key('hr-pdf-page-1'), findsOneWidget);
+      expect(
+        find.text('This file is a PDF. Open it on the web to see it.'),
+        findsNothing,
+      );
+      expect(key('hr-accept'), findsOneWidget);
+      expect(key('hr-ask-new'), findsOneWidget);
+      // Only a picture: nothing to save, share or open elsewhere.
+      expect(find.byType(SelectableText), findsNothing);
+      expect(find.textContaining('Download'), findsNothing);
+      expect(find.textContaining('Share'), findsNothing);
+      expect(find.textContaining('Save'), findsNothing);
+      // The file came once, from storage, with no sign-in token.
+      expect(server.calls.where((c) => c == 'GET storage'), hasLength(1));
+      expect(lock.confirmed, 0);
+    });
+
+    testWidgets('the document is let go when the panel closes', (tester) async {
+      final pdf = server.pdf = FakePdfPreview();
+      server.contentType = 'application/pdf';
+      await openFirst(tester);
+      await drawn(tester);
+      expect(pdf.closed, 0);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(key('hr-pdf-pages'), findsNothing);
+      expect(pdf.closed, 1);
+    });
+
+    testWidgets('a PDF that will not open says so and cannot be decided', (
+      tester,
+    ) async {
+      final pdf = server.pdf = FakePdfPreview(opens: false);
+      server.contentType = 'application/pdf';
+      await openFirst(tester);
+      await drawn(tester);
+      expect(find.text('This PDF could not be shown.'), findsOneWidget);
+      expect(key('hr-accept'), findsNothing);
+      expect(key('hr-ask-new'), findsNothing);
+      expect(pdf.openedWith, hasLength(1));
+    });
+
+    testWidgets('one page that will not draw: no decision on the others', (
+      tester,
+    ) async {
+      server.pdf = FakePdfPreview(pages: 3, failPage: 1);
+      server.contentType = 'application/pdf';
+      await openFirst(tester);
+      await drawn(tester);
+      expect(find.text('This PDF could not be shown.'), findsOneWidget);
+      expect(key('hr-accept'), findsNothing);
+      expect(server.calls.where((c) => c.startsWith('PATCH')), isEmpty);
+    });
+
+    testWidgets('the decision buttons wait until the last page is drawn', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      server.pdf = FakePdfPreview(pages: 2, gate: gate);
+      server.contentType = 'application/pdf';
+      await start(tester);
+      // The spinner never settles, so pump by hand.
+      await tester.tap(find.text('Check').first);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      // The pages are still being drawn.
+      expect(key('hr-accept'), findsNothing);
+      expect(key('hr-pdf-pages'), findsOneWidget);
+      gate.complete();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+      expect(key('hr-accept'), findsOneWidget);
+    });
+  });
+
   testWidgets('a PDF is not drawn, says so, and cannot be decided here', (
     tester,
   ) async {
@@ -291,8 +384,10 @@ void main() {
     server.storageBody = Uint8List.fromList([1, 2, 3, 4]);
     await openFirst(tester);
     expect(find.text('This picture could not be shown.'), findsOneWidget);
-    expect(find.text('This file is a PDF. Open it on the web to see it.'),
-        findsNothing);
+    expect(
+      find.text('This file is a PDF. Open it on the web to see it.'),
+      findsNothing,
+    );
     expect(key('hr-accept'), findsNothing);
     expect(key('hr-ask-new'), findsNothing);
     expect(server.calls.where((c) => c.startsWith('PATCH')), isEmpty);
@@ -439,7 +534,11 @@ void main() {
       await expectLater(
         server.api.waiting(),
         throwsA(
-          isA<Refused>().having((e) => e.words, 'words', "You can't open this."),
+          isA<Refused>().having(
+            (e) => e.words,
+            'words',
+            "You can't open this.",
+          ),
         ),
       );
     });

@@ -23,6 +23,8 @@ const hrWords = (
   toCheck: 'to check.',
   idPhoto: 'The ID photo',
   pdfNotShown: 'This file is a PDF. Open it on the web to see it.',
+  pdfBroken: 'This PDF could not be shown.',
+  pdfPageOf: 'Page',
   stayClosed: 'The ID stays closed until your face or fingerprint is checked.',
   notThere: 'This document is not there any more.',
   notAllowed: "You can't open this.",

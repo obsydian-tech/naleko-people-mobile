@@ -439,7 +439,11 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
       final id = tap.id!;
       // That very screen is open already: it stays, and no check is asked.
       if (screens.isAlreadyOpen(tap.kind.opens, id)) return;
-      if (tap.checkInApp && !auth.hasPassFor(id)) {
+      // HR's ID asks nothing more here (NH-566): opening the app and coming
+      // back after 5 minutes already asked. The employee's new photo still asks.
+      if (tap.checkInApp &&
+          tap.kind.opens != AlertOpens.idToCheck &&
+          !auth.hasPassFor(id)) {
         _checking = true;
         notifyListeners();
         bool passed;

@@ -1,6 +1,6 @@
 # Alerts on the iPhone (NH-529)
 
-An alert tells HR an ID is waiting, or tells a new starter their ID was sent back or accepted. A tap asks for face or fingerprint, then opens the screen the alert is about. The server sends the alerts (NH-528); this app asks for permission, says which phone to send to, and opens the right screen.
+An alert tells HR an ID is waiting, or tells a new starter their ID was sent back or accepted. A tap opens the screen the alert is about. The phone asks for face or fingerprint when the app was closed or away 5 minutes; an employee's new-photo alert in the open app asks once more; HR's ID alert asks nothing more (NH-566). The server sends the alerts (NH-528); this app asks for permission, says which phone to send to, and opens the right screen.
 
 ## What the alerts carry
 
@@ -38,9 +38,9 @@ Only the Sign out button. The sign-in screen shows at once. The phone's alerts a
 
 Swift passes every response on as it came (the alert's id, the action, the top-level text values except `aps`, at most 10). Dart chooses: only the normal tap counts; a second copy of the same alert id is dropped, even after the first was opened; `kind` and ids must be text, ids `A-Z a-z 0-9 _ -` up to 100 (a bad id opens Home). The app holds one waiting tap, the newest, for 15 minutes. It opens once the opening has played, someone is signed in and unlocked, the app is in front and their Home is there, and nothing protected is in the way (a photo being taken, HR's decision on its way, a details form with changes).
 
-Face check, one per tap: unlock screen (closed or away 5 minutes) starts the check by itself; in the open app "Checking it's you" shows while it is asked. Passing it also opens that one ID, once, within 60 seconds of passing; it ends when the app is really out of sight or the session ends. A password is not a face check: HR who signs in with a password is asked before the ID opens; an employee goes straight on. Not passed in the open app: the person stays signed in on Home.
+Face check: unlock screen (closed or away 5 minutes) starts the check by itself. In the open app an employee's new-photo alert asks once ("Checking it's you" shows while it is asked); HR's ID alert does not ask (NH-566, Iggie 1 January), because opening the app and coming back after 5 minutes already asked. HR who signs in with a password opens the ID without a face check too. The one-time pass (60 seconds, one ID) is still in the code for the employee's alert and is not used for HR; it can go when NH-559 has merged. Not passed in the open app: the person stays signed in on Home.
 
-Order: wait, face, close plain panels, read, open. The tap makes its own read (not the screen's ordinary refresh) and opens on that answer alone.
+Order: wait, face (not for HR's ID), close plain panels, read, open. The tap makes its own read (not the screen's ordinary refresh) and opens on that answer alone.
 
 ## Not in this card
 
@@ -48,4 +48,4 @@ Sending alerts (NH-528), the chat that "HR replied" opens (NH-543 step C), Andro
 
 ## Proof on a real phone (by hand)
 
-AC-19 each of the three alerts tapped with the app closed, in the background and open: one face check, then the right screen. AC-20 one tap while signed out; one sign-out, then HR decides: no alert arrives. AC-21 one cold start from the locked screen (the one thing no automatic test can show). Needs NH-527 and NH-528 on the test system, Apple's key in place, and employee and HR logins with real email addresses.
+AC-19 each of the three alerts tapped with the app closed, in the background and open: the right screen (HR's ID asks nothing more than the app's own check; an employee's new-photo alert in the open app asks once). AC-20 one tap while signed out; one sign-out, then HR decides: no alert arrives. AC-21 one cold start from the locked screen (the one thing no automatic test can show). Needs NH-527 and NH-528 on the test system, Apple's key in place, and employee and HR logins with real email addresses.

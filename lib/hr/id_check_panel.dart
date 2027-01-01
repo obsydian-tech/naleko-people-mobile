@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
+import 'dart:math' as math;
+
 import '../auth/auth_controller.dart';
+import '../device/pdf_preview.dart';
 import '../device/privacy_cover.dart';
 import '../onboarding/onboarding_api.dart';
 import '../onboarding/signed_out_closes.dart';
@@ -58,6 +61,12 @@ class _IdCheckPanelState extends State<IdCheckPanel>
   bool _broken = false;
   MemoryImage? _image;
   ImageStream? _stream;
+
+  /// A PDF drawn page by page, in memory only (NH-566). Nothing is written to
+  /// the phone and there is no Share, Save or Open in.
+  PdfPages? _pdfPages;
+  final _pageImages = <MemoryImage>[];
+  bool _closed = false;
   late final ImageStreamListener _listener = ImageStreamListener(
     (_, _) {
       if (mounted) setState(() => _drawn = true);
@@ -77,14 +86,62 @@ class _IdCheckPanelState extends State<IdCheckPanel>
     if (!widget.file.pdf) {
       final image = _image = MemoryImage(widget.file.bytes);
       _stream = image.resolve(ImageConfiguration.empty)..addListener(_listener);
+    } else if (widget.api.pdf.available) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _drawPdf());
+    }
+  }
+
+  /// Draws every page, one after the other. The decision buttons wait until
+  /// the last page is on the screen.
+  Future<void> _drawPdf() async {
+    final wide =
+        (MediaQuery.of(context).size.width *
+                MediaQuery.of(context).devicePixelRatio)
+            .round();
+    final pages = await widget.api.pdf.open(widget.file.bytes);
+    // The bytes are not needed once Swift holds the document.
+    widget.file.forget();
+    if (pages == null || _closed) {
+      await pages?.close();
+      if (mounted) {
+        setState(() {
+          _broken = true;
+        });
+      }
+      return;
+    }
+    _pdfPages = pages;
+    for (var i = 0; i < pages.count; i++) {
+      final png = await pages.page(i, width: math.min(wide, 1600));
+      if (_closed) return;
+      if (png == null || png.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _broken = true;
+          });
+        }
+        return;
+      }
+      setState(() => _pageImages.add(MemoryImage(png)));
+    }
+    if (mounted) {
+      setState(() {
+        _drawn = true;
+      });
     }
   }
 
   @override
   void dispose() {
+    _closed = true;
     _stream?.removeListener(_listener);
     // The picture goes from memory as the panel closes, or on sign-out.
     _image?.evict();
+    for (final page in _pageImages) {
+      page.evict();
+    }
+    _pageImages.clear();
+    _pdfPages?.close();
     widget.file.forget();
     super.dispose();
   }
@@ -124,9 +181,8 @@ class _IdCheckPanelState extends State<IdCheckPanel>
       // Sign-out closes every panel, so close only our own, and only once.
       final route = ModalRoute.of(context);
       if (route != null && route.isActive) {
-        Navigator.of(context).pop(
-          accept ? HrDecision.accepted : HrDecision.askedForNew,
-        );
+        Navigator.of(context)
+            .pop(accept ? HrDecision.accepted : HrDecision.askedForNew);
       }
       return;
     }
@@ -197,10 +253,19 @@ class _IdCheckPanelState extends State<IdCheckPanel>
 
   Widget _picture() {
     if (widget.file.pdf) {
-      return AppCard(
-        key: const Key('hr-pdf'),
-        child: Text(hrWords.pdfNotShown, style: AppText.body(context)),
-      );
+      if (!widget.api.pdf.available) {
+        return AppCard(
+          key: const Key('hr-pdf'),
+          child: Text(hrWords.pdfNotShown, style: AppText.body(context)),
+        );
+      }
+      if (_broken) {
+        return AppCard(
+          key: const Key('hr-pdf-broken'),
+          child: Text(hrWords.pdfBroken, style: AppText.body(context)),
+        );
+      }
+      return _pdfView();
     }
     if (_broken) {
       return AppCard(
@@ -215,30 +280,59 @@ class _IdCheckPanelState extends State<IdCheckPanel>
     );
   }
 
+  /// The pages, one under the other, in a box that scrolls so the buttons
+  /// below stay in reach. Pictures only: nothing here can be selected, shared
+  /// or saved.
+  Widget _pdfView() {
+    final high = math.min(MediaQuery.of(context).size.height * 0.5, 460.0);
+    return SizedBox(
+      key: const Key('hr-pdf-pages'),
+      height: _pageImages.isEmpty ? 120 : high,
+      child: _pageImages.isEmpty
+          ? const Center(child: CircularProgressIndicator.adaptive())
+          : ListView.separated(
+              itemCount: _pageImages.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, i) => Semantics(
+                image: true,
+                label: '${hrWords.pdfPageOf} ${i + 1}',
+                child: Image(
+                  key: Key('hr-pdf-page-$i'),
+                  image: _pageImages[i],
+                  fit: BoxFit.fitWidth,
+                  gaplessPlayback: true,
+                ),
+              ),
+            ),
+    );
+  }
+
   List<Widget> _look(BuildContext context) => [
     _picture(),
     if (_drawn && widget.comparisons.isNotEmpty)
       CheckList(
         rows: [
           for (final c in widget.comparisons)
-            c.unsure ? CheckRow.unsure(c.words) : CheckRow(c.words, ok: c.agrees),
+            c.unsure
+                ? CheckRow.unsure(c.words)
+                : CheckRow(c.words, ok: c.agrees),
         ],
       ),
     // No decision on a document HR has not seen.
     if (_drawn)
       ButtonPair(
-      second: BigButton(
-        key: const Key('hr-ask-new'),
-        label: hrWords.askForNew,
-        style: BigButtonStyle.quiet,
-        onPressed: () => _go(_Stage.reason),
+        second: BigButton(
+          key: const Key('hr-ask-new'),
+          label: hrWords.askForNew,
+          style: BigButtonStyle.quiet,
+          onPressed: () => _go(_Stage.reason),
+        ),
+        main: BigButton(
+          key: const Key('hr-accept'),
+          label: hrWords.acceptDocument,
+          onPressed: () => _go(_Stage.sure),
+        ),
       ),
-      main: BigButton(
-        key: const Key('hr-accept'),
-        label: hrWords.acceptDocument,
-        onPressed: () => _go(_Stage.sure),
-      ),
-    ),
   ];
 
   List<Widget> _sure(BuildContext context) => [

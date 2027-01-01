@@ -118,7 +118,7 @@ void main() {
       'check': 'MATCHES',
     };
 
-    testWidgets('the right ID of three opens, after one face check', (
+    testWidgets('the right ID of three opens, with no face check of its own', (
       tester,
     ) async {
       hr.waiting.add(id('doc-3'));
@@ -129,8 +129,9 @@ void main() {
       expect(find.text('Person doc-3'), findsWidgets);
       expect(hr.calls.any((c) => c.contains('doc-3/url')), isTrue);
       expect(hr.calls.any((c) => c.contains('doc-1/url')), isFalse);
-      // One check for one tap: the open app's check also opens the ID.
-      expect(rig.lock.confirmed, 1);
+      // NH-566: opening the app and coming back after 5 minutes ask; the ID
+      // itself asks nothing more.
+      expect(rig.lock.confirmed, 0);
     });
 
     testWidgets('gone, decided, a bank letter, two with that id, a failed '
@@ -303,22 +304,16 @@ void main() {
       expect(lock.confirmed, 1);
     });
 
-    testWidgets('open app, not passed: stays signed in on Home; HR sees the '
-        'existing line', (tester) async {
+    testWidgets('open app, a face check that would fail is never asked for '
+        "HR's ID: the panel opens (NH-566)", (tester) async {
       await start(tester, groups: ['hr_staff']);
       rig.lock.confirmOpens = false;
       await tapAlert(tester, tapOf('id_waiting', id: 'doc-1'));
+      await drawn(tester);
       expect(rig.auth.status.name, 'signedIn');
-      expect(panel, findsNothing);
-      expect(
-        find.text(
-          'The ID stays closed until your face or fingerprint is checked.',
-        ),
-        findsOneWidget,
-      );
-      expect(hr.calls.any((c) => c.contains('/url')), isFalse);
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
+      expect(panel, findsOneWidget);
+      expect(rig.lock.confirmed, 0);
+      expect(hr.calls.any((c) => c.contains('doc-1/url')), isTrue);
     });
 
     testWidgets('open app, not passed, employee: the card with Take photo '
@@ -415,8 +410,8 @@ void main() {
       expect(rig.lock.confirmed, 0, reason: 'a password is not a face check');
     });
 
-    testWidgets('a password is not a face check: HR is still asked before the '
-        'ID opens', (tester) async {
+    testWidgets('signed out, then a password: HR\'s ID opens, no face check '
+        'of its own (NH-566)', (tester) async {
       await start(tester, groups: ['hr_staff'], signIn: false);
       rig.phone.tap(tapOf('id_waiting', id: 'doc-1'));
       await tester.pumpAndSettle();
@@ -424,7 +419,7 @@ void main() {
       await rig.auth.signIn('test@example.com', 'pw');
       await tester.pumpAndSettle();
       await drawn(tester);
-      expect(rig.lock.confirmed, 1);
+      expect(rig.lock.confirmed, 0);
       expect(panel, findsOneWidget);
     });
   });
@@ -710,7 +705,7 @@ void main() {
     };
 
     testWidgets(
-      'two rows share the id: an ordinary Check after the tap still asks',
+      'two rows share the id: an ordinary Check after the tap asks nothing',
       (tester) async {
         hr.waiting
           ..clear()
@@ -719,15 +714,16 @@ void main() {
         await start(tester, groups: ['hr_staff']);
         await tapAlert(tester, tapOf('id_waiting', id: 'dup'));
         expect(panel, findsNothing);
-        expect(rig.lock.confirmed, 1);
+        expect(rig.lock.confirmed, 0);
         await tester.tap(find.text('Check').first);
         await tester.pumpAndSettle();
         await drawn(tester);
-        expect(rig.lock.confirmed, 2, reason: 'ordinary Check asks every time');
+        expect(rig.lock.confirmed, 0, reason: 'a Check asks nothing (NH-566)');
+        expect(panel, findsOneWidget);
       },
     );
 
-    testWidgets('a failed read, then an ordinary Check: it asks', (
+    testWidgets('a failed read, then an ordinary Check: it opens, no ask', (
       tester,
     ) async {
       await start(tester, groups: ['hr_staff']);
@@ -737,7 +733,8 @@ void main() {
       await tester.tap(find.text('Check').first);
       await tester.pumpAndSettle();
       await drawn(tester);
-      expect(rig.lock.confirmed, 2);
+      expect(rig.lock.confirmed, 0);
+      expect(panel, findsOneWidget);
     });
 
     testWidgets(

@@ -146,7 +146,7 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
       for (var i = 0; i < 100 && _opening && mounted; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
-      await _check(matches.first, fromAlert: true);
+      await _check(matches.first);
     } finally {
       // The tap's attempt is over, whatever happened: its pass goes.
       widget.auth.clearPass();
@@ -188,8 +188,8 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
     }
   }
 
-  /// Check: face or fingerprint first, then the file and what Batsi compared.
-  Future<void> _check(WaitingDocument doc, {bool fromAlert = false}) async {
+  /// Check: the file and what Batsi compared, straight away.
+  Future<void> _check(WaitingDocument doc) async {
     final api = widget.api;
     if (api == null || _opening) return;
     _opening = true;
@@ -209,14 +209,8 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
 
     busy.addListener(sync);
     try {
-      // Always asked, even when the app lock is off. An alert tap that just
-      // passed it for this very ID counts, once.
-      if (!await widget.auth.confirmFace(
-        documentId: fromAlert ? doc.id : null,
-      )) {
-        if (mounted) showAppToast(context, hrWords.stayClosed);
-        return;
-      }
+      // No face or fingerprint here (NH-566, Iggie 1 Jan): the phone asks when
+      // the app opens and after 5 minutes away, and that is enough.
       if (!mounted) return;
       final OpenedFile file;
       final List<Comparison> comparisons;

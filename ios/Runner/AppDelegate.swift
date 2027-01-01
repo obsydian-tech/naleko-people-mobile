@@ -25,6 +25,8 @@ import UserNotifications
       name: "com.naleko.peopleMobile/push",
       binaryMessenger: engineBridge.applicationRegistrar.messenger())
     AlertBridge.shared.channel = channel
+    // HR's PDF preview, in memory only (NH-566).
+    PdfPreviewBridge.shared.register(messenger: engineBridge.applicationRegistrar.messenger())
     channel.setMethodCallHandler { [weak self] call, result in
       self?.handle(call, result)
     }
