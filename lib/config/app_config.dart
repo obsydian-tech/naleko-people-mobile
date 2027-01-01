@@ -13,6 +13,7 @@ class AppConfig {
     required this.cognitoClientId,
     this.documentApiBaseUrl = '',
     this.talentFlowApiBaseUrl = '',
+    this.agentApiBaseUrl = '',
   });
 
   /// Reads the values given with `--dart-define` at build time.
@@ -23,6 +24,7 @@ class AppConfig {
     cognitoClientId: String.fromEnvironment('COGNITO_CLIENT_ID'),
     documentApiBaseUrl: String.fromEnvironment('DOCUMENT_API_BASE_URL'),
     talentFlowApiBaseUrl: String.fromEnvironment('TALENT_FLOW_API_BASE_URL'),
+    agentApiBaseUrl: String.fromEnvironment('AGENT_API_BASE_URL'),
   );
 
   final String apiBaseUrl;
@@ -40,6 +42,23 @@ class AppConfig {
   /// still starts, and a manager's Home then says some things could not be
   /// loaded instead of calling anywhere else.
   final String talentFlowApiBaseUrl;
+
+  /// Batsi's server address, where the chat doors and the saved chats live
+  /// (NH-547). Optional, https only: a build without it still starts, and the
+  /// Batsi tab then says "This is coming soon." and calls nothing. The same
+  /// value NH-546 uses.
+  final String agentApiBaseUrl;
+
+  /// True when the build has a usable Batsi address.
+  bool get hasBatsiAddress => agentApiBaseUrl.startsWith('https://');
+
+  /// This config with Batsi's address as its one server address.
+  AppConfig get forBatsi => AppConfig(
+    apiBaseUrl: agentApiBaseUrl,
+    cognitoRegion: cognitoRegion,
+    cognitoUserPoolId: cognitoUserPoolId,
+    cognitoClientId: cognitoClientId,
+  );
 
   /// True when the build has a usable recruitment address.
   bool get hasRecruitmentAddress => talentFlowApiBaseUrl.startsWith('https://');

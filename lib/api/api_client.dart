@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -44,22 +45,47 @@ class ApiClient {
   final TokenProvider tokenProvider;
   final http.Client _http;
 
-  Future<Map<String, dynamic>> getJson(String path) async {
-    final response = await _http.get(_uri(path), headers: await _headers());
+  /// [timeout]: stop waiting after this long (a [TimeoutException]). Without
+  /// it nothing changes from before.
+  Future<Map<String, dynamic>> getJson(String path, {Duration? timeout}) async {
+    final response = await _limit(
+      _http.get(_uri(path), headers: await _headers()),
+      timeout,
+    );
     return _decode(response);
   }
 
   Future<Map<String, dynamic>> postJson(
     String path,
-    Map<String, dynamic> body,
-  ) async {
-    final response = await _http.post(
-      _uri(path),
-      headers: await _headers(),
-      body: jsonEncode(body),
+    Map<String, dynamic> body, {
+    Duration? timeout,
+    Future<String?> Function()? tokenOverride,
+  }) async {
+    final response = await _limit(
+      _http.post(
+        _uri(path),
+        headers: await _headers(tokenOverride),
+        body: jsonEncode(body),
+      ),
+      timeout,
     );
     return _decode(response);
   }
+
+  /// A delete. Answers `{}` when the server says nothing.
+  Future<Map<String, dynamic>> deleteJson(
+    String path, {
+    Duration? timeout,
+  }) async {
+    final response = await _limit(
+      _http.delete(_uri(path), headers: await _headers()),
+      timeout,
+    );
+    return _decode(response);
+  }
+
+  Future<http.Response> _limit(Future<http.Response> call, Duration? timeout) =>
+      timeout == null ? call : call.timeout(timeout);
 
   Future<Map<String, dynamic>> putJson(
     String path,
@@ -92,8 +118,10 @@ class ApiClient {
     return Uri.parse('$base$path');
   }
 
-  Future<Map<String, String>> _headers() async {
-    final token = await tokenProvider();
+  Future<Map<String, String>> _headers([
+    Future<String?> Function()? override,
+  ]) async {
+    final token = await (override ?? tokenProvider)();
     return {
       'Content-Type': 'application/json',
       if (token != null) 'Authorization': 'Bearer $token',

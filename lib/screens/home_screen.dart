@@ -13,6 +13,9 @@ import '../api/api_client.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_words.dart';
 import '../auth/signed_in_user.dart';
+import '../batsi/batsi_api.dart';
+import '../batsi/batsi_holder.dart';
+import '../batsi/batsi_screen.dart';
 import '../config/app_config.dart';
 import '../device/camera.dart';
 import '../device/files.dart';
@@ -64,6 +67,7 @@ class HomeScreen extends StatefulWidget {
     this.files,
     this.detailsApi,
     this.helpApi,
+    this.batsiApi,
     this.links,
     this.alerts,
     this.httpClient,
@@ -87,6 +91,7 @@ class HomeScreen extends StatefulWidget {
   final FileChooser? files;
   final MyDetailsApi? detailsApi;
   final HelpApi? helpApi;
+  final BatsiApi? batsiApi;
   final LinkOpener? links;
 
   /// Only tests set this: the one connection every call of this screen uses.
@@ -166,9 +171,27 @@ class _HomeScreenState extends State<HomeScreen>
         )
       : null;
 
+  /// HR's chat with Batsi: one per sign-in, and only when the build has
+  /// Batsi's address (NH-547). Without it the Batsi tab is the older "coming
+  /// soon" and nothing is called.
+  late final BatsiHolder? _batsi = user.rights.isHr && config.hasBatsiAddress
+      ? BatsiHolder(
+          api:
+              widget.batsiApi ??
+              HttpBatsiApi(
+                main: _client(config),
+                batsi: _client(config.forBatsi),
+                renewToken: () => auth.renewedIdTokenFor(user.identity),
+              ),
+          auth: auth,
+          isRecruiter: user.rights.isRecruiter,
+        )
+      : null;
+
   @override
   void initState() {
     super.initState();
+    _batsi?.refresh();
     auth.addListener(_authChanged);
     widget.alerts?.attach(this);
     WidgetsBinding.instance.addObserver(this);
@@ -262,6 +285,7 @@ class _HomeScreenState extends State<HomeScreen>
     _holder.clear();
     _flowMade?.forget();
     _needs?.forget();
+    _batsi?.forget();
   }
 
   /// The app is back in front: the waiting list is read again (A-17).
@@ -278,6 +302,7 @@ class _HomeScreenState extends State<HomeScreen>
     _holder.dispose();
     _flowMade?.dispose();
     _needs?.dispose();
+    _batsi?.dispose();
     super.dispose();
   }
 
@@ -339,7 +364,8 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
     if (hr) {
-      return AppShell(
+      final batsi = _batsi;
+      Widget shell() => AppShell(
         controller: _shell,
         tabs: [
           ShellTab(
@@ -363,15 +389,33 @@ class _HomeScreenState extends State<HomeScreen>
             builder: (_, _) =>
                 page(title: appWords.search, children: const [_NotYet()]),
           ),
-          ShellTab(
-            id: 'batsi',
-            tab: AppTab(label: appWords.batsi, icon: AppIcons.sparkles),
-            builder: (_, _) =>
-                page(title: appWords.batsi, children: const [_NotYet()]),
-          ),
+          // With Batsi's address: the tab is there only while the company has
+          // Ask Batsi on, and opens a full screen of its own. Without it:
+          // "This is coming soon." as before.
+          if (batsi == null || batsi.showTab)
+            ShellTab(
+              id: 'batsi',
+              tab: AppTab(label: appWords.batsi, icon: AppIcons.sparkles),
+              onSelect: batsi == null
+                  ? null
+                  : () => openBatsi(
+                      context,
+                      holder: batsi,
+                      firstName: user.firstName,
+                      fullName: user.fullName,
+                    ),
+              builder: (_, _) =>
+                  page(title: appWords.batsi, children: const [_NotYet()]),
+            ),
           me,
         ],
       );
+      return batsi == null
+          ? shell()
+          : ListenableBuilder(
+              listenable: batsi,
+              builder: (context, _) => shell(),
+            );
     }
     final links = widget.links ?? const PhoneLinks();
     final needs = _needs;

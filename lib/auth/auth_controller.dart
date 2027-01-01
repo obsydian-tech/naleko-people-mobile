@@ -339,6 +339,25 @@ class AuthController extends ChangeNotifier {
     return token;
   }
 
+  /// Like [idTokenFor], but the session is renewed first even when the token
+  /// has time left: for one server that said 401 (NH-547). Null when renewing
+  /// did not work.
+  Future<String?> renewedIdTokenFor(String identity) async {
+    if (_user?.identity != identity) throw const SignInChanged();
+    final epoch = _epoch;
+    final tokens = _tokens;
+    if (tokens == null) return null;
+    final renewed = await (_renewing ??= _renew(tokens, _epoch).whenComplete(
+      () {
+        _renewing = null;
+      },
+    ));
+    if (_epoch != epoch || _user?.identity != identity) {
+      throw const SignInChanged();
+    }
+    return renewed?.idToken;
+  }
+
   Future<AuthTokens?> _renew(AuthTokens old, int epoch) async {
     try {
       final fresh = await gateway.refresh(old.username, old.refreshToken);

@@ -8,9 +8,18 @@ import 'theme.dart';
 /// chosen and opened by it, never by its place, because tabs come and go
 /// (Help closing, Search arriving). [open] goes to another tab by its id.
 class ShellTab {
-  const ShellTab({required this.id, required this.tab, required this.builder});
+  const ShellTab({
+    required this.id,
+    required this.tab,
+    required this.builder,
+    this.onSelect,
+  });
 
   final String id;
+
+  /// When given, choosing this tab runs it and the shell stays where it was:
+  /// for a tab that opens a full screen of its own, such as Batsi (NH-547).
+  final VoidCallback? onSelect;
   final AppTab tab;
   final Widget Function(BuildContext context, ValueChanged<String> open)
   builder;
@@ -49,7 +58,13 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _open(String id) {
-    if (widget.tabs.every((t) => t.id != id)) return;
+    final at = widget.tabs.indexWhere((t) => t.id == id);
+    if (at < 0) return;
+    final select = widget.tabs[at].onSelect;
+    if (select != null) {
+      select();
+      return;
+    }
     setState(() => _id = id);
   }
 

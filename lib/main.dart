@@ -12,6 +12,7 @@ import 'auth/cognito_gateway.dart';
 import 'api/api_client.dart';
 import 'auth/session_store.dart';
 import 'company_colour.dart';
+import 'batsi/batsi_api.dart';
 import 'config/app_config.dart';
 import 'device/camera.dart';
 import 'device/files.dart';
@@ -69,6 +70,7 @@ class NalekoPeopleApp extends StatefulWidget {
     this.hrApi,
     this.detailsApi,
     this.helpApi,
+    this.batsiApi,
     this.links,
     this.camera,
     this.viewfinder,
@@ -102,6 +104,7 @@ class NalekoPeopleApp extends StatefulWidget {
   final HrDocumentsApi? hrApi;
   final MyDetailsApi? detailsApi;
   final HelpApi? helpApi;
+  final BatsiApi? batsiApi;
   final LinkOpener? links;
   final Camera? camera;
   final Viewfinder? viewfinder;
@@ -279,6 +282,7 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
               hrApi: widget.hrApi,
               detailsApi: widget.detailsApi,
               helpApi: widget.helpApi,
+              batsiApi: widget.batsiApi,
               links: widget.links,
               camera: widget.camera,
               viewfinder: widget.viewfinder,
@@ -330,6 +334,7 @@ class AuthGate extends StatefulWidget {
     this.hrApi,
     this.detailsApi,
     this.helpApi,
+    this.batsiApi,
     this.links,
     this.camera,
     this.viewfinder,
@@ -348,6 +353,7 @@ class AuthGate extends StatefulWidget {
   final HrDocumentsApi? hrApi;
   final MyDetailsApi? detailsApi;
   final HelpApi? helpApi;
+  final BatsiApi? batsiApi;
   final LinkOpener? links;
   final Camera? camera;
   final Viewfinder? viewfinder;
@@ -409,6 +415,7 @@ class _AuthGateState extends State<AuthGate> {
       hrApi: widget.hrApi,
       detailsApi: widget.detailsApi,
       helpApi: widget.helpApi,
+      batsiApi: widget.batsiApi,
       links: widget.links,
       camera: widget.camera,
       viewfinder: widget.viewfinder,

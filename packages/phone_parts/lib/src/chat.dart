@@ -336,15 +336,119 @@ class AskBox extends StatelessWidget {
 }
 
 /// An answer in plain words, with no bubble round it.
-class AnswerText extends StatelessWidget {
-  const AnswerText(this.text, {super.key});
+///
+/// With [typing] the words come in one by one (0.06 s a word, at most
+/// [maxTyping] in all, so a long answer goes faster), the rest already taking
+/// its place so nothing jumps. A tap shows all of it. With reduced motion the
+/// whole answer is there at once. A screen reader hears the whole answer
+/// once, never the words as they come (NH-547).
+class AnswerText extends StatefulWidget {
+  const AnswerText(
+    this.text, {
+    super.key,
+    this.typing = false,
+    this.onProgress,
+    this.onDone,
+    this.maxTyping = const Duration(seconds: 6),
+  });
 
   final String text;
+  final bool typing;
+
+  /// Called as more words appear, so the list can follow them.
+  final VoidCallback? onProgress;
+
+  /// Called once, when every word is there (also on a tap).
+  final VoidCallback? onDone;
+  final Duration maxTyping;
 
   @override
-  Widget build(BuildContext context) => RiseIn(
-    child: Text(text, style: AppText.body(context).copyWith(height: 1.5)),
-  );
+  State<AnswerText> createState() => _AnswerTextState();
+}
+
+class _AnswerTextState extends State<AnswerText>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _controller;
+  late final List<String> _words = _split(widget.text);
+  bool _finished = false;
+
+  static List<String> _split(String text) =>
+      RegExp(r'\S+\s*').allMatches(text).map((m) => m[0]!).toList();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.typing || _finished || _controller != null) return;
+    if (Motion.reduced(context) || _words.isEmpty) {
+      _finish();
+      return;
+    }
+    final each = math.min(60, widget.maxTyping.inMilliseconds / _words.length);
+    _controller =
+        AnimationController(
+            vsync: this,
+            duration: Duration(milliseconds: (each * _words.length).ceil()),
+          )
+          ..addListener(() => widget.onProgress?.call())
+          ..addStatusListener((status) {
+            if (status == AnimationStatus.completed) _finish();
+          })
+          ..forward();
+  }
+
+  void _finish() {
+    if (_finished) return;
+    _finished = true;
+    _controller?.stop();
+    if (mounted) setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onDone?.call();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppText.body(context).copyWith(height: 1.5);
+    if (!widget.typing || _finished) {
+      return RiseIn(child: Text(widget.text, style: style));
+    }
+    final shown = ((_controller?.value ?? 0) * _words.length).floor();
+    final ink = style.color ?? context.colors.ink;
+    return Semantics(
+      label: widget.text,
+      liveRegion: true,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _finish,
+          child: Text.rich(
+            TextSpan(
+              style: style,
+              children: [
+                for (var i = 0; i < _words.length; i++)
+                  TextSpan(
+                    text: _words[i],
+                    style: TextStyle(
+                      color: i < shown
+                          ? ink
+                          : i == shown
+                          ? ink.withValues(alpha: 0.45)
+                          : const Color(0x00000000),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// What is happening while an answer is made: the three circles turn, and a
