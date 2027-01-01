@@ -29,6 +29,9 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    // A tab that has gone (Help, when the company has not opened it) sends
+    // the person to the first one.
+    if (_index >= widget.tabs.length) _index = 0;
     final cupertino = context.isCupertinoLook;
     final body = AnimatedSwitcher(
       duration: Motion.of(context, const Duration(milliseconds: 250)),

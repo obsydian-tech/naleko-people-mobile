@@ -11,6 +11,11 @@ import '../device/files.dart';
 import '../device/viewfinder.dart';
 import '../device/push.dart';
 import '../hr/hr_documents_api.dart';
+import '../device/links.dart';
+import '../help/compose_screen.dart';
+import '../help/help_api.dart';
+import '../help/help_scope.dart';
+import '../help/help_tab.dart';
 import '../hr/hr_home.dart';
 import '../onboarding/employee_home.dart';
 import '../onboarding/onboarding_api.dart';
@@ -35,6 +40,8 @@ class HomeScreen extends StatelessWidget {
     this.camera,
     this.viewfinder,
     this.files,
+    this.helpApi,
+    this.links,
   });
 
   final AuthController auth;
@@ -50,6 +57,8 @@ class HomeScreen extends StatelessWidget {
   /// Only tests set these.
   final Viewfinder? viewfinder;
   final FileChooser? files;
+  final HelpApi? helpApi;
+  final LinkOpener? links;
 
   /// HR's document routes on their own server address; null when the build
   /// was given none.
@@ -123,50 +132,76 @@ class HomeScreen extends StatelessWidget {
         ],
       );
     }
-    return AppShell(
-      tabs: [
-        ShellTab(
-          tab: AppTab(label: appWords.home, icon: AppIcons.house),
-          builder: (context, open) => page(
-            title: greeting,
-            mark: true,
-            children: [
-              EmployeeHome(
-                // A new person starts afresh.
-                key: ValueKey(user.email),
-                auth: auth,
-                api:
-                    api ??
-                    OnboardingApi(
-                      client: ApiClient(
-                        config: config,
-                        tokenProvider: auth.idToken,
+    final links = this.links ?? const PhoneLinks();
+    return HelpScope(
+      // A new person starts afresh.
+      key: ValueKey(('help', user.email)),
+      api:
+          helpApi ??
+          HelpApi(
+            client: ApiClient(config: config, tokenProvider: auth.idToken),
+          ),
+      builder: (context, help) {
+        // Help is there unless the company has said it is closed.
+        final helpOpen = help.open != false;
+        const helpPlace = 2;
+        return AppShell(
+          tabs: [
+            ShellTab(
+              tab: AppTab(label: appWords.home, icon: AppIcons.house),
+              builder: (context, open) {
+                void ask() => openCompose(
+                  context,
+                  store: help,
+                  links: links,
+                  afterSend: () => open(helpPlace),
+                );
+                return page(
+                  title: greeting,
+                  mark: true,
+                  children: [
+                    HelpDoor(
+                      ask: helpOpen ? ask : null,
+                      child: EmployeeHome(
+                        // A new person starts afresh.
+                        key: ValueKey(user.email),
+                        auth: auth,
+                        api:
+                            api ??
+                            OnboardingApi(
+                              client: ApiClient(
+                                config: config,
+                                tokenProvider: auth.idToken,
+                              ),
+                            ),
+                        camera: camera ?? PhoneCamera(),
+                        viewfinder: viewfinder,
+                        files: files,
+                        paused: user.companyPaused,
                       ),
                     ),
-                camera: camera ?? PhoneCamera(),
-                viewfinder: viewfinder,
-                files: files,
-                paused: user.companyPaused,
+                    _Shortcuts(
+                      openMe: () => open(1),
+                      ask: helpOpen ? ask : null,
+                    ),
+                  ],
+                );
+              },
+            ),
+            me,
+            if (helpOpen)
+              ShellTab(
+                tab: AppTab(label: appWords.help, icon: AppIcons.messageCircle),
+                builder: (context, _) => HelpTab(
+                  store: help,
+                  links: links,
+                  page: (children) =>
+                      page(title: appWords.helpTitle, children: children),
+                ),
               ),
-              _Shortcuts(openMe: () => open(1)),
-            ],
-          ),
-        ),
-        me,
-        ShellTab(
-          tab: AppTab(label: appWords.help, icon: AppIcons.messageCircle),
-          builder: (context, _) => page(
-            title: appWords.helpTitle,
-            children: [
-              BigButton(
-                label: appWords.askHrQuestion,
-                icon: AppIcons.send,
-                onPressed: () => showComingSoon(context, appWords.askHr),
-              ),
-            ],
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -203,9 +238,12 @@ class _Who extends StatelessWidget {
 
 /// Everyday jobs, one tap from Home.
 class _Shortcuts extends StatelessWidget {
-  const _Shortcuts({required this.openMe});
+  const _Shortcuts({required this.openMe, required this.ask});
 
   final VoidCallback openMe;
+
+  /// Null: Help is not open, so there is no Ask HR tile.
+  final VoidCallback? ask;
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +259,8 @@ class _Shortcuts extends StatelessWidget {
         for (final tile in [
           soon(AppIcons.fileText, appWords.documents),
           soon(AppIcons.landmark, appWords.bank),
-          soon(AppIcons.send, appWords.askHr),
+          if (ask != null)
+            IconTile(icon: AppIcons.send, label: appWords.askHr, onTap: ask),
           IconTile(icon: AppIcons.phone, label: appWords.myInfo, onTap: openMe),
         ])
           Expanded(child: tile),

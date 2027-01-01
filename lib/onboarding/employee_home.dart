@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phone_parts/phone_parts.dart';
 
 import '../auth/auth_controller.dart';
+import '../help/help_scope.dart';
 import '../auth/auth_words.dart';
 import '../device/camera.dart';
 import '../device/files.dart';
@@ -273,11 +274,18 @@ class NothingToDo extends StatelessWidget {
   final String? detail;
 
   @override
-  Widget build(BuildContext context) => NowCard(
-    title: appWords.allSet,
-    detail: detail,
-    buttonLabel: appWords.askHr,
-    buttonIcon: AppIcons.send,
-    onPressed: () => showComingSoon(context, appWords.askHr),
-  );
+  Widget build(BuildContext context) {
+    final door = HelpDoor.maybeOf(context);
+    // No door (this screen on its own): the older "coming soon". A door with
+    // nothing behind it: Help is closed, so no button.
+    final hasDoor = door != null;
+    final ask = door?.ask;
+    return NowCard(
+      title: appWords.allSet,
+      detail: detail,
+      buttonLabel: hasDoor && ask == null ? null : appWords.askHr,
+      buttonIcon: AppIcons.send,
+      onPressed: ask ?? () => showComingSoon(context, appWords.askHr),
+    );
+  }
 }

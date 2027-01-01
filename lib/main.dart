@@ -14,6 +14,8 @@ import 'device/camera.dart';
 import 'device/files.dart';
 import 'device/viewfinder.dart';
 import 'device/lock.dart';
+import 'device/links.dart';
+import 'help/help_api.dart';
 import 'hr/hr_documents_api.dart';
 import 'onboarding/onboarding_api.dart';
 import 'screens/home_screen.dart';
@@ -54,6 +56,8 @@ class NalekoPeopleApp extends StatefulWidget {
     this.files,
     this.look,
     this.companyColour,
+    this.helpApi,
+    this.links,
   });
 
   final AppConfig config;
@@ -76,6 +80,8 @@ class NalekoPeopleApp extends StatefulWidget {
   final Camera? camera;
   final Viewfinder? viewfinder;
   final FileChooser? files;
+  final HelpApi? helpApi;
+  final LinkOpener? links;
 
   static const name = 'Naleko People';
 
@@ -220,6 +226,8 @@ class _NalekoPeopleAppState extends State<NalekoPeopleApp>
               camera: widget.camera,
               viewfinder: widget.viewfinder,
               files: widget.files,
+              helpApi: widget.helpApi,
+              links: widget.links,
             ),
     );
   }
@@ -266,6 +274,8 @@ class AuthGate extends StatefulWidget {
     this.camera,
     this.viewfinder,
     this.files,
+    this.helpApi,
+    this.links,
   });
 
   final AuthController auth;
@@ -279,6 +289,8 @@ class AuthGate extends StatefulWidget {
   final Camera? camera;
   final Viewfinder? viewfinder;
   final FileChooser? files;
+  final HelpApi? helpApi;
+  final LinkOpener? links;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -333,6 +345,8 @@ class _AuthGateState extends State<AuthGate> {
       camera: widget.camera,
       viewfinder: widget.viewfinder,
       files: widget.files,
+      helpApi: widget.helpApi,
+      links: widget.links,
     );
   }
 }
