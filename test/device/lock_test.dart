@@ -25,6 +25,26 @@ void main() {
     expect(phone.asked![#biometricOnly], isTrue);
   });
 
+  test(
+    'a Show uses its own words, and does not carry on after leaving',
+    () async {
+      final phone = _Phone(() async => true);
+      await BiometricLock(phone)
+          .unlock(reason: 'Show your number', carryOnAway: false);
+      expect(phone.asked![#localizedReason], 'Show your number');
+      expect(phone.asked![#persistAcrossBackgrounding], isFalse);
+      // Face or fingerprint only, in every case.
+      expect(phone.asked![#biometricOnly], isTrue);
+    },
+  );
+
+  test('the app\'s own unlock keeps today\'s words and behaviour', () async {
+    final phone = _Phone(() async => true);
+    await BiometricLock(phone).unlock();
+    expect(phone.asked![#localizedReason], 'Open Naleko People');
+    expect(phone.asked![#persistAcrossBackgrounding], isTrue);
+  });
+
   test('before an ID opens only face or fingerprint counts', () async {
     final phone = _Phone(() async => true);
     expect(await BiometricLock(phone).confirm(), isTrue);
@@ -36,9 +56,11 @@ void main() {
     expect(await BiometricLock(_Phone(() async => false)).confirm(), isFalse);
     expect(
       await BiometricLock(
-        _Phone(() async => throw LocalAuthException(
-          code: LocalAuthExceptionCode.noCredentialsSet,
-        )),
+        _Phone(
+          () async => throw LocalAuthException(
+            code: LocalAuthExceptionCode.noCredentialsSet,
+          ),
+        ),
       ).confirm(),
       isFalse,
     );

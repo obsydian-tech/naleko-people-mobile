@@ -11,6 +11,7 @@ export 'src/motion.dart';
 export 'src/parts.dart';
 export 'src/photo_parts.dart';
 export 'src/progress.dart';
+export 'src/secret_row.dart';
 export 'src/shell.dart';
 export 'src/tab_bar.dart';
 export 'src/theme.dart';

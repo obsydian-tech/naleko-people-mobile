@@ -16,12 +16,16 @@ class DocumentsPanel extends StatelessWidget {
   const DocumentsPanel({
     super.key,
     required this.documents,
+    this.loading = false,
     this.canAdd = true,
     this.onAdd,
     this.onRetry,
   });
 
   final List<MyDocument>? documents;
+
+  /// No answer yet, and one is on its way.
+  final bool loading;
   final bool canAdd;
   final void Function(BuildContext context, MyDocument document)? onAdd;
   final VoidCallback? onRetry;
@@ -54,7 +58,9 @@ class DocumentsPanel extends StatelessWidget {
             style: AppText.title(context).copyWith(fontSize: 22),
           ),
         ),
-        if (documents == null) ...[
+        if (documents == null && loading)
+          const Center(child: AppSpinner())
+        else if (documents == null) ...[
           Text(onboardingWords.offline, style: AppText.body(context)),
           if (onRetry != null)
             BigButton(

@@ -12,9 +12,14 @@ import '../device/viewfinder.dart';
 import '../device/push.dart';
 import '../hr/hr_documents_api.dart';
 import '../hr/hr_home.dart';
+import '../onboarding/documents_flow.dart';
 import '../onboarding/employee_home.dart';
 import '../onboarding/onboarding_api.dart';
 import '../look.dart';
+import '../me/details_holder.dart';
+import '../me/me_page.dart';
+import '../me/my_details.dart';
+import '../me/panels.dart';
 import 'account_panel.dart';
 import 'phone_test.dart';
 
@@ -29,7 +34,7 @@ final _refreshes = Expando<HomeRefresh>();
 
 /// The signed-in frame, one per role: an employee gets Home, Me and Help; HR
 /// gets Home, Search, Batsi and Me. A tab with nothing behind it yet says so.
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.auth,
@@ -41,6 +46,7 @@ class HomeScreen extends StatelessWidget {
     this.camera,
     this.viewfinder,
     this.files,
+    this.detailsApi,
   });
 
   final AuthController auth;
@@ -56,6 +62,61 @@ class HomeScreen extends StatelessWidget {
   /// Only tests set these.
   final Viewfinder? viewfinder;
   final FileChooser? files;
+  final MyDetailsApi? detailsApi;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  AuthController get auth => widget.auth;
+  SignedInUser get user => widget.user;
+  AppConfig get config => widget.config;
+  LookController get look => widget.look;
+
+  /// The last answer for Me and Bank: one per sign-in, kept here because the
+  /// shell throws a tab away on every switch. Emptied on sign-out.
+  late final MyDetailsHolder _holder = MyDetailsHolder(
+    widget.detailsApi ??
+        MyDetailsApi(
+          client: ApiClient(config: config, tokenProvider: auth.idToken),
+        ),
+  );
+
+  MeScope get _scope => MeScope(auth: auth, holder: _holder);
+
+  /// The employee's documents: one per sign-in, so the panel that opens from
+  /// Home and the one that opens from Me are the same.
+  late final DocumentsFlow _flow = DocumentsFlow(
+    auth: auth,
+    api:
+        widget.api ??
+        OnboardingApi(
+          client: ApiClient(config: config, tokenProvider: auth.idToken),
+        ),
+    camera: widget.camera ?? PhoneCamera(),
+    viewfinder: widget.viewfinder,
+    files: widget.files,
+    paused: user.companyPaused,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    auth.addListener(_authChanged);
+  }
+
+  void _authChanged() {
+    if (auth.status != AuthStatus.signedIn) _holder.clear();
+  }
+
+  @override
+  void dispose() {
+    auth.removeListener(_authChanged);
+    _holder.dispose();
+    if (user.role != AppRole.hr) _flow.dispose();
+    super.dispose();
+  }
 
   /// HR's document routes on their own server address; null when the build
   /// was given none.
@@ -97,9 +158,12 @@ class HomeScreen extends StatelessWidget {
       tab: AppTab(label: appWords.me, icon: AppIcons.user),
       builder: (context, _) => page(
         children: [
-          _Who(user),
-          const _NotYet(),
-          PhoneTest(push: ApplePush(), camera: camera ?? PhoneCamera()),
+          if (hr) ...[
+            _Who(user),
+            const _NotYet(),
+          ] else
+            MePage(auth: auth, user: user, holder: _holder, documents: _flow),
+          PhoneTest(push: ApplePush(), camera: widget.camera ?? PhoneCamera()),
           if (hr) LookAndSignOut(auth: auth, look: look),
         ],
       ),
@@ -113,7 +177,7 @@ class HomeScreen extends StatelessWidget {
               // A new person starts afresh.
               key: ValueKey(user.email),
               auth: auth,
-              api: hrApi ?? _documentsApi(),
+              api: widget.hrApi ?? _documentsApi(),
               page: (title, children) =>
                   page(title: title, mark: true, children: children),
             ),
@@ -144,20 +208,9 @@ class HomeScreen extends StatelessWidget {
               EmployeeHome(
                 // A new person starts afresh.
                 key: ValueKey(user.email),
-                auth: auth,
-                api:
-                    api ??
-                    OnboardingApi(
-                      client: ApiClient(
-                        config: config,
-                        tokenProvider: auth.idToken,
-                      ),
-                    ),
-                camera: camera ?? PhoneCamera(),
-                viewfinder: viewfinder,
-                files: files,
-                paused: user.companyPaused,
+                flow: _flow,
                 openMe: () => open(1),
+                openBank: () => showBankPanel(context, _scope),
                 refresh: refresh,
               ),
             ],
