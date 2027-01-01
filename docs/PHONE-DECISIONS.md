@@ -111,3 +111,5 @@ Newest at the bottom. Iggie can change any of them.
 | 2027-01-01 | NH-547 | Stop is not listened to for the first third of a second after Send, so a quick second tap on the same button cannot stop the question it just sent. | Two fast taps on Send must make one call (AC-6). |
 | 2027-01-01 | NH-547 | The drawer's foot shows the person's name. The company's name is not there yet: the phone has no read that gives it. | Spec 4.7 asks for both. Comes with NH-545 step B. |
 | 2027-01-01 | NH-547 | "Is {name} ready to start on {day}?" has no source yet, so the card does not show. | Spec 4.2: no starter, no such card. Comes with NH-545 step B. |
+| 2027-01-01 | NH-547 | "No chats match." shows in the chats drawer when the search finds nothing. | New wording under rule 7(a). |
+| 2027-01-01 | NH-547 | The register-draft line "Nobody was added. Add a person on the web." shows only at the onboarding door. The recruitment door keeps its own suggestion text. | Review S-3. |

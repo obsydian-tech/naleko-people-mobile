@@ -67,6 +67,7 @@ class BatsiHolder extends ChangeNotifier with WidgetsBindingObserver {
     if (modules != null && modules.askBatsi) {
       _seenOn = true;
       access = BatsiAccess.on;
+      chat.clearOff();
     } else if (!_seenOn) {
       access = BatsiAccess.off;
     }
@@ -74,7 +75,9 @@ class BatsiHolder extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   bool get _locked =>
-      auth.status == AuthStatus.locked || auth.status == AuthStatus.starting;
+      auth.status == AuthStatus.locked ||
+      auth.status == AuthStatus.starting ||
+      auth.relocked;
 
   void _closed() {
     access = BatsiAccess.off;

@@ -88,6 +88,9 @@ class BatsiController extends ChangeNotifier {
   bool _stopArmed = false;
   Timer? _arm;
   int _secs = 0;
+
+  /// The second, on the phone's own count, when the question last left.
+  int _sentAt = 0;
   Timer? _ticker;
 
   // The list of chats.
@@ -149,6 +152,7 @@ class BatsiController extends ChangeNotifier {
     _retryText = text;
     _retryDoor = useDoor;
     _secs = 0;
+    _sentAt = 0;
     _ticker?.cancel();
     _ticker = Timer.periodic(tick, (_) => _secs++);
     _stopArmed = false;
@@ -158,14 +162,18 @@ class BatsiController extends ChangeNotifier {
 
     // Before the first question of a new chat: the newest page of chats, so a
     // lost answer can be told from the chats that were there already.
+    // The unlock is waited for first, then the list is read, then the
+    // question goes.
     Set<String>? baseline;
     final countBefore = _serverCount;
+    await _waitWhileLocked(turn);
+    if (!_current(turn)) return;
     if (existing == null) {
       baseline = await _newestIds();
       if (!_current(turn)) return;
+      await _waitWhileLocked(turn);
+      if (!_current(turn)) return;
     }
-    await _waitWhileLocked(turn);
-    if (!_current(turn)) return;
 
     final AskOutcome outcome;
     try {
@@ -174,6 +182,7 @@ class BatsiController extends ChangeNotifier {
         message: text,
         chatId: existing,
         screenContext: _context(useDoor),
+        onSending: () => _sentAt = _secs,
       );
     } on SignInChanged {
       _stop();
@@ -294,68 +303,95 @@ class BatsiController extends ChangeNotifier {
   ) async {
     final lostAt = _secs;
     final looks = [lostAt + 5, lostAt + 15, lostAt + 30];
-    final last = lostAt + 31 > 65 ? lostAt + 31 : 65;
-    for (final at in [...looks, last]) {
+    // No earlier than 65 seconds after the question left.
+    final last = lostAt + 31 > _sentAt + 65 ? lostAt + 31 : _sentAt + 65;
+    Future<bool> waitFor(int at) async {
       while (_secs < at) {
         await Future<void>.delayed(tick);
-        if (!_current(turn)) return;
+        if (!_current(turn)) return false;
       }
       await _waitWhileLocked(turn);
+      return _current(turn);
+    }
+
+    for (final at in [...looks, last]) {
+      if (!await waitFor(at)) return;
+      final look = await _look(text, used, before, countBefore, baseline);
       if (!_current(turn)) return;
-      final found = await _look(text, used, before, countBefore, baseline);
-      if (!_current(turn)) return;
-      if (found != null) {
-        _found(found, used, text);
+      if (look.found != null) {
+        _found(look.found!, look.answerAt, used, text);
         return;
+      }
+      if (at == last && !look.read) {
+        // A failed read is not a look: keep looking, about every 15 seconds,
+        // until one read works. Stop stays available.
+        var again = _secs;
+        while (true) {
+          again += 15;
+          if (!await waitFor(again)) return;
+          final next = await _look(text, used, before, countBefore, baseline);
+          if (!_current(turn)) return;
+          if (next.found != null) {
+            _found(next.found!, next.answerAt, used, text);
+            return;
+          }
+          if (next.read) break;
+        }
       }
     }
     _note(batsiWords.error, Note.retry);
   }
 
-  Future<SavedChat?> _look(
+  /// One look. [read] is false when the read itself failed: that is not a
+  /// look, so it never says "not found".
+  Future<({SavedChat? found, int answerAt, bool read})> _look(
     String text,
     Door used,
     String? before,
     int countBefore,
     Set<String>? baseline,
   ) async {
+    const none = (found: null, answerAt: -1, read: true);
     try {
       if (before != null) {
         final chat = await api.getChat(before);
-        final at = countBefore;
-        if (chat.messages.length >= at + 2 &&
-            chat.messages[at].message.mine &&
-            chat.messages[at].stored == storedTextOf(text) &&
-            !chat.messages[at + 1].message.mine) {
-          return chat;
+        // Every message from the count on: an earlier question that was
+        // stopped may have been kept too. The last pair that fits wins.
+        final want = storedTextOf(text);
+        for (var i = chat.messages.length - 2; i >= countBefore; i--) {
+          if (chat.messages[i].message.mine &&
+              chat.messages[i].stored == want &&
+              !chat.messages[i + 1].message.mine) {
+            return (found: chat, answerAt: i + 1, read: true);
+          }
         }
-        return null;
+        return none;
       }
-      if (baseline == null) return null;
+      if (baseline == null) return none;
       final page = await api.listChats();
       final title = chatTitleOf(text);
       final fit = [
         for (final c in page.chats)
           if (!baseline.contains(c.id) && c.title == title) c,
       ];
-      if (fit.length != 1) return null;
+      if (fit.length != 1) return none;
       final chat = await api.getChat(fit.single.id);
       final first = chat.messages.isEmpty ? null : chat.messages.first;
       if (first == null ||
           !first.message.mine ||
           first.stored != storedTextOf(text) ||
           chat.messages.length < 2) {
-        return null;
+        return none;
       }
-      return chat;
+      return (found: chat, answerAt: 1, read: true);
     } catch (_) {
-      return null;
+      return (found: null, answerAt: -1, read: false);
     }
   }
 
-  void _found(SavedChat chat, Door used, String text) {
+  void _found(SavedChat chat, int answerAt, Door used, String text) {
     _endAsk();
-    final answer = chat.messages[chat.messages.length - 1].message;
+    final answer = chat.messages[answerAt].message;
     // What came back is new to this screen: it types in.
     _messages.add(
       BatsiMessage(
@@ -386,7 +422,6 @@ class BatsiController extends ChangeNotifier {
   }
 
   Future<Set<String>?> _newestIds() async {
-    if (isLocked()) return null;
     try {
       final page = await api.listChats();
       return {for (final c in page.chats) c.id};
@@ -455,6 +490,13 @@ class BatsiController extends ChangeNotifier {
 
   // ------------------------------------------------------- chats, opened
 
+  /// A later read says Batsi is on: the chat opens again.
+  void clearOff() {
+    if (!off) return;
+    off = false;
+    notifyListeners();
+  }
+
   /// A new chat: the screen is empty, the person's record line goes.
   void newChat({bool keepLooking = false}) {
     _turn++;
@@ -464,6 +506,8 @@ class BatsiController extends ChangeNotifier {
     title = '';
     door = Door.onboarding;
     _serverCount = 0;
+    _retryText = '';
+    _retryDoor = Door.onboarding;
     openFailed = false;
     opening = false;
     if (!keepLooking) looking = null;
@@ -477,6 +521,8 @@ class BatsiController extends ChangeNotifier {
     _endAsk();
     opening = true;
     openFailed = false;
+    _retryText = '';
+    _retryDoor = head.door;
     chatId = null;
     _messages.clear();
     title = head.title;

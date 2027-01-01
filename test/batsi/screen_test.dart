@@ -8,6 +8,7 @@ import 'package:people_mobile/batsi/batsi_api.dart';
 import 'package:people_mobile/batsi/batsi_models.dart';
 import 'package:people_mobile/config/app_config.dart';
 import 'package:people_mobile/device/lock.dart';
+import 'package:people_mobile/device/privacy_cover.dart';
 import 'package:people_mobile/main.dart';
 import 'package:phone_parts/phone_parts.dart';
 
@@ -293,11 +294,11 @@ void main() {
         findsOneWidget,
       );
       // A tap shows all of it: Copy appears, which waits for the last word.
-      expect(find.text('Copy'), findsNothing);
+      expect(find.bySemanticsLabel('Copy'), findsNothing);
       await t.tap(find.textContaining('Two people', findRichText: true));
       await t.pump();
       await t.pump();
-      expect(find.text('Copy'), findsOneWidget);
+      expect(find.bySemanticsLabel('Copy'), findsOneWidget);
       await t.pump(const Duration(seconds: 8));
     });
 
@@ -311,7 +312,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(seconds: 7));
       await t.pump();
-      expect(find.text('Copy'), findsOneWidget);
+      expect(find.bySemanticsLabel('Copy'), findsOneWidget);
     });
 
     testWidgets('reduce motion: the answer is there at once', (t) async {
@@ -322,7 +323,7 @@ void main() {
       await t.pump();
       await t.pump();
       expect(find.text('Two people.'), findsOneWidget);
-      expect(find.text('Copy'), findsOneWidget);
+      expect(find.bySemanticsLabel('Copy'), findsOneWidget);
     });
 
     testWidgets('an old chat is not typed', (t) async {
@@ -340,8 +341,9 @@ void main() {
       await t.tap(find.text('Old').last);
       await t.pump();
       await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
       expect(find.text('Old answer'), findsOneWidget);
-      expect(find.text('Copy'), findsOneWidget);
+      expect(find.bySemanticsLabel('Copy'), findsOneWidget);
     });
   });
 
@@ -424,6 +426,10 @@ void main() {
         'Needs a look',
         "Doesn't match",
         'Being checked',
+      ]) {
+        expect(find.textContaining(': $w'), findsWidgets, reason: w);
+      }
+      for (final w in [
         'People',
         'Name',
         'Ann',
@@ -435,7 +441,7 @@ void main() {
         expect(find.text(w), findsWidgets, reason: w);
       }
       // The check row draws once, though the answer also carried it.
-      expect(find.text('ID document'), findsOneWidget);
+      expect(find.textContaining('ID document'), findsOneWidget);
       expect(find.text('raw look-up data'), findsNothing);
     });
 
@@ -473,7 +479,7 @@ void main() {
               'draft': {'name': 'Sam Secret'},
               'confirmEndpoint': '/v1/employees',
             },
-          })!,
+          }, door: Door.onboarding)!,
         ),
       );
       await t.pump();
@@ -516,7 +522,7 @@ void main() {
       app.api.asks.single.answer(Answered(answerOf('Hello there.')));
       await t.pump();
       await t.pump();
-      await t.tap(find.text('Copy'));
+      await t.tap(find.bySemanticsLabel('Copy'));
       await t.pump();
       expect(copied, 'Hello there.');
       expect(find.text('Copied'), findsOneWidget);
@@ -550,7 +556,7 @@ void main() {
         find.text('I could not answer that. Try again in a few minutes.'),
         findsOneWidget,
       );
-      await t.tap(find.text('Try again'));
+      await t.tap(find.bySemanticsLabel('Try again'));
       await t.pump();
       await t.pump();
       expect(app.api.asks, hasLength(2));
@@ -579,6 +585,27 @@ void main() {
   });
 
   group('AC-12 the drawer', () {
+    testWidgets('review F-8 the drawer is covered in the app switcher', (
+      t,
+    ) async {
+      app.api.pages = {
+        null: ChatPage([head('a', 'Late documents')], null),
+      };
+      await app.start(t);
+      await app.openBatsi(t);
+      final before = find.byType(PrivacyCover).evaluate().length;
+      await t.tap(find.bySemanticsLabel('Chats'));
+      await t.pumpAndSettle();
+      expect(find.byType(PrivacyCover).evaluate().length, before + 1);
+      expect(
+        find.ancestor(
+          of: find.text('Late documents'),
+          matching: find.byType(PrivacyCover),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('groups, search, none against failed, delete', (t) async {
       final now = DateTime.now();
       app.api.pages = {

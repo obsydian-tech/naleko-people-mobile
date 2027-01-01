@@ -362,13 +362,14 @@ class AnswerResult {
 
   static const registerTool = 'onboard_new_employee';
 
-  static AnswerResult? fromJson(Map<String, dynamic> json) {
+  static AnswerResult? fromJson(Map<String, dynamic> json, {Door? door}) {
     final status = json['status'];
     final said = json['message'];
     final disabled = status == 'AI_DISABLED';
     final chat = json['chatId'];
     final id = !disabled && chat is String && chat.isNotEmpty ? chat : null;
-    if (status == 'PENDING_APPROVAL') {
+    // Only the onboarding door makes a register draft.
+    if (status == 'PENDING_APPROVAL' && door == Door.onboarding) {
       // Nothing of the draft is drawn, kept or called (NH-547, 4.4).
       return AnswerResult(
         message: BatsiMessage(mine: false, text: batsiWords.registerDraft),

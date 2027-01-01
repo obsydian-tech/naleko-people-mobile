@@ -17,10 +17,15 @@ Future<void> openBatsi(
   required BatsiHolder holder,
   required String firstName,
   required String fullName,
+  String initials = '',
 }) => Navigator.of(context).push<void>(
   MaterialPageRoute<void>(
-    builder: (_) =>
-        BatsiScreen(holder: holder, firstName: firstName, fullName: fullName),
+    builder: (_) => BatsiScreen(
+      holder: holder,
+      firstName: firstName,
+      fullName: fullName,
+      initials: initials,
+    ),
   ),
 );
 
@@ -31,11 +36,13 @@ class BatsiScreen extends StatefulWidget {
     required this.holder,
     required this.firstName,
     required this.fullName,
+    this.initials = '',
   });
 
   final BatsiHolder holder;
   final String firstName;
   final String fullName;
+  final String initials;
 
   @override
   State<BatsiScreen> createState() => _BatsiScreenState();
@@ -90,18 +97,21 @@ class _BatsiScreenState extends State<BatsiScreen> {
     showChatDrawer(
       context,
       closeLabel: batsiWords.closeChats,
-      builder: (_) => _Drawer(
-        chat: _chat,
-        fullName: widget.fullName,
-        onPick: (head) {
-          Navigator.of(context).pop();
-          _follow = true;
-          _chat.openChat(head);
-        },
-        onNew: () {
-          Navigator.of(context).pop();
-          _chat.newChat();
-        },
+      builder: (_) => PrivacyCover(
+        child: _Drawer(
+          chat: _chat,
+          fullName: widget.fullName,
+          initials: widget.initials,
+          onPick: (head) {
+            Navigator.of(context).pop();
+            _follow = true;
+            _chat.openChat(head);
+          },
+          onNew: () {
+            Navigator.of(context).pop();
+            _chat.newChat();
+          },
+        ),
       ),
     );
   }
@@ -226,13 +236,11 @@ class _TopBar extends StatelessWidget {
         RoundButton(
           icon: AppIcons.chevronLeft,
           label: batsiWords.back,
-          clear: true,
           onTap: onBack,
         ),
         RoundButton(
           icon: AppIcons.history,
           label: batsiWords.chats,
-          clear: true,
           onTap: onChats,
         ),
         Expanded(
@@ -249,7 +257,6 @@ class _TopBar extends StatelessWidget {
         RoundButton(
           icon: AppIcons.write,
           label: batsiWords.newChat,
-          clear: true,
           onTap: onNew,
         ),
       ],
@@ -299,42 +306,38 @@ class _Empty extends StatelessWidget {
   final bool disabled;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(18, 24, 18, 18),
-    children: [
-      const Center(child: BrandMark(size: 0.7)),
-      const SizedBox(height: 16),
-      Semantics(
-        header: true,
-        child: Text(
-          batsiGreeting(firstName),
-          textAlign: TextAlign.center,
-          style: AppText.heading(context),
-        ),
-      ),
-      const SizedBox(height: 20),
-      for (final q in cards)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Pressable(
-            onTap: disabled ? null : () => onAsk(q),
-            radius: 22,
-            child: AppCard(
-              child: Row(
-                spacing: 12,
-                children: [
-                  Icon(
-                    AppIcons.sparkles,
-                    size: 20,
-                    color: context.colors.accentInk,
-                  ),
-                  Expanded(child: Text(q, style: AppText.body(context))),
-                ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: box.maxHeight - 42),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const BrandMark(size: 0.7),
+            const SizedBox(height: 18),
+            Semantics(
+              header: true,
+              child: Text(
+                batsiGreeting(firstName),
+                style: AppText.title(context),
               ),
             ),
-          ),
+            const SizedBox(height: 24),
+            for (final q in cards)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Pressable(
+                  onTap: disabled ? null : () => onAsk(q),
+                  radius: 18,
+                  child: AppCard(child: Text(q, style: AppText.small(context))),
+                ),
+              ),
+          ],
         ),
-    ],
+      ),
+    ),
   );
 }
 
@@ -376,9 +379,19 @@ class _Entry extends StatelessWidget {
           Row(
             spacing: 8,
             children: [
-              QuietLink(label: batsiWords.copy, onTap: () => onCopy(m)),
+              RoundButton(
+                icon: AppIcons.copy,
+                label: batsiWords.copy,
+                size: 40,
+                onTap: () => onCopy(m),
+              ),
               if (isLastAnswer && chat.canAskAgain)
-                QuietLink(label: batsiWords.tryAgain, onTap: chat.tryAgain),
+                RoundButton(
+                  icon: AppIcons.rotateCcw,
+                  label: batsiWords.tryAgain,
+                  size: 40,
+                  onTap: chat.tryAgain,
+                ),
             ],
           ),
       ],
@@ -484,6 +497,7 @@ class _Composer extends StatelessWidget {
 
 class _Drawer extends StatefulWidget {
   const _Drawer({
+    this.initials = '',
     required this.chat,
     required this.fullName,
     required this.onPick,
@@ -492,6 +506,7 @@ class _Drawer extends StatefulWidget {
 
   final BatsiController chat;
   final String fullName;
+  final String initials;
   final ValueChanged<ChatHead> onPick;
   final VoidCallback onNew;
 
@@ -634,7 +649,23 @@ class _DrawerState extends State<_Drawer> {
                   ),
           ),
           if (widget.fullName.isNotEmpty)
-            Text(widget.fullName, style: AppText.small(context)),
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(
+                spacing: 12,
+                children: [
+                  if (widget.initials.isNotEmpty)
+                    ExcludeSemantics(child: Avatar(widget.initials, size: 40)),
+                  Expanded(
+                    child: Text(
+                      widget.fullName,
+                      style: AppText.body(context)
+                          .copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       );
     },

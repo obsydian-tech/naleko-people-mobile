@@ -86,44 +86,29 @@ class _Checks extends StatelessWidget {
   final ChecksBlock block;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return AppCard(
-      child: Semantics(
-        container: true,
-        label: batsiWords.checks,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
-          children: [
-            for (final row in block.items)
-              Row(
-                spacing: 10,
-                children: [
-                  Expanded(
-                    child: Text(row.label, style: AppText.body(context)),
-                  ),
-                  StatusChip(
-                    row.result,
-                    icon: switch (row.tone) {
-                      CheckTone.good => AppIcons.check,
-                      CheckTone.bad => AppIcons.close,
-                      CheckTone.waiting => AppIcons.clock,
-                      CheckTone.look => AppIcons.alert,
-                    },
-                    color: switch (row.tone) {
-                      CheckTone.good => c.ok,
-                      CheckTone.bad || CheckTone.look => c.warn,
-                      CheckTone.waiting => c.subtle,
-                    },
-                  ),
-                ],
+  Widget build(BuildContext context) => AppCard(
+    child: Semantics(
+      container: true,
+      label: batsiWords.checks,
+      child: CheckList(
+        rows: [
+          for (final row in block.items)
+            switch (row.tone) {
+              CheckTone.good => CheckRow(
+                '${row.label}: ${row.result}',
+                ok: true,
               ),
-          ],
-        ),
+              CheckTone.bad => CheckRow(
+                '${row.label}: ${row.result}',
+                ok: false,
+              ),
+              CheckTone.waiting ||
+              CheckTone.look => CheckRow.unsure('${row.label}: ${row.result}'),
+            },
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _Table extends StatelessWidget {

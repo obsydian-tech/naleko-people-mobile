@@ -58,8 +58,6 @@ const batsiWords = (
   back: 'Back',
   closeChats: 'Close',
   noMatch: 'No chats match.',
-  // The app's own small words.
-  moreRows: 'More rows are on the web.',
 );
 
 /// "Hi Zodwa. Pick a question or ask me." (web: `greeting`).

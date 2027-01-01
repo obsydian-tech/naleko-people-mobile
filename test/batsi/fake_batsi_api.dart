@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show VoidCallback;
 
 import 'package:people_mobile/api/api_client.dart';
 import 'package:people_mobile/batsi/batsi_api.dart';
@@ -52,7 +53,9 @@ class FakeBatsiApi implements BatsiApi {
     required String message,
     required Map<String, dynamic> screenContext,
     String? chatId,
+    VoidCallback? onSending,
   }) {
+    onSending?.call();
     final a = Ask(door, message, chatId, screenContext);
     asks.add(a);
     return a._done.future;

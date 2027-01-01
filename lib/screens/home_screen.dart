@@ -403,6 +403,7 @@ class _HomeScreenState extends State<HomeScreen>
                       holder: batsi,
                       firstName: user.firstName,
                       fullName: user.fullName,
+                      initials: user.initials,
                     ),
               builder: (_, _) =>
                   page(title: appWords.batsi, children: const [_NotYet()]),

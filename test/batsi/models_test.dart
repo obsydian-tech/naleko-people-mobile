@@ -156,8 +156,16 @@ void main() {
           'draft': {'name': 'Sam Secret', 'idNumber': '8001015009087'},
           'confirmEndpoint': '/v1/employees',
         },
-      })!;
+      }, door: Door.onboarding)!;
       expect(r.message.text, batsiWords.registerDraft);
+      // The recruitment door never makes a register draft (review S-3).
+      final other = AnswerResult.fromJson({
+        'message': 'I suggested moving Lee to Offer.',
+        'chatId': 'chat_1',
+        'status': 'PENDING_APPROVAL',
+        'pendingAction': {'type': 'propose_stage_change'},
+      }, door: Door.recruitment)!;
+      expect(other.message.text, 'I suggested moving Lee to Offer.');
       expect(r.message.blocks, isEmpty);
       expect(r.chatId, 'chat_1');
     });

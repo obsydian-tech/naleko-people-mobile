@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show SocketException;
+import 'dart:ui' show VoidCallback;
 
 import '../api/api_client.dart';
 import '../auth/auth_controller.dart' show SignInChanged;
@@ -85,6 +86,7 @@ abstract class BatsiApi {
     required String message,
     required Map<String, dynamic> screenContext,
     String? chatId,
+    VoidCallback? onSending,
   });
 
   /// Throws [ApiException] for a refusal and anything else for no answer.
@@ -142,6 +144,7 @@ class HttpBatsiApi implements BatsiApi {
     required String message,
     required Map<String, dynamic> screenContext,
     String? chatId,
+    VoidCallback? onSending,
   }) async {
     final body = {
       'message': message,
@@ -152,13 +155,15 @@ class HttpBatsiApi implements BatsiApi {
     Future<String?> Function()? override;
     while (true) {
       try {
+        // The count of 65 seconds starts here, and again after a renewal.
+        onSending?.call();
         final json = await batsi.postJson(
           _path(door),
           body,
           timeout: answerLimit,
           tokenOverride: override,
         );
-        final result = AnswerResult.fromJson(json);
+        final result = AnswerResult.fromJson(json, door: door);
         return result == null ? const CouldNot() : Answered(result);
       } on ApiException catch (e) {
         switch (e.statusCode) {
@@ -251,16 +256,11 @@ class HttpBatsiApi implements BatsiApi {
 /// not be found or the network was not there. Anything unclear is a lost
 /// answer, never "offline" (NH-547, 4.6).
 bool connectionNeverOpened(Object error) {
-  if (error is SocketException) {
-    final text = '${error.message} ${error.osError?.message ?? ''}'
-        .toLowerCase();
-    if (text.contains('failed host lookup') ||
-        text.contains('network is unreachable') ||
-        text.contains('no route to host') ||
-        text.contains('connection refused') ||
-        text.contains('no address associated')) {
-      return true;
-    }
-  }
-  return false;
+  if (error is! SocketException) return false;
+  // Only the system's words for "never got a line": a line that broke while
+  // reading or writing opened first ("Read failed", "Write failed").
+  final said = error.message.toLowerCase();
+  return said.contains('failed host lookup') ||
+      said.contains('connection failed') ||
+      said.contains('connection refused');
 }
