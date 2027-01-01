@@ -18,8 +18,14 @@ import '../look.dart';
 import 'account_panel.dart';
 import 'phone_test.dart';
 
+/// What Home runs when the page is pulled down: set by the employee's Home.
+class HomeRefresh {
+  Future<void> Function()? run;
+}
+
 /// One document client per sign-in, made once and not on every redraw.
 final _documentApis = Expando<HrDocumentsApi>();
+final _refreshes = Expando<HomeRefresh>();
 
 /// The signed-in frame, one per role: an employee gets Home, Me and Help; HR
 /// gets Home, Search, Batsi and Me. A tab with nothing behind it yet says so.
@@ -65,6 +71,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hr = user.role == AppRole.hr;
+    final refresh = _refreshes[auth] ??= HomeRefresh();
     void account() => showAppSheet<void>(
       context,
       builder: (_) => AccountPanel(auth: auth, user: user, look: look),
@@ -73,7 +80,9 @@ class HomeScreen extends StatelessWidget {
       String? title,
       bool mark = false,
       required List<Widget> children,
+      Future<void> Function()? onRefresh,
     }) => AppPage(
+      onRefresh: onRefresh,
       title: title,
       mark: mark,
       initials: hr ? null : user.initials,
@@ -130,6 +139,7 @@ class HomeScreen extends StatelessWidget {
           builder: (context, open) => page(
             title: greeting,
             mark: true,
+            onRefresh: () async => refresh.run?.call(),
             children: [
               EmployeeHome(
                 // A new person starts afresh.
@@ -147,8 +157,9 @@ class HomeScreen extends StatelessWidget {
                 viewfinder: viewfinder,
                 files: files,
                 paused: user.companyPaused,
+                openMe: () => open(1),
+                refresh: refresh,
               ),
-              _Shortcuts(openMe: () => open(1)),
             ],
           ),
         ),
@@ -199,35 +210,6 @@ class _Who extends StatelessWidget {
       ),
     ],
   );
-}
-
-/// Everyday jobs, one tap from Home.
-class _Shortcuts extends StatelessWidget {
-  const _Shortcuts({required this.openMe});
-
-  final VoidCallback openMe;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget soon(IconData icon, String label) => IconTile(
-      icon: icon,
-      label: label,
-      onTap: () => showComingSoon(context, label),
-    );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
-      children: [
-        for (final tile in [
-          soon(AppIcons.fileText, appWords.documents),
-          soon(AppIcons.landmark, appWords.bank),
-          soon(AppIcons.send, appWords.askHr),
-          IconTile(icon: AppIcons.phone, label: appWords.myInfo, onTap: openMe),
-        ])
-          Expanded(child: tile),
-      ],
-    );
-  }
 }
 
 class _NotYet extends StatelessWidget {

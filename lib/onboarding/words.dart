@@ -37,7 +37,21 @@ const onboardingWords = (
   hrChecking: 'HR is checking your ID.',
   back: 'Back',
   yourPhoto: 'The photo you took',
+  // The prototype's Home and Documents panel (NH-525).
+  beforeFirstDay: 'Before your first day',
+  bankChange: 'Bank change',
+  documentsTitle: 'Documents',
+  idShort: 'ID',
+  bankLetter: 'Bank letter',
+  matric: 'Matric certificate',
+  otherQualifications: 'Other qualifications',
+  add: 'Add',
+  sentBack: 'Sent back',
+  from: 'From',
 );
+
+/// "1 of 2 required".
+String requiredWords(int done, int of) => '$done of $of required';
 
 /// When the documents are due, in the web's words, counted in South African
 /// calendar days. Null without a real date.

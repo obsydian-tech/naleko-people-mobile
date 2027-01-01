@@ -7,7 +7,9 @@ import '../device/camera.dart';
 import '../device/files.dart';
 import '../device/viewfinder.dart';
 import '../screens/camera_screen.dart';
+import '../screens/home_screen.dart' show HomeRefresh;
 import 'consent_screen.dart';
+import 'documents_panel.dart';
 import 'id_check_screen.dart';
 import 'onboarding_api.dart';
 import 'words.dart';
@@ -19,6 +21,8 @@ class EmployeeHome extends StatefulWidget {
     required this.auth,
     required this.api,
     required this.camera,
+    this.openMe,
+    this.refresh,
     this.viewfinder,
     this.files,
     this.paused = false,
@@ -27,6 +31,12 @@ class EmployeeHome extends StatefulWidget {
   final AuthController auth;
   final OnboardingApi api;
   final Camera camera;
+
+  /// The "My info" tile: opens the Me tab.
+  final VoidCallback? openMe;
+
+  /// Where pulling the page down finds this Home's reload.
+  final HomeRefresh? refresh;
 
   /// Only tests set these: the live camera and the phone's Files.
   final Viewfinder? viewfinder;
@@ -45,7 +55,8 @@ class EmployeeHome extends StatefulWidget {
 /// nobody is asked to send it twice.
 final _justSent = Expando<Map<String, int>>();
 
-class _EmployeeHomeState extends State<EmployeeHome> {
+class _EmployeeHomeState extends State<EmployeeHome>
+    with WidgetsBindingObserver {
   MyOnboarding? _mine;
   Exception? _failed;
   bool _loading = true;
@@ -58,7 +69,24 @@ class _EmployeeHomeState extends State<EmployeeHome> {
     super.initState();
     // A photo left by an app that was closed in the middle goes now.
     widget.camera.sweep();
+    WidgetsBinding.instance.addObserver(this);
+    widget.refresh?.run = _load;
     _load();
+  }
+
+  @override
+  void dispose() {
+    if (widget.refresh?.run == _load) widget.refresh?.run = null;
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back in the app: HR may have decided since.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_opening && _mine != null) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -184,15 +212,97 @@ class _EmployeeHomeState extends State<EmployeeHome> {
     }
     final mine = _mine!;
     final content = _content(mine);
-    if (!_paused) return content;
+    if (_paused) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _Message(null),
+          if (mine.id == IdState.withHr || mine.id == IdState.accepted) content,
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
       children: [
-        const _Message(null),
-        if (mine.id == IdState.withHr || mine.id == IdState.accepted) content,
+        content,
+        if (mine.required.of > 0)
+          ProgressCard(
+            key: const Key('required-ring'),
+            done: mine.required.done,
+            of: mine.required.of,
+            title: requiredWords(mine.required.done, mine.required.of),
+            detail: onboardingWords.beforeFirstDay,
+            onTap: () => _documents(mine),
+          ),
+        _tiles(mine),
+        if (mine.bankChangeWaiting)
+          AppList(
+            children: [
+              AppListItem(
+                key: const Key('bank-change'),
+                icon: AppIcons.landmark,
+                title: onboardingWords.bankChange,
+                subtitle: onboardingWords.withHr,
+                // The Bank panel is not built on the phone yet.
+                onTap: () =>
+                    showComingSoon(context, onboardingWords.bankChange),
+              ),
+            ],
+          ),
       ],
     );
   }
+
+  /// Everyday jobs, one tap from Home. A tile whose screen is not built yet
+  /// says so.
+  Widget _tiles(MyOnboarding mine) {
+    Widget soon(IconData icon, String label) => IconTile(
+      icon: icon,
+      label: label,
+      onTap: () => showComingSoon(context, label),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Expanded(
+          child: IconTile(
+            key: const Key('tile-documents'),
+            icon: AppIcons.fileText,
+            label: appWords.documents,
+            onTap: () => _documents(mine),
+          ),
+        ),
+        Expanded(child: soon(AppIcons.landmark, appWords.bank)),
+        Expanded(child: soon(AppIcons.send, appWords.askHr)),
+        Expanded(
+          child: IconTile(
+            icon: AppIcons.phone,
+            label: appWords.myInfo,
+            onTap: widget.openMe,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The Documents panel. The ID can be photographed from here; the other
+  /// three have no sending on the phone yet.
+  Future<void> _documents(MyOnboarding mine) => showAppSheet<void>(
+    context,
+    builder: (_) => DocumentsPanel(
+      documents: mine.documents,
+      onAdd: (sheet, d) {
+        if (d.type != 'NATIONAL_ID') {
+          showComingSoon(sheet, DocumentsPanel.nameOf(d.type));
+          return;
+        }
+        Navigator.of(sheet).pop();
+        _takePhoto();
+      },
+    ),
+  );
 
   Widget _content(MyOnboarding mine) {
     return switch (mine.id) {
