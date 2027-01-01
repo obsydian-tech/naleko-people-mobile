@@ -384,6 +384,11 @@ class BatsiController extends ChangeNotifier {
         return none;
       }
       return (found: chat, answerAt: 1, read: true);
+    } on ApiException catch (e) {
+      // The server answered and refused (deleted on the web, Batsi off):
+      // that is a read, and it says not found.
+      final refused = e.statusCode >= 400 && e.statusCode < 500;
+      return (found: null, answerAt: -1, read: refused);
     } catch (_) {
       return (found: null, answerAt: -1, read: false);
     }
