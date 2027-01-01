@@ -17,6 +17,9 @@ import 'package:people_mobile/onboarding/onboarding_api.dart';
 class FakeServer {
   bool consented = false;
   String idState = 'NOT_UPLOADED';
+
+  /// Whether the server lists the ID as required (NH-541 S-3).
+  bool idRequired = true;
   final idFiles = <Map<String, dynamic>>[];
 
   /// The server lists a sent file a little later, once it starts reading it.
@@ -162,7 +165,7 @@ class FakeServer {
           'documents': [
             {
               'type': 'NATIONAL_ID',
-              'required': true,
+              'required': idRequired,
               'state': idState,
               'files': idFiles,
             },
