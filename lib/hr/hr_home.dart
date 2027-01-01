@@ -215,7 +215,7 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
       if (!await widget.auth.confirmFace(
         documentId: fromAlert ? doc.id : null,
       )) {
-        if (mounted) showAppToast(context, hrWords.stayClosed);
+        if (mounted) showAppToast(context, hrWords.stayClosed, done: false);
         return;
       }
       if (!mounted) return;
@@ -229,14 +229,16 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
         file = got[0] as OpenedFile;
         comparisons = got[1] as List<Comparison>;
       } on Paused {
-        if (mounted) showAppToast(context, onboardingWords.paused);
+        if (mounted) showAppToast(context, onboardingWords.paused, done: false);
         return;
       } on Refused catch (e) {
-        if (mounted) showAppToast(context, e.words);
+        if (mounted) showAppToast(context, e.words, done: false);
         await _load();
         return;
       } catch (_) {
-        if (mounted) showAppToast(context, onboardingWords.offline);
+        if (mounted) {
+          showAppToast(context, onboardingWords.offline, done: false);
+        }
         return;
       }
       // Signed out while the file was coming: nothing opens, nothing is kept.

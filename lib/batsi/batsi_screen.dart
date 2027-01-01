@@ -483,7 +483,8 @@ class _Composer extends StatelessWidget {
                 sendLabel: batsiWords.send,
                 stopLabel: batsiWords.stop,
                 busy: chat.busy,
-                onAdd: () => showAppToast(context, batsiWords.comingSoon),
+                onAdd: () =>
+                    showAppToast(context, batsiWords.comingSoon, done: false),
                 onSend: (t) => chat.send(t),
                 onStop: chat.stop,
               ),
