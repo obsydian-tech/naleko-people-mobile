@@ -184,10 +184,12 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
 
   /// First time the person has something with HR: the iPhone's own question,
   /// if nothing is open on top (NH-529, section 3).
-  void _askAboutAlerts() {
-    if (!mounted) return;
-    if (ModalRoute.of(context)?.isCurrent != true) return;
+  /// False when something is open on top: the caller tries again later.
+  bool _askAboutAlerts() {
+    if (!mounted) return true;
+    if (ModalRoute.of(context)?.isCurrent != true) return false;
     unawaited(widget.alerts?.askOnce());
+    return true;
   }
 
   void _authChanged() {
@@ -270,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
               auth: auth,
               work: widget.alerts?.work,
               handle: _hrHandle,
-              onFirstList: _askAboutAlerts,
+              onFirstList: () => _askAboutAlerts(),
               api: widget.hrApi ?? _documentsApi(),
               page: (title, children) =>
                   page(title: title, mark: true, children: children),

@@ -33,6 +33,7 @@ void main() {
   late FakeHrServer hr;
   late DateTime now;
   late Rig rig;
+  late FakeShots shots;
 
   Future<void> start(
     WidgetTester tester, {
@@ -63,7 +64,7 @@ void main() {
         onboardingApi: mine.api,
         hrApi: hr.api,
         camera: FakePhotos(),
-        viewfinder: FakeShots(),
+        viewfinder: shots,
         files: FakeChooser(),
       ),
     );
@@ -94,6 +95,7 @@ void main() {
     now = DateTime.utc(2027, 1, 1, 12);
     mine = FakeServer()..consented = true;
     hr = FakeHrServer();
+    shots = FakeShots();
   });
 
   Finder key(String k) => find.byKey(Key(k));
@@ -606,6 +608,40 @@ void main() {
       mine.catchUp('WITH_HR');
       await start(tester, permission: AlertPermission.notAsked);
       expect(rig.phone.asked, 1);
+    });
+
+    testWidgets('employee: an ID sent from start to "Done" is asked once, '
+        'after "Done" and not before', (tester) async {
+      final semantics = tester.ensureSemantics();
+      mine.consented = true;
+      shots.next = testPhoto();
+      await start(tester, permission: AlertPermission.notAsked);
+      await tester.tap(find.text('Take photo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Take photo'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(key('send-id'));
+        for (var i = 0; i < 200; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await tester.pump(const Duration(milliseconds: 500));
+          if (key('done').evaluate().isNotEmpty) break;
+        }
+      });
+      await tester.pumpAndSettle();
+      // "With HR." shows while the check screen is still on top: not asked.
+      expect(key('done'), findsOneWidget);
+      expect(rig.phone.asked, 0);
+      await tester.tap(key('done'));
+      await tester.pumpAndSettle();
+      expect(rig.phone.asked, 1);
+      // Not again on a tab change.
+      await tester.tap(find.text('Me').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      expect(rig.phone.asked, 1);
+      semantics.dispose();
     });
 
     testWidgets('employee: not with the ID still to send', (tester) async {
