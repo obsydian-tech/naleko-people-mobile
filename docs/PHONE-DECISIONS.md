@@ -113,3 +113,10 @@ Newest at the bottom. Iggie can change any of them.
 | 2027-01-01 | NH-547 | "Is {name} ready to start on {day}?" has no source yet, so the card does not show. | Spec 4.2: no starter, no such card. Comes with NH-545 step B. |
 | 2027-01-01 | NH-547 | "No chats match." shows in the chats drawer when the search finds nothing. | New wording under rule 7(a). |
 | 2027-01-01 | NH-547 | The register-draft line "Nobody was added. Add a person on the web." shows only at the onboarding door. The recruitment door keeps its own suggestion text. | Review S-3. |
+| 2027-01-01 | NH-541 | A run of several documents: the camera, "Can you read it?" and "Checking your photo" for each, one screen that holds every step so Home never shows between two. The ID is first, in the server's order; the matric certificate last when it is not required, with "Skip". | D-541.1 to D-541.3; spec section 4. |
+| 2027-01-01 | NH-541 | Each document is sent in the background as soon as it is confirmed, one at a time, in order. From then on Home, the ring and the panel show it with HR; if it fails for good they ask for it again. | D-541.1. |
+| 2027-01-01 | NH-541 | A failed upload is tried once more by itself when the next one goes, or at the end. After one more "no connection" at the end the result shows at once with what is left. "Try again" sends only those that did not go. | Spec 4.3. |
+| 2027-01-01 | NH-541 | New words from the prototype: "Skip", "Yes, next", "Sending", "Sent", "HR will check your documents.". The list of what did not go shows the documents' names and the existing "We can't connect right now..." line; a refusal shows the server's own words. No new wording was made up. | Spec section 6, rule 7(a). |
+| 2027-01-01 | NH-541 | While the company is paused, a sent-back ID that is not required no longer gets a button on Home. | Review S-3. |
+| 2027-01-01 | NH-541 | Signing out between the link and the file stops the file, for a single document as well as for the run. | Review S-4, AC-10. |
+| 2027-01-01 | NH-541 | The camera's dark layer reaches the screen's own top and bottom, so no lighter strip shows in the phone's safe gaps. | Review S-5. |

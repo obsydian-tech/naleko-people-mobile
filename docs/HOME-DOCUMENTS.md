@@ -25,7 +25,7 @@ Worked out from the server's list, never from a fixed list of required types. Ow
 | What the server says | Card |
 |---|---|
 | ID sent back | "New ID photo needed" with HR's reason; the ID alone |
-| Two or more owed, ID not sent back | "Upload your documents"; for now it opens the first owed one |
+| Two or more owed, ID not sent back | "Upload your documents"; opens the run (below) |
 | Only the ID owed | "New ID photo needed" |
 | Only the bank letter owed | "Upload bank letter", or "Upload a new letter" with HR's reason |
 | Only matric / another qualification owed | "Upload matric" / "Upload qualification", or "Upload a new certificate" |
@@ -33,6 +33,11 @@ Worked out from the server's list, never from a fixed list of required types. Ow
 
 The tap reads the server again first and picks the row again. While the company is paused there is no card with a button. A certificate that is not required and was sent back is in no card; it shows only in the panel.
 
+## The run (NH-541 part 2)
+`DocumentsFlow.startRun` opens one screen, `DocumentRunScreen` (`lib/onboarding/document_run.dart`), that holds every step, so Home never shows between two documents. The list is fixed by a fresh read at the tap: every owed document in the server's order, then the matric certificate when it is not required and not sent (it has "Skip"). For each document: the camera (a line of bars under the title, "Skip" under the shutter on a document that is not required), "Can you read it?" (`IdCheckScreen` in run mode: "Yes, next", "Yes, send it" on the last, "Retake"), "Checking your photo" (a PDF has none). A photo that passes goes on by itself to the next camera.
+
+Each confirmed document goes to the flow's `DocumentQueue` (`document_queue.dart`, one per sign-in) and is sent in the background, one at a time, in order. From the moment it is confirmed Home, the ring and the panel show it as with HR (`_justSent`, kept per person, company and document); when it fails for good they go back to "owed". A failed upload is not shown over the next photo: it is tried again by itself when the next one goes, or at the end; when the file step got no answer the list is read first, and a file that arrived counts as sent. After one more "no connection" at the end the rest is not worked through. The end shows "Sending" while something is on its way (the close button goes Home and the uploads go on), then "Sent" and "Done", or the names of what did not go with "Try again" (only those) and "Done"; the server's refusal (400, 403, 404) shows its own words and no "Try again". Each job is checked for the same sign-in before the link, after it and before the file; signing out drops the photos. The whole run, from the notice to "Done", is work an alert tap waits for; the uploads going on after it are not.
+
 ## Not done
-- The run of several documents with its queue and "Sent" screen (NH-541 part 2).
+- No real iPhone check (dots per inch, "Sharp" on fine print, the 48-megapixel photo's memory, how long iOS lets an upload run after the app is put away) and no look by someone other than the builder (AC-13).
 - No real iPhone check and no look by someone other than the builder.

@@ -48,9 +48,23 @@ class CameraScreen extends StatefulWidget {
     required this.files,
     this.reason,
     this.page = false,
+    this.progress,
+    this.onSkip,
+    this.skipLabel = 'Skip',
+    this.onPicked,
+    this.onClose,
   });
 
   final String title;
+
+  /// A run of documents (NH-541): the line of bars under the title, "Skip"
+  /// under the shutter, what to do with the photo (in place of giving it back
+  /// to the screen that opened this one), and what closing does.
+  final Widget? progress;
+  final VoidCallback? onSkip;
+  final String skipLabel;
+  final ValueChanged<ChosenFile>? onPicked;
+  final VoidCallback? onClose;
 
   /// An upright page (a letter or a certificate), not a card: the frame is
   /// upright and the camera takes its photo at the highest setting.
@@ -138,15 +152,22 @@ class _CameraScreenState extends State<CameraScreen>
     try {
       final bytes = await widget.viewfinder.shoot();
       unawaited(HapticFeedback.mediumImpact());
-      if (mounted) {
-        Navigator.of(context).pop(ChosenFile(name: 'photo.jpg', bytes: bytes));
-      }
+      if (mounted) _give(ChosenFile(name: 'photo.jpg', bytes: bytes));
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _busy = false;
         _problem = _failedWords;
       });
+    }
+  }
+
+  void _give(ChosenFile file) {
+    final picked = widget.onPicked;
+    if (picked != null) {
+      picked(file);
+    } else {
+      Navigator.of(context).pop(file);
     }
   }
 
@@ -192,7 +213,7 @@ class _CameraScreenState extends State<CameraScreen>
     }
     if (!mounted) return;
     if (chosen != null) {
-      Navigator.of(context).pop(chosen);
+      _give(chosen);
       return;
     }
     setState(() {
@@ -226,7 +247,14 @@ class _CameraScreenState extends State<CameraScreen>
             chooseLabel: 'Choose a file',
             shutterLabel: 'Take photo',
             closeLabel: 'Close',
-            onClose: () => Navigator.of(context).pop(),
+            onClose: widget.onClose ?? () => Navigator.of(context).pop(),
+            progress: widget.progress,
+            skipLabel: widget.onSkip == null ? null : widget.skipLabel,
+            onSkip: widget.onSkip == null
+                ? null
+                : () {
+                    if (!_busy) widget.onSkip!();
+                  },
             onChoose: _busy ? null : _choose,
             onShoot: _state == _State.live && !_busy ? _shoot : null,
             preview: _state == _State.live ? widget.viewfinder.preview() : null,

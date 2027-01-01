@@ -616,6 +616,8 @@ void main() {
         'after "Done" and not before', (tester) async {
       final semantics = tester.ensureSemantics();
       mine.consented = true;
+      // Only the ID is owed: its journey alone (the run has its own test).
+      mine.bankOwed = false;
       shots.next = testPhoto();
       await start(tester, permission: AlertPermission.notAsked);
       await tester.tap(find.text('Take photo'));
@@ -641,6 +643,43 @@ void main() {
       await tester.tap(find.text('Me').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      expect(rig.phone.asked, 1);
+      semantics.dispose();
+    });
+
+    testWidgets('employee: a run of documents is asked once, after "Done", '
+        'even when the first photo is the ID', (tester) async {
+      final semantics = tester.ensureSemantics();
+      mine.consented = true;
+      shots.next = testPhoto();
+      await start(tester, permission: AlertPermission.notAsked);
+      await tester.tap(find.text('Take photo'));
+      await tester.pumpAndSettle();
+      Future<void> next() async {
+        await tester.tap(find.bySemanticsLabel('Take photo'));
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await tester.tap(key('send-id'));
+          for (var i = 0; i < 200; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 40));
+            await tester.pump(const Duration(milliseconds: 400));
+            if (find.text('Fit all four corners').evaluate().isNotEmpty ||
+                key('run-sent').evaluate().isNotEmpty) {
+              break;
+            }
+          }
+        });
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      await next();
+      // The ID is with HR while the run is on top: not asked.
+      expect(rig.phone.asked, 0);
+      await next();
+      expect(key('run-sent'), findsOneWidget);
+      expect(rig.phone.asked, 0);
+      await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       expect(rig.phone.asked, 1);
       semantics.dispose();
