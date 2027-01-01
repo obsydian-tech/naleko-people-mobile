@@ -71,7 +71,9 @@ class RevealController extends ChangeNotifier with WidgetsBindingObserver {
       // `confirm()`, which says yes in a build with no lock; a Show must not.)
       final passed =
           lock.isOn &&
-          await lock.unlock(reason: meWords.prompt, carryOnAway: false);
+          await auth.guardedFace(
+            () => lock.unlock(reason: meWords.prompt, carryOnAway: false),
+          );
       if (!_live(mine)) return;
       if (!passed) {
         problem = meWords.stayHidden;

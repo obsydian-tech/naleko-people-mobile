@@ -92,9 +92,42 @@ class FakeGateway implements CognitoGateway {
 }
 
 class FakeLock implements DeviceLock {
-  FakeLock({this.opens = true});
+  FakeLock({this.opens = true, this.readsFaces = false});
 
   bool opens;
+
+  /// NH-559: an iPhone says which faces are set up; other phones do not.
+  @override
+  bool readsFaces;
+
+  /// What the phone says the face set is now. Readings in [faceQueue] are
+  /// given first, one per question, then this one.
+  FaceSet faces = const FaceSet(FaceSetKind.set, markA);
+  final faceQueue = <FaceSet>[];
+  int faceReads = 0;
+
+  /// Runs at each question, before the answer (to change things mid-check).
+  void Function()? onFaceRead;
+
+  /// Set to hold the question open.
+  Completer<void>? faceHold;
+
+  /// Two face sets to use in tests: the one at sign-in, and another.
+  static const markA =
+      'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  static const markB =
+      'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+  @override
+  Future<FaceSet> faceSet() async {
+    faceReads++;
+    onFaceRead?.call();
+    final hold = faceHold;
+    if (hold != null) await hold.future;
+    if (faceQueue.isNotEmpty) return faceQueue.removeAt(0);
+    return faces;
+  }
+
   int asked = 0;
   String? lastReason;
   bool? lastCarryOn;

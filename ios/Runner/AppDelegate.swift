@@ -1,4 +1,6 @@
+import CryptoKit
 import Flutter
+import LocalAuthentication
 import UIKit
 import UserNotifications
 
@@ -28,6 +30,42 @@ import UserNotifications
     channel.setMethodCallHandler { [weak self] call, result in
       self?.handle(call, result)
     }
+
+    // Which faces and fingerprints are set up (NH-559). Swift only reports;
+    // Dart decides what a change means.
+    let faces = FlutterMethodChannel(
+      name: "com.naleko.peopleMobile/faces",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    faces.setMethodCallHandler { call, result in
+      guard call.method == "faceSet" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      DispatchQueue.main.async { result(AppDelegate.faceSet()) }
+    }
+  }
+
+  /// "none": no face or fingerprint is set up, or the phone has no passcode.
+  /// "notNow": the phone cannot say right now (too many tries, Face ID off for
+  /// the app, no such hardware). Otherwise a SHA-256 of the phone's own marker
+  /// of the face set, which changes when a face or fingerprint is added or
+  /// removed. It asks for nothing and shows nothing. The raw marker never
+  /// leaves this function.
+  private static func faceSet() -> String {
+    let context = LAContext()
+    var error: NSError?
+    guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+    else {
+      if let error = error,
+        let code = LAError.Code(rawValue: error.code),
+        code == .biometryNotEnrolled || code == .passcodeNotSet
+      {
+        return "none"
+      }
+      return "notNow"
+    }
+    guard let state = context.evaluatedPolicyDomainState else { return "notNow" }
+    return SHA256.hash(data: state).map { String(format: "%02x", $0) }.joined()
   }
 
   /// Swift does no choosing: it answers what Dart asks and passes things on.

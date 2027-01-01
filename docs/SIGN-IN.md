@@ -23,8 +23,18 @@ Numbered so the reviewer can tick each line.
 ## Known and left for later (from the review)
 - With no connection at sign-out, or when the app is closed in the same moment, the sign-in is not ended on the server. Nothing is left on the phone, and it runs out by itself (30 days after the sign-in by default; the setting was not read on AWS).
 - After a sign-out the short-lived ID token of that sign-in (in memory only) still works on the server until it runs out, as on the web.
-- Someone who knows the phone's passcode can add their own face or fingerprint and then open the app. Tying the saved session to the faces set up at sign-in is a later card.
+- (NH-559, done) Someone who knows the phone's passcode can add a face or fingerprint; the saved sign-in is then ended and the password is asked. See "Faces set up at sign-in" below. Not proven: a real iPhone, and whether an ordinary iOS update changes the phone's marker (it would ask for the password once).
 - With no connection while renewing, `idToken()` gives null and the request goes out without a token (the server refuses it). A later card should show "no connection" instead.
 - The app reads the token's claims for the role and home but does not check its signature; the server is the real check. `company_paused` is not used yet.
 - Do not turn on refresh-token rotation for the app client; the library does not support it.
 - If the secure store fails during sign-out, the saved token may remain (rare). It no longer works once the server has ended the sign-in.
+
+## Faces set up at sign-in (NH-559, iPhone only)
+
+- At a password sign-in the phone's own marker of the faces and fingerprints set up (`evaluatedPolicyDomainState`, read in `AppDelegate.swift`, hashed with SHA-256, nothing sent to the server) is saved with the session as `faces`. A renewal keeps the saved one; only a password sign-in takes a new one.
+- The marker is compared (it asks the person for nothing): at app start before the unlock screen; before and again after every face check (unlock, an ID check, a Show); and every time the app comes back to the front while a sign-in is kept or open.
+- Changed, missing (a session kept before this existed), or unreadable: the saved sign-in is removed from the phone, ended on the server (one try, behind the screen) and the password screen says "Your phone's Face ID or fingerprints changed, so please sign in with your password." Alerts stay on, as after "Use password".
+- "Not now" (too many tries, Face ID off for the app) ends nothing and opens nothing: the face check is asked as today.
+- Nothing set up at sign-in is saved as `none`; setting a face up later counts as a change. A phone that cannot tell at sign-in keeps nothing, and the first check ends that sign-in.
+- Android and the web build have no such reader (`DeviceLock.readsFaces` is false) and are not checked.
+- Every use of the lock goes through `AuthController.guardedFace` / `confirmFace`; `test/auth/face_set_test.dart` fails if a new one does not.

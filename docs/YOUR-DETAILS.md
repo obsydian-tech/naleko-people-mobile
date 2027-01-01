@@ -6,7 +6,7 @@ routes are the web's own (`GET/PATCH /v1/me/details`, `POST /v1/me/details/revea
 
 ## Showing a hidden number (bank account, ID number, tax number)
 
-1. Every Show asks for **face or fingerprint**, every time. The phone's passcode does not count
+1. Every Show asks for **face or fingerprint**, every time, and also checks that the phone's set of faces is still the one set up at sign-in (NH-559). The phone's passcode does not count
    (`biometricOnly: true`).
 2. The call is made only after the check passes, and only if, at that moment: the panel is still open, the app
    has not gone out of sight since the tap, the unlock screen is not up, and the same person is signed in.

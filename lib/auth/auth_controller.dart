@@ -63,6 +63,13 @@ class AuthController extends ChangeNotifier {
   AuthTokens? _tokens;
   Future<AuthTokens?>? _renewing;
 
+  /// The phone's face set when this sign-in was made with a password, carried
+  /// with every renewal unchanged (NH-559). Null when the phone cannot tell.
+  String? _faces;
+
+  /// A face-set check that is running; calls for the session wait for it.
+  Future<void>? _faceChecking;
+
   /// Counts every sign-in and every end of a session, so a late answer for a
   /// person who has gone is dropped (as the web does, NH-412).
   int _epoch = 0;
@@ -130,7 +137,66 @@ class AuthController extends ChangeNotifier {
       return Future.value(true);
     }
     _pass = null;
-    return lock.confirm();
+    return guardedFace(lock.confirm);
+  }
+
+  /// Runs a face or fingerprint prompt with the face-set check on both sides
+  /// of it (NH-559, C-1): before it, and again after it passes, so a face added
+  /// while the prompt waited does not count. False when the check failed, the
+  /// face set changed (the sign-in is then ended) or the phone cannot say
+  /// right now. Every use of the lock goes through here.
+  Future<bool> guardedFace(Future<bool> Function() prompt) async {
+    final epoch = _epoch;
+    if (await _faceSetOutcome(epoch) == _Faces.changed) return false;
+    if (epoch != _epoch) return false;
+    final passed = await prompt();
+    if (!passed || epoch != _epoch) return false;
+    return await _faceSetOutcome(epoch) == _Faces.same && epoch == _epoch;
+  }
+
+  /// Compares the phone's face set with the one saved at sign-in. Ends the
+  /// sign-in itself when it changed or cannot be trusted; "not now" ends
+  /// nothing. Without a face-set reader (Android, web) it is always the same.
+  Future<_Faces> _faceSetOutcome(int epoch) async {
+    if (!lock.readsFaces) return _Faces.same;
+    final running = _faceChecking;
+    if (running != null) await running;
+    if (epoch != _epoch) return _Faces.changed;
+    final done = Completer<void>();
+    _faceChecking = done.future;
+    _Faces outcome;
+    try {
+      final baseline = _faces;
+      final FaceSet now = await lock.faceSet();
+      if (epoch != _epoch) {
+        // Someone else ended or replaced this sign-in while we asked.
+        outcome = _Faces.changed;
+      } else if (now.kind == FaceSetKind.notNow) {
+        outcome = _Faces.notNow;
+      } else if (baseline == null || now.baseline != baseline) {
+        outcome = _Faces.changed;
+        await _endForFaces(epoch);
+      } else {
+        outcome = _Faces.same;
+      }
+    } catch (_) {
+      outcome = _Faces.changed;
+      await _endForFaces(epoch);
+    } finally {
+      done.complete();
+      if (identical(_faceChecking, done.future)) _faceChecking = null;
+    }
+    return outcome;
+  }
+
+  /// The face set changed: the saved sign-in goes from the phone and is ended
+  /// on the server (NH-559, D-559.6). Alerts are left on, as after "Use
+  /// password". The token is copied before the session is emptied.
+  Future<void> _endForFaces(int epoch) async {
+    if (epoch != _epoch) return;
+    final token = _tokens?.refreshToken ?? _locked?.refreshToken;
+    await _end(SignInProblem.facesChanged);
+    if (token != null) unawaited(gateway.revoke(token));
   }
 
   /// The app went out of sight.
@@ -147,13 +213,37 @@ class AuthController extends ChangeNotifier {
     if (left == null) return;
     final away = _clock().difference(left);
     // A negative time means the phone's clock was moved back: ask.
-    if (away < relockAfter && !away.isNegative) return;
-    if (_status == AuthStatus.signedIn) {
-      if (_relocked) return;
+    final askAgain = away >= relockAfter || away.isNegative;
+    if (askAgain) {
+      if (_status == AuthStatus.signedIn) {
+        if (!_relocked) {
+          _relocked = true;
+          notifyListeners();
+        }
+      } else if (_busy || _checking) {
+        _stale = true;
+      }
+    }
+    // Whoever had the phone meanwhile may have added a face (NH-559, C-3):
+    // only a kept or open sign-in is looked at, never a signed-out screen or
+    // a sign-in that is under way.
+    if ((_status == AuthStatus.signedIn || _status == AuthStatus.locked) &&
+        lock.readsFaces &&
+        !_busy) {
+      unawaited(_checkAfterReturn());
+    }
+  }
+
+  Future<void> _checkAfterReturn() async {
+    final epoch = _epoch;
+    final outcome = await _faceSetOutcome(epoch);
+    if (outcome == _Faces.notNow &&
+        epoch == _epoch &&
+        _status == AuthStatus.signedIn &&
+        !_relocked) {
+      // Cannot tell now: the face check is asked again before anything opens.
       _relocked = true;
       notifyListeners();
-    } else if (_busy || _checking) {
-      _stale = true;
     }
   }
 
@@ -174,6 +264,14 @@ class AuthController extends ChangeNotifier {
     // Face or fingerprint first; the kept token is not used until it passes.
     if (lock.isOn) {
       _locked = saved;
+      _faces = saved.faces;
+      if (lock.readsFaces) {
+        // Before the unlock screen: a changed face set ends the kept sign-in
+        // without the token ever being used (NH-559).
+        final epoch = _epoch;
+        if (await _faceSetOutcome(epoch) == _Faces.changed) return;
+        if (epoch != _epoch) return;
+      }
       _set(AuthStatus.locked, null, null);
       return;
     }
@@ -189,7 +287,7 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
     final epoch = _epoch;
     try {
-      final unlocked = await lock.unlock();
+      final unlocked = await guardedFace(lock.unlock);
       if (epoch != _epoch) return;
       if (!unlocked) {
         await _end(null, keepSaved: true);
@@ -221,7 +319,7 @@ class AuthController extends ChangeNotifier {
     try {
       final tokens = await gateway.refresh(saved.username, saved.refreshToken);
       if (epoch != _epoch) return;
-      await _accept(tokens, epoch);
+      await _accept(tokens, epoch, faces: saved.faces);
     } on SignInFailure catch (e) {
       if (epoch != _epoch) return;
       // Only a refused token clears the saved session; no connection or a busy server keeps it for a retry.
@@ -293,7 +391,12 @@ class AuthController extends ChangeNotifier {
     final epoch = ++_epoch;
     try {
       final tokens = await gateway.signIn(email, password);
-      await _accept(tokens, epoch);
+      // The phone's face set at this password sign-in is the one the saved
+      // sign-in is tied to (NH-559). Taken here and nowhere else.
+      final String? faces = lock.readsFaces
+          ? (await lock.faceSet()).baseline
+          : null;
+      await _accept(tokens, epoch, faces: faces);
     } on SignInFailure catch (e) {
       await _end(e.problem, keepSaved: true);
     } finally {
@@ -327,6 +430,8 @@ class AuthController extends ChangeNotifier {
   /// Null when nobody is signed in or the session ran out (the person is then
   /// signed out with [SignInProblem.sessionEnded]).
   Future<String?> idToken() async {
+    final checking = _faceChecking;
+    if (checking != null) await checking;
     final tokens = _tokens;
     final user = _user;
     if (tokens == null || user == null) return null;
@@ -360,6 +465,9 @@ class AuthController extends ChangeNotifier {
   Future<String?> renewedIdTokenFor(String identity) async {
     if (_user?.identity != identity) throw const SignInChanged();
     final epoch = _epoch;
+    final checking = _faceChecking;
+    if (checking != null) await checking;
+    if (_epoch != epoch) throw const SignInChanged();
     final tokens = _tokens;
     if (tokens == null) return null;
     final renewed = await (_renewing ??= _renew(tokens, _epoch).whenComplete(
@@ -377,7 +485,7 @@ class AuthController extends ChangeNotifier {
     try {
       final fresh = await gateway.refresh(old.username, old.refreshToken);
       if (epoch != _epoch) return null;
-      await _accept(fresh, epoch);
+      await _accept(fresh, epoch, faces: _faces);
       return epoch == _epoch && _tokens == fresh ? fresh : null;
     } on SignInFailure catch (e) {
       if (epoch != _epoch) return null;
@@ -389,7 +497,7 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  Future<void> _accept(AuthTokens tokens, int epoch) async {
+  Future<void> _accept(AuthTokens tokens, int epoch, {String? faces}) async {
     final SignedInUser user;
     try {
       user = SignedInUser.fromIdToken(tokens.idToken);
@@ -404,12 +512,19 @@ class AuthController extends ChangeNotifier {
       return;
     }
     try {
-      await store.write(
-        SavedSession(
-          username: tokens.username,
-          refreshToken: tokens.refreshToken,
-        ),
-      );
+      if (lock.readsFaces && faces == null) {
+        // The phone could not tell which faces are set up: nothing is kept,
+        // and the first check ends this sign-in (NH-559, C-5).
+        await store.clear();
+      } else {
+        await store.write(
+          SavedSession(
+            username: tokens.username,
+            refreshToken: tokens.refreshToken,
+            faces: faces,
+          ),
+        );
+      }
     } catch (_) {
       await _end(SignInProblem.unknown);
       return;
@@ -420,6 +535,7 @@ class AuthController extends ChangeNotifier {
       return;
     }
     _tokens = tokens;
+    _faces = faces;
     _locked = null;
     if (_stale) {
       _stale = false;
@@ -437,6 +553,7 @@ class AuthController extends ChangeNotifier {
   Future<void> _end(SignInProblem? problem, {bool keepSaved = false}) async {
     _epoch++;
     _tokens = null;
+    _faces = null;
     _locked = null;
     _relocked = false;
     _stale = false;
@@ -461,3 +578,6 @@ class AuthController extends ChangeNotifier {
   static bool looksLikeEmail(String value) =>
       RegExp(r'^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$').hasMatch(value.trim());
 }
+
+/// What the face-set check found (NH-559).
+enum _Faces { same, changed, notNow }
