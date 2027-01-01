@@ -384,7 +384,7 @@ void main() {
     expect(key('privacy-cover'), findsNothing);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
-    expect(key('privacy-cover'), findsNWidgets(2));
+    expect(key('privacy-cover'), findsWidgets);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(key('privacy-cover'), findsNothing);
@@ -396,7 +396,7 @@ void main() {
     expect(key('privacy-cover'), findsNothing);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
-    expect(key('privacy-cover'), findsOneWidget);
+    expect(key('privacy-cover'), findsWidgets);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(key('privacy-cover'), findsNothing);

@@ -359,18 +359,13 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
     ];
     // Names and IDs waiting to be checked stay out of the phone's app
     // switcher: while the app is not in use they are covered (NH-560).
+    // Each row is covered on its own, so the rows stay direct children of the
+    // page with their own keys, as before.
     return widget.page(title, [
       if (first == null)
         ...rows
       else
-        PrivacyCover(
-          fill: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 14,
-            children: rows,
-          ),
-        ),
+        for (final row in rows) PrivacyCover(fill: false, child: row),
     ]);
   }
 }
