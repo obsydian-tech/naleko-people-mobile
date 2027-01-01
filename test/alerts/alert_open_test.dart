@@ -311,7 +311,9 @@ void main() {
       expect(rig.auth.status.name, 'signedIn');
       expect(panel, findsNothing);
       expect(
-        find.text('The ID stays closed until your face or fingerprint is checked.'),
+        find.text(
+          'The ID stays closed until your face or fingerprint is checked.',
+        ),
         findsOneWidget,
       );
       expect(hr.calls.any((c) => c.contains('/url')), isFalse);
@@ -657,5 +659,186 @@ void main() {
       );
       expect(rig.phone.asked, 1);
     });
+  });
+
+  group('review round 1: taps that meet something else going on', () {
+    Map<String, dynamic> idRow(String v, String n) => {
+      'document_id': v,
+      'employee_id': 'emp-$n',
+      'employee_name': n,
+      'document_type': 'NATIONAL_ID',
+      'check': 'MATCHES',
+    };
+
+    testWidgets(
+      'two rows share the id: an ordinary Check after the tap still asks',
+      (tester) async {
+        hr.waiting
+          ..clear()
+          ..add(idRow('dup', 'Ann'))
+          ..add(idRow('dup', 'Ben'));
+        await start(tester, groups: ['hr_staff']);
+        await tapAlert(tester, tapOf('id_waiting', id: 'dup'));
+        expect(panel, findsNothing);
+        expect(rig.lock.confirmed, 1);
+        await tester.tap(find.text('Check').first);
+        await tester.pumpAndSettle();
+        await drawn(tester);
+        expect(rig.lock.confirmed, 2, reason: 'ordinary Check asks every time');
+      },
+    );
+
+    testWidgets('a failed read, then an ordinary Check: it asks', (
+      tester,
+    ) async {
+      await start(tester, groups: ['hr_staff']);
+      hr.fails['/v1/verifications'] = (500, 'x');
+      await tapAlert(tester, tapOf('id_waiting', id: 'doc-1'));
+      hr.fails.clear();
+      await tester.tap(find.text('Check').first);
+      await tester.pumpAndSettle();
+      await drawn(tester);
+      expect(rig.lock.confirmed, 2);
+    });
+
+    testWidgets(
+      'a second alert while the panel of the first is open opens the second ID',
+      (tester) async {
+        hr.waiting.add(idRow('doc-3', 'Third'));
+        await start(tester, groups: ['hr_staff']);
+        await tapAlert(tester, tapOf('id_waiting', id: 'doc-1'));
+        await drawn(tester);
+        expect(panel, findsOneWidget);
+        await tapAlert(tester, tapOf('id_waiting', id: 'doc-3', alertId: 'a2'));
+        await drawn(tester);
+        expect(hr.calls.any((c) => c.contains('doc-3/url')), isTrue);
+        expect(tester.widget<IdCheckPanel>(panel).document.id, 'doc-3');
+      },
+    );
+
+    testWidgets(
+      'a panel opened by hand, a slow refresh, an alert for another ID: the panel opens',
+      (tester) async {
+        hr.waiting.add(idRow('doc-3', 'Third'));
+        await start(tester, groups: ['hr_staff']);
+        await tester.tap(find.text('Check').first);
+        await tester.pumpAndSettle();
+        await drawn(tester);
+        expect(panel, findsOneWidget);
+        final slow = Completer<void>();
+        hr.holdNext.add(slow); // the refresh after the panel closes
+        await tapAlert(tester, tapOf('id_waiting', id: 'doc-3'));
+        await drawn(tester);
+        slow.complete();
+        await tester.pumpAndSettle();
+        await drawn(tester);
+        expect(panel, findsOneWidget);
+      },
+    );
+
+    for (final role in ['hr_staff', 'employee']) {
+      testWidgets(
+        'cold start, the read fails, $role: the usual message with Try again',
+        (tester) async {
+          mine.fails['/v1/me/documents'] = (500, 'x');
+          hr.fails['/v1/verifications'] = (500, 'x');
+          final slow = Completer<void>();
+          (role == 'hr_staff' ? hr.holdNext : mine.holdNext).add(slow);
+          await start(tester, groups: [role], signIn: false);
+          rig.phone.tap(
+            tapOf(role == 'hr_staff' ? 'id_waiting' : 'id_sent_back'),
+          );
+          await tester.pump();
+          await rig.auth.signIn('test@example.com', 'pw');
+          for (var i = 0; i < 20; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          slow.complete();
+          for (var i = 0; i < 20; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(find.text('Try again'), findsOneWidget);
+        },
+      );
+    }
+
+    testWidgets(
+      'a refresh that starts just after the read for the tap: the camera keeps the reason',
+      (tester) async {
+        mine.idState = 'WITH_HR';
+        mine.idFiles.add({'state': 'WITH_HR'});
+        await start(tester);
+        sentBack();
+        final tapRead = Completer<void>();
+        final refresh = Completer<void>();
+        mine.holdNext
+          ..add(tapRead)
+          ..add(refresh);
+        rig.phone.tap(tapOf('id_sent_back'));
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        tapRead.complete();
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(camera, findsOneWidget);
+        final shown = key('camera-reason').evaluate().length;
+        refresh.complete();
+        await tester.pumpAndSettle();
+        expect(shown, 1);
+      },
+    );
+
+    testWidgets(
+      'the face check on return starts only once the app is in front',
+      (tester) async {
+        await start(tester, groups: ['hr_staff']);
+        final b = tester.binding;
+        b.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        b.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        now = now.add(const Duration(minutes: 6));
+        b.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        rig.phone.tap(tapOf('id_waiting'));
+        await tester.pump();
+        await tester.pump();
+        final early = rig.lock.asked;
+        b.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+        await drawn(tester);
+        expect(early, 0);
+      },
+    );
+
+    testWidgets(
+      'a tap handed over just before the lock falls, face fails, password: the employee goes straight to the camera',
+      (tester) async {
+        sentBack();
+        await start(tester);
+        final b = tester.binding;
+        b.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        b.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        now = now.add(const Duration(minutes: 6));
+        rig.lock.opens = false;
+        rig.lock.confirmOpens = false;
+        rig.phone.tap(tapOf('id_sent_back'));
+        await tester.pump();
+        b.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        b.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+        expect(rig.auth.status.name, 'signedOut');
+        await rig.auth.signIn('test@example.com', 'pw');
+        await tester.pumpAndSettle();
+        expect(rig.lock.confirmed, 0);
+        expect(camera, findsOneWidget);
+      },
+    );
   });
 }

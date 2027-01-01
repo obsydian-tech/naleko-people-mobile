@@ -10,8 +10,7 @@ import 'hr_words.dart';
 import 'id_check_panel.dart';
 
 /// Draws HR Home around what [HrHome] works out: the big heading and the blocks.
-typedef HrPageBuilder =
-    Widget Function(String? title, List<Widget> children);
+typedef HrPageBuilder = Widget Function(String? title, List<Widget> children);
 
 /// What an alert tap uses on HR Home (NH-529): set by the screen while it is up.
 class HrHomeHandle {
@@ -41,7 +40,7 @@ class HrHome extends StatefulWidget {
   final HrHomeHandle? handle;
 
   /// Called once, when the first list has come (the alerts question).
-  final VoidCallback? onFirstList;
+  final bool Function()? onFirstList;
 
   /// Null when the build has no second server address.
   final HrDocumentsApi? api;
@@ -56,6 +55,7 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
   bool _failed = false;
   bool _loading = true;
   bool _opening = false;
+  int _openSeq = 0;
   int _asked = 0;
   String? _openDocument;
   bool _announced = false;
@@ -91,32 +91,42 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
   /// the screen too; exactly one waiting ID with that id opens on the same
   /// path as Check. Anything else leaves HR Home as it is, nothing said.
   Future<void> _openFromAlert(String id) async {
-    final api = widget.api;
-    if (api == null) return;
-    final ask = ++_asked;
-    List<WaitingDocument>? docs;
     try {
-      docs = await api.waiting();
-    } catch (_) {
-      docs = null;
+      final api = widget.api;
+      if (api == null) return;
+      final ask = ++_asked;
+      List<WaitingDocument>? docs;
+      try {
+        docs = await api.waiting();
+      } catch (_) {
+        docs = null;
+      }
+      if (!mounted) return;
+      if (ask == _asked) {
+        // The screen takes the tap's answer; a failed one ends the spinner
+        // with the usual message, as the first load would have.
+        setState(() {
+          _loading = false;
+          _failed = docs == null && _docs == null;
+          _docs = docs ?? _docs;
+        });
+      }
+      if (docs == null) return;
+      final matches = docs
+          .where((d) => d.id == id && d.type == 'NATIONAL_ID')
+          .toList();
+      if (matches.length != 1) return;
+      // A check that was just closed may still be winding down.
+      for (var i = 0; i < 100 && _opening && mounted; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      await _check(matches.first, fromAlert: true);
+    } finally {
+      // The tap's attempt is over, whatever happened: its pass goes.
+      widget.auth.clearPass();
     }
-    if (!mounted) return;
-    if (docs != null && ask == _asked) {
-      setState(() {
-        _loading = false;
-        _failed = false;
-        _docs = docs;
-      });
-    }
-    if (docs == null) return;
-    final matches = docs
-        .where((d) => d.id == id && d.type == 'NATIONAL_ID')
-        .toList();
-    if (matches.length != 1) return;
-    await _check(matches.first);
   }
 
-  /// Back in the app (for example from an alert): what waits may have changed.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && !_opening) _load();
@@ -145,17 +155,19 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
       _failed = docs == null;
       _docs = docs ?? _docs;
     });
+    // Tried at each list until the question could really be asked (nothing
+    // open on top).
     if (docs != null && !_announced) {
-      _announced = true;
-      widget.onFirstList?.call();
+      _announced = widget.onFirstList?.call() ?? true;
     }
   }
 
   /// Check: face or fingerprint first, then the file and what Batsi compared.
-  Future<void> _check(WaitingDocument doc) async {
+  Future<void> _check(WaitingDocument doc, {bool fromAlert = false}) async {
     final api = widget.api;
     if (api == null || _opening) return;
     _opening = true;
+    final mine = ++_openSeq;
     final busy = ValueNotifier(false);
     // Held while the check, the reading and a decision are under way; the
     // panel open and idle can be closed by a tap.
@@ -173,7 +185,9 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
     try {
       // Always asked, even when the app lock is off. An alert tap that just
       // passed it for this very ID counts, once.
-      if (!await widget.auth.confirmFace(documentId: doc.id)) {
+      if (!await widget.auth.confirmFace(
+        documentId: fromAlert ? doc.id : null,
+      )) {
         if (mounted) showAppToast(context, hrWords.stayClosed);
         return;
       }
@@ -218,7 +232,12 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
           busy: busy,
         ),
       );
-      _openDocument = null;
+      if (_openSeq == mine) {
+        _openDocument = null;
+        // Closed: a newer check (an alert for another ID) may start now, even
+        // while the list is read again below.
+        _opening = false;
+      }
       if (!mounted) return;
       if (decision == null) {
         // It may have been decided somewhere else meanwhile.
@@ -233,14 +252,18 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
       }
       showAppToast(
         context,
-        decision == HrDecision.accepted ? hrWords.accepted : hrWords.askedForNew,
+        decision == HrDecision.accepted
+            ? hrWords.accepted
+            : hrWords.askedForNew,
       );
     } finally {
-      _openDocument = null;
+      if (_openSeq == mine) {
+        _openDocument = null;
+        _opening = false;
+      }
       busy.removeListener(sync);
       hold?.release();
       busy.dispose();
-      _opening = false;
     }
   }
 
@@ -260,9 +283,7 @@ class _HrHomeState extends State<HrHome> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     if (widget.api == null) {
       return widget.page(null, [
-        AppCard(
-          child: Text(hrWords.noAddress, style: AppText.body(context)),
-        ),
+        AppCard(child: Text(hrWords.noAddress, style: AppText.body(context))),
       ]);
     }
     final docs = _docs;

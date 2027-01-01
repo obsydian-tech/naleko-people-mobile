@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:people_mobile/alerts/alerts_controller.dart';
+import 'package:people_mobile/auth/auth_controller.dart';
+import 'package:people_mobile/auth/cognito_gateway.dart';
 import 'package:people_mobile/alerts/alert_phone.dart';
 import 'package:people_mobile/auth/auth_words.dart';
 import 'package:people_mobile/auth/session_store.dart';
@@ -92,22 +95,25 @@ void main() {
       expect(rig.phone.settingsOpened, 1);
     });
 
-    testWidgets('turned on in Settings: back in the app the row goes, one register', (
-      tester,
-    ) async {
-      final rig = await signedIn(tester, permission: AlertPermission.off);
-      rig.phone.permission = AlertPermission.on;
-      await backToFront(tester);
-      expect(rig.alerts.showOffRow, isFalse);
-      expect(rig.server.puts, hasLength(1));
-    });
+    testWidgets(
+      'turned on in Settings: back in the app the row goes, one register',
+      (tester) async {
+        final rig = await signedIn(tester, permission: AlertPermission.off);
+        rig.phone.permission = AlertPermission.on;
+        await backToFront(tester);
+        expect(rig.alerts.showOffRow, isFalse);
+        expect(rig.server.puts, hasLength(1));
+      },
+    );
 
     testWidgets('never asked shows no row', (tester) async {
       final rig = await signedIn(tester, permission: AlertPermission.notAsked);
       expect(rig.alerts.showOffRow, isFalse);
     });
 
-    testWidgets('no phone support: no row, no question, no call', (tester) async {
+    testWidgets('no phone support: no row, no question, no call', (
+      tester,
+    ) async {
       final rig = Rig(permission: AlertPermission.off);
       addTearDown(rig.alerts.dispose);
       rig.phone.supported = false;
@@ -173,7 +179,10 @@ void main() {
       final rig = await signedIn(tester);
       final saved = await rig.store.read();
       expect(saved.toString(), isNot(contains('tok-1')));
-      expect('${saved?.username}${saved?.refreshToken}', isNot(contains('tok-1')));
+      expect(
+        '${saved?.username}${saved?.refreshToken}',
+        isNot(contains('tok-1')),
+      );
     });
   });
 
@@ -293,18 +302,19 @@ void main() {
       await tester.pump(const Duration(seconds: 11));
     });
 
-    testWidgets('offline: stopped at once, nothing takes more than 10 seconds', (
-      tester,
-    ) async {
-      final rig = await signedIn(tester);
-      rig.server.offline = true;
-      await rig.auth.signOut();
-      await settle(tester);
-      expect(rig.phone.stopped, 1);
-      expect(rig.server.removes, hasLength(1));
-      await tester.pump(const Duration(seconds: 11));
-      expect(rig.auth.status.name, 'signedOut');
-    });
+    testWidgets(
+      'offline: stopped at once, nothing takes more than 10 seconds',
+      (tester) async {
+        final rig = await signedIn(tester);
+        rig.server.offline = true;
+        await rig.auth.signOut();
+        await settle(tester);
+        expect(rig.phone.stopped, 1);
+        expect(rig.server.removes, hasLength(1));
+        await tester.pump(const Duration(seconds: 11));
+        expect(rig.auth.status.name, 'signedOut');
+      },
+    );
 
     testWidgets('an ID token run out is renewed once and storage stays empty', (
       tester,
@@ -317,7 +327,9 @@ void main() {
       expect(rig.gateway.refreshes, 0);
       // An hour and a bit later the copy's token has run out.
       now = now.add(const Duration(hours: 2));
-      rig.gateway.idToken = fakeIdToken(expires: now.add(const Duration(hours: 1)));
+      rig.gateway.idToken = fakeIdToken(
+        expires: now.add(const Duration(hours: 1)),
+      );
       await rig.auth.signOut();
       await settle(tester);
       expect(rig.gateway.refreshes, 1);
@@ -406,4 +418,116 @@ void main() {
       expect(rig.server.removes, isEmpty);
     });
   });
+
+  group('sign-out and sign-in edges (review round 1)', () {
+    testWidgets(
+      'a new person signs in while the old register hangs: the new one is registered',
+      (tester) async {
+        final rig = Rig();
+        addTearDown(rig.alerts.dispose);
+        final hold = rig.server.holds['/v1/me/phones'] = Completer<void>();
+        await rig.auth.signIn('test@example.com', 'pw');
+        await settle(tester);
+        await rig.auth.signOut();
+        await settle(tester);
+        rig.gateway.idToken = fakeIdToken(
+          email: 'b@example.com',
+          expires: DateTime.now().add(const Duration(hours: 1)),
+        );
+        await rig.auth.signIn('b@example.com', 'pw');
+        await settle(tester);
+        rig.server.holds.clear();
+        await tester.pump(const Duration(seconds: 5));
+        await settle(tester);
+        await tester.pump(const Duration(seconds: 10));
+        await settle(tester, 12);
+        hold.complete();
+        await settle(tester, 12);
+        final newPuts = rig.server.puts
+            .where((c) => c.token == rig.gateway.idToken)
+            .length;
+        await backToFront(tester);
+        final afterFront = rig.server.puts
+            .where((c) => c.token == rig.gateway.idToken)
+            .length;
+        expect([newPuts, afterFront], [1, 1]);
+      },
+    );
+
+    testWidgets(
+      'a remove with no answer, back after a long lock: registers after the unlock',
+      (tester) async {
+        var now = DateTime.utc(2027, 1, 1, 12);
+        final rig = Rig(clock: () => now);
+        addTearDown(rig.alerts.dispose);
+        await rig.auth.signIn('test@example.com', 'pw');
+        await settle(tester);
+        rig.server.offline = true;
+        await rig.auth.signOut();
+        await settle(tester);
+        rig.server.offline = false;
+        await rig.auth.signIn('test@example.com', 'pw');
+        await settle(tester, 12);
+        final before = rig.server.puts.length;
+        rig.auth.appHidden();
+        now = now.add(const Duration(minutes: 6));
+        rig.auth.appReturned();
+        expect(rig.auth.relocked, isTrue);
+        await backToFront(tester);
+        await rig.auth.unlock();
+        await settle(tester, 12);
+        await backToFront(tester);
+        expect(rig.server.puts.length, before + 1);
+      },
+    );
+
+    testWidgets('nothing is sent once the 10 second window is over', (
+      tester,
+    ) async {
+      var now = DateTime.utc(2027, 1, 1, 12);
+      final gw = _SlowGateway();
+      final rig = Rig(clock: () => now);
+      addTearDown(rig.alerts.dispose);
+      final auth = AuthController(
+        gateway: gw,
+        store: rig.store,
+        lock: rig.lock,
+        clock: () => now,
+      );
+      gw.idToken = rig.gateway.idToken;
+      final alerts = AlertsController(
+        auth: auth,
+        phone: rig.phone,
+        apiFor: rig.server.apiFor,
+        clock: () => now,
+      );
+      addTearDown(alerts.dispose);
+      await auth.signIn('test@example.com', 'pw');
+      await settle(tester);
+      now = now.add(const Duration(hours: 2));
+      await auth.signOut();
+      await tester.pump(const Duration(seconds: 11));
+      expect(rig.server.removes, isEmpty);
+      gw.hold.complete(
+        AuthTokens(
+          idToken: fakeIdToken(expires: now.add(const Duration(hours: 1))),
+          refreshToken: 'r',
+          username: 'u',
+        ),
+      );
+      await settle(tester, 12);
+      expect(
+        rig.server.removes,
+        isEmpty,
+        reason: 'a late remove takes the new row',
+      );
+    });
+  });
+}
+
+class _SlowGateway extends FakeGateway {
+  _SlowGateway() : super('');
+  final hold = Completer<AuthTokens>();
+  @override
+  Future<AuthTokens> refresh(String u, String r) => hold.future;
 }

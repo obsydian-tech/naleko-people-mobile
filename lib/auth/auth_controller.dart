@@ -103,8 +103,13 @@ class AuthController extends ChangeNotifier {
   bool hasPassFor(String? id) {
     final pass = _pass;
     if (pass == null || id == null || pass.id != id) return false;
-    return _clock().difference(pass.at) <= passLasts;
+    final age = _clock().difference(pass.at);
+    // A negative time means the phone's clock was moved back: over.
+    return !age.isNegative && age <= passLasts;
   }
+
+  /// The alert tap's attempt is over, whatever happened: its pass goes.
+  void clearPass() => _pass = null;
 
   /// Face or fingerprint before an ID opens: the pass of an alert tap for
   /// this very document, once, or else a fresh check as always.

@@ -16,7 +16,8 @@ class UnlockScreen extends StatefulWidget {
   State<UnlockScreen> createState() => _UnlockScreenState();
 }
 
-class _UnlockScreenState extends State<UnlockScreen> {
+class _UnlockScreenState extends State<UnlockScreen>
+    with WidgetsBindingObserver {
   AuthController get auth => widget.auth;
 
   /// The alert tap the check was started for, so it starts once per tap.
@@ -25,12 +26,19 @@ class _UnlockScreenState extends State<UnlockScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     auth.addListener(_maybeStart);
     _maybeStart();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _maybeStart();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     auth.removeListener(_maybeStart);
     super.dispose();
   }
@@ -38,6 +46,10 @@ class _UnlockScreenState extends State<UnlockScreen> {
   /// A tapped alert is waiting: the check starts by itself (NH-529, 5.3).
   void _maybeStart() {
     if (!auth.alertWaits || auth.checking) return;
+    // Only once the app is in front: the phone may refuse a prompt before,
+    // and a refusal would sign the person out.
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life != null && life != AppLifecycleState.resumed) return;
     final mark = auth.waitingAlertId ?? 'tap';
     if (_startedFor == mark) return;
     _startedFor = mark;

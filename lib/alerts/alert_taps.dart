@@ -3,7 +3,7 @@ import 'alert_phone.dart';
 
 /// One tap on an alert that Dart accepted, waiting to open something.
 class AlertTap {
-  const AlertTap({
+  AlertTap({
     required this.kind,
     required this.id,
     required this.at,
@@ -20,7 +20,9 @@ class AlertTap {
   /// The app was open and unlocked when the tap arrived, so the face check is
   /// asked in the app. Otherwise the unlock screen asks it, or a password was
   /// used and the ordinary Check asks later.
-  final bool checkInApp;
+  /// Decided again when the tap runs: the lock falling after the tap arrived
+  /// turns it off (a password is then how the person came back).
+  bool checkInApp;
 }
 
 /// Decides which taps count and keeps the one that waits (NH-529, 5.1 and 5.2).
@@ -47,7 +49,9 @@ class AlertTaps {
   AlertTap? get waiting {
     final w = _waiting;
     if (w == null) return null;
-    if (_clock().difference(w.at) > waitsFor) {
+    final age = _clock().difference(w.at);
+    // A negative time means the phone's clock was moved back: over.
+    if (age.isNegative || age > waitsFor) {
       _waiting = null;
       return null;
     }

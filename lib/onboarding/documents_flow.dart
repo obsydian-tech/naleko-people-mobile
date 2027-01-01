@@ -135,23 +135,38 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
   Future<MyOnboarding?> readNow() async {
     final ask = ++_asked;
     MyOnboarding? answer;
+    Exception? error;
     try {
       answer = await api.load();
     } on Paused {
       nowPaused();
+      loading = false;
+      notifyListeners();
       return null;
+    } on Exception catch (e) {
+      error = e;
     } catch (_) {
-      answer = null;
+      error = const NotReached();
     }
     if (_dead) return null;
-    if (answer != null && ask == _asked) {
+    if (answer != null) {
+      // Kept even when an ordinary refresh began after this read: the tap
+      // opens on its own answer, and a later refresh simply replaces it.
+      final fresh = _withSent(answer);
       loading = false;
-      mine = _withSent(answer);
+      mine = fresh;
       failed = null;
       notifyListeners();
-      return mine;
+      return fresh;
     }
-    return answer == null ? null : _withSent(answer);
+    // A failed read ends the spinner with the usual message, as the first load
+    // would have; a screen that already has an answer keeps it.
+    if (ask == _asked || mine == null) {
+      loading = false;
+      failed = mine == null ? error : null;
+      notifyListeners();
+    }
+    return null;
   }
 
   /// HR's reason, while the ID is sent back: shown on the camera, including
@@ -182,8 +197,8 @@ class DocumentsFlow extends ChangeNotifier with WidgetsBindingObserver {
   /// camera, then the check and the sending. [context] is the screen it was
   /// started from; if that screen is gone by the time a step ends, the flow
   /// stops there.
-  Future<void> takePhoto(BuildContext context) async {
-    final start = mine;
+  Future<void> takePhoto(BuildContext context, {MyOnboarding? from}) async {
+    final start = from ?? mine;
     if (_opening || start == null) return;
     _opening = true;
     final hold = work?.hold();

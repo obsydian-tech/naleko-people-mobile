@@ -5,11 +5,17 @@ import 'package:flutter/widgets.dart';
 import '../api/api_client.dart';
 import '../auth/auth_controller.dart';
 import '../auth/signed_in_user.dart';
+import 'alert_kinds.dart';
 import 'alert_phone.dart';
 import 'alert_screens.dart';
 import 'alert_taps.dart';
 import 'phones_api.dart';
 import 'protected_work.dart';
+
+/// Whether the 10 second clean-up window has closed.
+class _Window {
+  bool over = false;
+}
 
 /// Builds the phone routes' client for one sign-in token.
 typedef PhonesApiFor = PhonesApi Function(TokenProvider token);
@@ -152,8 +158,8 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
   // -------------------------------------------------------------- register
 
   Future<void> registerIfReady({bool force = false}) {
-    if (!phone.supported || !_ready || _stopped) return Future.value();
     if (force) _force = true;
+    if (!phone.supported || !_ready || _stopped) return Future.value();
     if (_flight != null) {
       _again = true;
       return _flight!;
@@ -174,7 +180,12 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
       } catch (_) {
         got = null;
       }
-      if (epoch != _epoch) return;
+      if (epoch != _epoch) {
+        // A new session: start over, unless nobody is signed in now.
+        if (!_ready) return;
+        _again = true;
+        continue;
+      }
       if (got == null) {
         _retry = true;
         return;
@@ -183,7 +194,12 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
       _phoneToken = got;
       if (_registered == got.token && !_force) return;
       final id = await auth.idToken();
-      if (epoch != _epoch) return;
+      if (epoch != _epoch) {
+        // A new session: start over, unless nobody is signed in now.
+        if (!_ready) return;
+        _again = true;
+        continue;
+      }
       if (id == null) {
         _retry = true;
         return;
@@ -193,14 +209,20 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
         await apiFor(() async => id)
             .register(got.token, got.service)
             .timeout(requestTimeout);
-        if (epoch != _epoch) return;
+        if (epoch != _epoch) {
+          if (!_ready) return;
+          _again = true;
+          continue;
+        }
         _registered = got.token;
         _retry = false;
       } on ApiException catch (e) {
-        if (epoch != _epoch) return;
-        if (e.statusCode == 409 ||
-            e.statusCode == 400 ||
-            e.statusCode == 403) {
+        if (epoch != _epoch) {
+          if (!_ready) return;
+          _again = true;
+          continue;
+        }
+        if (e.statusCode == 409 || e.statusCode == 400 || e.statusCode == 403) {
           // A newer sign-in holds the phone, or the server will not take it:
           // stop for this session, say nothing.
           _stopped = true;
@@ -209,7 +231,12 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
         _retry = true;
         return;
       } catch (_) {
-        if (epoch == _epoch) _retry = true;
+        if (epoch != _epoch) {
+          if (!_ready) return;
+          _again = true;
+          continue;
+        }
+        _retry = true;
         return;
       }
     } while (_again);
@@ -235,6 +262,12 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
       // the Sign out button drops it (_signingOut).
     }
     final ready = _ready;
+    // The lock fell (or the session went) after the tap arrived: how the
+    // person comes back decides, not how the app was when the tap came.
+    if (!ready) {
+      final w = taps.waiting;
+      if (w != null) w.checkInApp = false;
+    }
     if (ready && !_wasReady) unawaited(_sessionOpened());
     _wasReady = ready;
     _tryRun();
@@ -269,8 +302,15 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
     Completer<void> done,
   ) async {
     var answered = false;
+    final window = _Window();
     try {
-      await _removeBehind(copy, tokenBefore).timeout(cleanUpWindow);
+      await _removeBehind(copy, tokenBefore, window).timeout(
+        cleanUpWindow,
+        onTimeout: () {
+          window.over = true;
+          throw TimeoutException('clean-up');
+        },
+      );
       answered = true;
     } catch (_) {
       answered = false;
@@ -286,7 +326,11 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _removeBehind(SignOutCopy copy, String? tokenBefore) async {
+  Future<void> _removeBehind(
+    SignOutCopy copy,
+    String? tokenBefore,
+    _Window window,
+  ) async {
     // A register still under way finishes first, for at most a few seconds.
     final flight = _flight;
     if (flight != null) {
@@ -298,9 +342,8 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
     // No phone token in memory: nothing to remove.
     if (token == null) return;
     var id = copy.tokens.idToken;
-    final expired = SignedInUser.fromIdToken(
-      id,
-    ).expiresWithin(const Duration(minutes: 1), _clock());
+    final expired = SignedInUser.fromIdToken(id)
+        .expiresWithin(const Duration(minutes: 1), _clock());
     if (expired) {
       // Renewed once, without touching the app's session or storage.
       final fresh = await auth.gateway.refresh(
@@ -309,6 +352,9 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
       );
       id = fresh.idToken;
     }
+    // The window may have closed while the renewal took its time: a remove now
+    // could take the row of the person who signed in since.
+    if (window.over) throw TimeoutException('clean-up');
     await apiFor(() async => id).remove(token);
   }
 
@@ -325,11 +371,13 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _cameBack() async {
     await refreshStatus();
-    if (_retry || _recheck) {
-      final again = _recheck;
+    // The extra register is kept (as _force) until one really goes out, also
+    // when the app comes back locked and registers after the unlock.
+    if (_recheck) {
       _recheck = false;
-      await registerIfReady(force: again);
+      _force = true;
     }
+    if (_retry || _force) await registerIfReady();
   }
 
   // ------------------------------------------------------------------ taps
@@ -374,6 +422,7 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _run() async {
     _tapRunning = true;
     final epoch = _epoch;
+    var handedOver = false;
     try {
       final tap = taps.take();
       _syncWaiting();
@@ -407,8 +456,13 @@ class AlertsController extends ChangeNotifier with WidgetsBindingObserver {
         auth.grantPass(id);
       }
       screens.goHome();
+      // HR's screen ends the pass itself when its attempt ends; it opens the
+      // panel without holding this up, so a second alert can be taken while
+      // the first ID is on screen.
+      handedOver = tap.kind.opens == AlertOpens.idToCheck;
       await screens.open(tap.kind.opens, id);
     } finally {
+      if (!handedOver) auth.clearPass();
       _tapRunning = false;
       // A newer tap may have come while this one ran.
       scheduleMicrotask(_tryRun);

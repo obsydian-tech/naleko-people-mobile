@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -32,6 +33,7 @@ class FakeHrServer {
 
   final waiting = <Map<String, dynamic>>[];
   final calls = <String>[];
+  final holdNext = <Completer<void>?>[];
   final headers = <String, Map<String, String>>{};
   final bodies = <String, Map<String, dynamic>>{};
 
@@ -75,9 +77,17 @@ class FakeHrServer {
     final key = '${request.method} $path';
     calls.add(key);
     headers[key] = request.headers;
-    if (request.method == 'PATCH') keys.add(request.headers['Idempotency-Key'] ?? '');
+    if (request.method == 'PATCH') {
+      keys.add(request.headers['Idempotency-Key'] ?? '');
+    }
     if (request.body.isNotEmpty) {
       bodies[key] = jsonDecode(request.body) as Map<String, dynamic>;
+    }
+    if (path == '/v1/verifications' &&
+        request.method == 'GET' &&
+        holdNext.isNotEmpty) {
+      final h = holdNext.removeAt(0);
+      if (h != null) await h.future;
     }
     final fail = fails[path];
     if (fail != null) return _json(fail.$1, {'error': fail.$2});

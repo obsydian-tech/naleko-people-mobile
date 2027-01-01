@@ -151,14 +151,22 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
     if (!mounted) return;
     switch (what) {
       case AlertOpens.idToCheck:
-        await _hrHandle.openById?.call(id);
+        // Not awaited: the panel stays open until HR closes it, and a second
+        // alert must be taken meanwhile. The screen ends the tap's pass itself.
+        final openById = _hrHandle.openById;
+        if (openById == null) {
+          auth.clearPass();
+        } else {
+          unawaited(openById(id));
+        }
       case AlertOpens.idPhoto:
         // The id is not compared: the server's list gives none. What counts is
         // that this person's ID is sent back now.
         final mine = await _flow.readNow();
         if (!mounted || mine == null) return;
         if (mine.id == IdState.sentBack && !_flow.paused) {
-          unawaited(_flow.takePhoto(context));
+          // On the tap's own answer, not on whatever a refresh left behind.
+          unawaited(_flow.takePhoto(context, from: mine));
         }
       case AlertOpens.documentsPanel:
         final mine = await _flow.readNow();
@@ -255,8 +263,7 @@ class _HomeScreenState extends State<HomeScreen> implements AlertScreens {
             const _NotYet(),
           ] else
             MePage(auth: auth, user: user, holder: _holder, documents: _flow),
-          if (hr)
-            LookAndSignOut(auth: auth, look: look, alerts: widget.alerts),
+          if (hr) LookAndSignOut(auth: auth, look: look, alerts: widget.alerts),
         ],
       ),
     );
